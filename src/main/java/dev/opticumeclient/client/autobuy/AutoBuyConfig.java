@@ -220,7 +220,7 @@ public class AutoBuyConfig {
 
     private static Path getConfigFile() {
         Minecraft mc = Minecraft.getInstance();
-        File gameDir = mc != null && mc.gameDirectory != null ? mc.gameDirectory : new File(".");
+        File gameDir = dev.opticumeclient.client.util.AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
         return new File(new File(gameDir, "opticumeclient"), "autobuy.json").toPath();
     }
 

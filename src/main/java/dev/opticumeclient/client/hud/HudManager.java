@@ -373,8 +373,8 @@ public class HudManager {
 
         float curX = el.getX();
         float curY = el.getY();
-        float w = el.getWidth();
-        float h = el.getHeight();
+        float w = el.getScaledWidth();
+        float h = el.getScaledHeight();
 
         float snappedX = curX;
         float snappedY = curY;
@@ -418,8 +418,8 @@ public class HudManager {
 
             float ox = other.getX();
             float oy = other.getY();
-            float ow = other.getWidth();
-            float oh = other.getHeight();
+            float ow = other.getScaledWidth();
+            float oh = other.getScaledHeight();
 
             if (!xSnapped) {
                 // Left-to-Left
@@ -592,10 +592,13 @@ public class HudManager {
                 int idx = (int) ((my - ctxMenuY) / ctxMenuRowH);
                 if (idx == 0) {
                     iface.setWidgetBgOverride(menuWidget.getName(), "solid");
+                    menuWidget = null;
                 } else if (idx == 1) {
                     iface.setWidgetBgOverride(menuWidget.getName(), "glass");
+                    menuWidget = null;
                 } else if (idx == 2) {
                     iface.setWidgetBgOverride(menuWidget.getName(), "global");
+                    menuWidget = null;
                 } else if (idx == 3) {
                     menuWidget.setScale(menuWidget.getScale() + 0.10f);
                     ConfigManager.getInstance().saveHudChangeQuietly();
@@ -680,7 +683,7 @@ public class HudManager {
         ctxMenuRowH = 14.0f;
         float menuH = ctxMenuRowH * opts.length;
         ctxMenuX = Math.max(4.0f, Math.min(screenW - ctxMenuW - 4.0f, target.getX()));
-        ctxMenuY = Math.max(4.0f, Math.min(screenH - menuH - 4.0f, target.getY() + target.getHeight() + 3.0f));
+        ctxMenuY = Math.max(4.0f, Math.min(screenH - menuH - 4.0f, target.getY() + target.getScaledHeight() + 3.0f));
 
         float top = ctxMenuY - (1.0f - menuOpenAnim) * 4.0f;
         HudPanelRenderer.drawSurface(context, target.getName(), ctxMenuX, top, ctxMenuW, menuH,

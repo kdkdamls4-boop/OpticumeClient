@@ -33,6 +33,8 @@ public abstract class BotChatComponentMixin {
         BotSession foreground = manager.getActiveSession();
         if (foreground != manager.getMainSession()) {
             manager.onChatMessage(foreground, contents);
+        } else if (contents != null) {
+            dev.opticumeclient.client.script.ScriptManager.getInstance().onChatMessage(contents.getString());
         }
     }
 }

@@ -8,9 +8,9 @@
 
 | Модуль / Фича | Текущий статус |
 | :--- | :--- |
-| **Ambience** (небо, туман, мокрые поверхности) | Реализован в [`AmbienceModule.java`](src_26/main/java/dev/opticumeclient/client/modules/visuals/AmbienceModule.java) вместе с [`FogRendererMixin.java`](src_26/main/java/dev/opticumeclient/mixin/FogRendererMixin.java), [`SkyRendererMixin.java`](src_26/main/java/dev/opticumeclient/mixin/SkyRendererMixin.java) и подсистемой `visuals/ambience/*` (RenderPearl), дополнен [`AtmosphereModule.java`](src_26/main/java/dev/opticumeclient/client/modules/visuals/AtmosphereModule.java). |
-| **BlockOverlay** (стили подсветки блоков) | Обновлён в [`BlockOverlayModule.java`](src_26/main/java/dev/opticumeclient/client/modules/visuals/BlockOverlayModule.java): доступны режимы `Plasma`, `Crystal`, `Fill`, плавная анимация `Smooth` и `Theme Outline`. |
-| **WorldObjects / Particles** (`Cubes` / `Comets`) | Объединены и доработаны в [`ParticlesModule.java`](src_26/main/java/dev/opticumeclient/client/modules/visuals/ParticlesModule.java) (3D-физика частиц Desire для удара/бездействия/снарядов + кубики и кометы). |
+| **Ambience** (небо, туман, мокрые поверхности) | Реализован в [`AmbienceModule.java`](src/main/java/dev/opticumeclient/client/modules/visuals/AmbienceModule.java) вместе с [`FogRendererMixin.java`](src/main/java/dev/opticumeclient/mixin/FogRendererMixin.java), [`SkyRendererMixin.java`](src/main/java/dev/opticumeclient/mixin/SkyRendererMixin.java) и подсистемой `visuals/ambience/*` (RenderPearl), дополнен [`AtmosphereModule.java`](src/main/java/dev/opticumeclient/client/modules/visuals/AtmosphereModule.java). |
+| **BlockOverlay** (стили подсветки блоков) | Обновлён в [`BlockOverlayModule.java`](src/main/java/dev/opticumeclient/client/modules/visuals/BlockOverlayModule.java): доступны режимы `Plasma`, `Crystal`, `Fill`, плавная анимация `Smooth` и `Theme Outline`. |
+| **WorldObjects / Particles** (`Cubes` / `Comets`) | Объединены и доработаны в [`ParticlesModule.java`](src/main/java/dev/opticumeclient/client/modules/visuals/ParticlesModule.java) (3D-физика частиц Desire для удара/бездействия/снарядов + кубики и кометы). |
 
 ---
 

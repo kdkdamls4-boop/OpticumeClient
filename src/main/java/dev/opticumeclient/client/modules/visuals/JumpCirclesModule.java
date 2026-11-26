@@ -12,6 +12,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.ambience.WorldRenderBridge;
 import dev.opticumeclient.client.modules.visuals.targetesp.PipelineBuilder;
 import dev.opticumeclient.client.modules.visuals.targetesp.TargetEspFrame;
@@ -76,7 +77,6 @@ public class JumpCirclesModule extends Module {
     private boolean groundKnown = false;
     private boolean wasOnGround = true;
 
-    private TextureTarget sceneCopy;
     private GpuBuffer uniforms;
 
     public JumpCirclesModule() {
@@ -101,7 +101,8 @@ public class JumpCirclesModule extends Module {
     }
 
     public boolean isPostFxActive() {
-        return isEnabled() && style.is("Desire Effect") && !circles.isEmpty();
+        return isEnabled() && style.is("Desire Effect") && !circles.isEmpty()
+                && AdaptiveVisualsController.getInstance().allowJumpPostFx();
     }
 
     @Override
@@ -143,7 +144,8 @@ public class JumpCirclesModule extends Module {
      * Desire JumpEffectModule port: screen-space depth-reconstructed shockwave distortion pass.
      */
     public void renderPostFx(CameraRenderState camera) {
-        if (!isEnabled() || !style.is("Desire Effect") || circles.isEmpty() || camera == null) {
+        if (!isEnabled() || !style.is("Desire Effect") || circles.isEmpty() || camera == null
+                || !AdaptiveVisualsController.getInstance().allowJumpPostFx()) {
             return;
         }
         if (mc.gameRenderer == null || mc.level == null || camera.projectionMatrix == null || camera.viewRotationMatrix == null) {
@@ -155,8 +157,8 @@ public class JumpCirclesModule extends Module {
             return;
         }
 
-        sceneCopy = WorldRenderBridge.ensureColorTarget(sceneCopy, "opticume-jump-scene", main.width, main.height);
-        if (!WorldRenderBridge.copyMainColor(main, sceneCopy)) {
+        TextureTarget sceneCopy = WorldRenderBridge.getSharedSceneCopy(main);
+        if (sceneCopy == null || sceneCopy.getColorTextureView() == null) {
             return;
         }
 
@@ -222,6 +224,7 @@ public class JumpCirclesModule extends Module {
             pass.setUniform("SceneSampler", sceneCopy.getColorTextureView(), WorldRenderBridge.linearSampler());
             pass.setUniform("DepthSampler", main.getDepthTextureView(), WorldRenderBridge.nearestSampler());
             pass.draw(3, 1, 0, 0);
+            WorldRenderBridge.invalidateSharedSceneCopy();
         } catch (Throwable ignored) {
         }
     }
@@ -395,10 +398,6 @@ public class JumpCirclesModule extends Module {
     }
 
     public void releaseGpuResources() {
-        if (sceneCopy != null) {
-            sceneCopy.destroyBuffers();
-            sceneCopy = null;
-        }
         if (uniforms != null && !uniforms.isClosed()) {
             uniforms.close();
             uniforms = null;

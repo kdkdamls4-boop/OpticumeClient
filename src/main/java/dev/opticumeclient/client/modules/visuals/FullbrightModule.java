@@ -37,7 +37,7 @@ public class FullbrightModule extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null) return;
+        if (mc == null || mc.player == null) return;
 
         if (mode.is("Potion")) {
             if (!mc.player.hasEffect(MobEffects.NIGHT_VISION)) {
@@ -52,7 +52,7 @@ public class FullbrightModule extends Module {
 
     @Override
     public void onDisable() {
-        if (mc.player != null && appliedByModule) {
+        if (mc != null && mc.player != null && appliedByModule) {
             mc.player.removeEffect(MobEffects.NIGHT_VISION);
             appliedByModule = false;
         }

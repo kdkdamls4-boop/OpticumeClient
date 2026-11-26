@@ -90,7 +90,7 @@ public class ElytraHelperModule extends Module {
     }
 
     private void equipElytraOrChestplate(boolean preferElytra) {
-        if (mc.player == null || mc.gameMode == null) return;
+        if (mc == null || mc.player == null || mc.gameMode == null) return;
         ItemStack chest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         boolean wearingElytra = chest.is(Items.ELYTRA);
         if (preferElytra && wearingElytra) return;

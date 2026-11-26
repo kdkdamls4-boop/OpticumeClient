@@ -16,6 +16,8 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.function.BiPredicate;
+
 /**
  * Accurate explosion damage calculator for EndCrystal (power 6.0) and RespawnAnchor (power 5.0).
  * Accounts for distance falloff, difficulty scaling, multi-point exposure raycasts,
@@ -35,36 +37,21 @@ public final class CrystalDamageUtil {
 
     public static float calculateExplosionDamage(LivingEntity target, Vec3 explosionPos, float power) {
         Minecraft mc = Minecraft.getInstance();
-        if (target == null || mc.level == null || !target.isAlive()) return 0.0f;
+        if (target == null || mc == null || mc.level == null || !target.isAlive() || explosionPos == null) return 0.0f;
 
         double doubleRadius = power * 2.0;
         double dist = target.position().distanceTo(explosionPos);
         if (dist > doubleRadius) return 0.0f;
 
-        double distFactor = dist / doubleRadius;
-        double exposure = getSeenPercent(mc.level, explosionPos, target);
-        double impact = (1.0 - distFactor) * exposure;
-        float damage = (float) ((impact * impact + impact) / 2.0 * 7.0 * doubleRadius + 1.0);
-
-        // Difficulty scaling
         Difficulty diff = mc.level.getDifficulty();
         if (diff == Difficulty.PEACEFUL) return 0.0f;
-        if (diff == Difficulty.EASY) damage = Math.min(damage / 2.0f + 1.0f, damage);
-        else if (diff == Difficulty.HARD) damage = damage * 1.5f;
 
-        // Armor & Toughness
+        double exposure = getSeenPercent(mc.level, explosionPos, target);
         double armor = target.getArmorValue();
         double toughness = target.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-        float f = (float) (2.0 + toughness / 4.0);
-        float g = (float) Math.max(armor - damage / f, armor * 0.2);
-        damage *= 1.0f - Math.min(20.0f, g) / 25.0f;
 
-        // Resistance potion effect
         MobEffectInstance resistance = target.getEffect(MobEffects.RESISTANCE);
-        if (resistance != null) {
-            int amp = resistance.getAmplifier() + 1;
-            damage *= Math.max(0.0f, 1.0f - amp * 0.2f);
-        }
+        int resistanceAmplifier = resistance != null ? resistance.getAmplifier() : -1;
 
         // Enchantment Protection Factor (Protection = 1 EPF/lvl, Blast Protection = 2 EPF/lvl, max 20 EPF)
         int epf = 0;
@@ -76,14 +63,63 @@ public final class CrystalDamageUtil {
                 epf += InventoryUtil.enchantLevel(armorPiece, Enchantments.BLAST_PROTECTION) * 2;
             }
         }
-        epf = Math.min(20, epf);
-        damage *= 1.0f - epf / 25.0f;
+
+        return calculateExplosionDamagePure(dist, power, exposure, diff, armor, toughness, resistanceAmplifier, epf);
+    }
+
+    public static float calculateExplosionDamagePure(double dist,
+                                                     float power,
+                                                     double exposure,
+                                                     Difficulty difficulty,
+                                                     double armor,
+                                                     double toughness,
+                                                     int resistanceAmplifier,
+                                                     int protectionEpf) {
+        if (power <= 0.0f || difficulty == null || difficulty == Difficulty.PEACEFUL) return 0.0f;
+        double doubleRadius = power * 2.0;
+        if (dist > doubleRadius) return 0.0f;
+
+        double distFactor = Math.max(0.0, dist) / doubleRadius;
+        double clampedExposure = Math.max(0.0, Math.min(1.0, exposure));
+        double impact = (1.0 - distFactor) * clampedExposure;
+        float damage = (float) ((impact * impact + impact) / 2.0 * 7.0 * doubleRadius + 1.0);
+
+        if (difficulty == Difficulty.EASY) {
+            damage = Math.min(damage / 2.0f + 1.0f, damage);
+        } else if (difficulty == Difficulty.HARD) {
+            damage = damage * 1.5f;
+        }
+
+        float f = (float) (2.0 + toughness / 4.0);
+        float g = (float) Math.max(armor - damage / f, armor * 0.2);
+        damage *= 1.0f - Math.min(20.0f, g) / 25.0f;
+
+        if (resistanceAmplifier >= 0) {
+            int amp = resistanceAmplifier + 1;
+            damage *= Math.max(0.0f, 1.0f - amp * 0.2f);
+        }
+
+        int clampedEpf = Math.max(0, Math.min(20, protectionEpf));
+        damage *= 1.0f - clampedEpf / 25.0f;
 
         return Math.max(0.0f, damage);
     }
 
     private static double getSeenPercent(Level level, Vec3 explosionPos, LivingEntity target) {
-        AABB box = target.getBoundingBox();
+        return getSeenPercent(target.getBoundingBox(), explosionPos, (from, to) -> {
+            HitResult hit = level.clip(new ClipContext(
+                    from,
+                    to,
+                    ClipContext.Block.COLLIDER,
+                    ClipContext.Fluid.NONE,
+                    target
+            ));
+            return hit.getType() == HitResult.Type.MISS;
+        });
+    }
+
+    public static double getSeenPercent(AABB box, Vec3 explosionPos, BiPredicate<Vec3, Vec3> rayClear) {
+        if (box == null || explosionPos == null || rayClear == null) return 0.0;
         double dx = 1.0 / ((box.maxX - box.minX) * 2.0 + 1.0);
         double dy = 1.0 / ((box.maxY - box.minY) * 2.0 + 1.0);
         double dz = 1.0 / ((box.maxZ - box.minZ) * 2.0 + 1.0);
@@ -100,14 +136,7 @@ public final class CrystalDamageUtil {
                     double px = box.minX + (box.maxX - box.minX) * fx + offX;
                     double py = box.minY + (box.maxY - box.minY) * fy;
                     double pz = box.minZ + (box.maxZ - box.minZ) * fz + offZ;
-                    HitResult hit = level.clip(new ClipContext(
-                            new Vec3(px, py, pz),
-                            explosionPos,
-                            ClipContext.Block.COLLIDER,
-                            ClipContext.Fluid.NONE,
-                            target
-                    ));
-                    if (hit.getType() == HitResult.Type.MISS) {
+                    if (rayClear.test(new Vec3(px, py, pz), explosionPos)) {
                         clear++;
                     }
                     total++;

@@ -3,6 +3,7 @@ package dev.opticumeclient.client.modules.visuals;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.targetesp.TargetEspFrame;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render3DHelper;
@@ -91,9 +92,11 @@ public class TrailsModule extends Module {
             }
         }
 
+        float trailMult = AdaptiveVisualsController.getInstance().getTrailBudgetMultiplier();
         boolean doWalk = !mode.is("Ribbon");
         if (doWalk && (mc.player.getX() != mc.player.xo || mc.player.getY() != mc.player.yo || mc.player.getZ() != mc.player.zo)) {
-            int count = walkCount.getIntValue();
+            int count = Math.max(1, Math.round(walkCount.getIntValue() * trailMult));
+            int maxWalk = Math.max(24, Math.round(180 * trailMult));
             ThreadLocalRandom rng = ThreadLocalRandom.current();
             for (int i = 0; i < count; i++) {
                 double ox = rng.nextDouble(-0.35, 0.35);
@@ -103,7 +106,7 @@ public class TrailsModule extends Module {
                 Vec3 vel = new Vec3(rng.nextDouble(-0.02, 0.02), rng.nextDouble(0.004, 0.018), rng.nextDouble(-0.02, 0.02));
                 walkParticles.add(new WalkParticle(pos, vel, now, rng.nextInt(360)));
             }
-            while (walkParticles.size() > 180) {
+            while (walkParticles.size() > maxWalk) {
                 walkParticles.remove(0);
             }
         }
@@ -132,7 +135,8 @@ public class TrailsModule extends Module {
             }
             if (nodes.isEmpty() || nodes.get(nodes.size() - 1).pos.distanceToSqr(lerpedPos) > 0.0004) {
                 nodes.add(new TrailNode(lerpedPos, playerHeight, now));
-                if (nodes.size() > 280) {
+                int maxNodes = Math.max(48, Math.round(280 * AdaptiveVisualsController.getInstance().getTrailBudgetMultiplier()));
+                while (nodes.size() > maxNodes) {
                     nodes.remove(0);
                 }
             }
@@ -168,7 +172,8 @@ public class TrailsModule extends Module {
             boolean anySprite = false;
 
             if (doRibbon && sparks.isEnabled()) {
-                for (int i = 1; i < nodes.size(); i += 6) {
+                int sparkStep = AdaptiveVisualsController.getInstance().getTrailBudgetMultiplier() < 0.6f ? 10 : 6;
+                for (int i = 1; i < nodes.size(); i += sparkStep) {
                     TrailNode n1 = nodes.get(i);
                     float life = 1.0f - (now - n1.time) / maxAgeMs;
                     if (life <= 0.04f) continue;

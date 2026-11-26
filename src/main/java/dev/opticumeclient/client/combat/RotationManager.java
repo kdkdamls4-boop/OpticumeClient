@@ -72,6 +72,9 @@ public final class RotationManager {
 
     private float clientGcdResidualYaw = 0.0f;
     private float clientGcdResidualPitch = 0.0f;
+    private float lastGcdError = 0.0f;
+    private float lastGcdStep = 0.0f;
+    private String activeStyleLabel = "";
     private int wTapTicksRemaining = 0;
     private float lastCorrectedForward = 1.0f;
 
@@ -80,6 +83,12 @@ public final class RotationManager {
     private float savedClientPitch;
     private boolean swappedForPacket = false;
 
+    // Headless test seam (inactive in production)
+    private boolean headlessMode = false;
+    private float headlessClientYaw = 0.0f;
+    private float headlessClientPitch = 0.0f;
+    private double headlessSensitivity = 0.5;
+
     private RotationManager() {
     }
 
@@ -87,8 +96,60 @@ public final class RotationManager {
         return INSTANCE;
     }
 
+    public void enableHeadlessForTests(float clientYaw, float clientPitch, double sensitivity) {
+        reset();
+        this.headlessMode = true;
+        this.headlessClientYaw = clientYaw;
+        this.headlessClientPitch = Mth.clamp(clientPitch, -90.0f, 90.0f);
+        this.headlessSensitivity = sensitivity;
+    }
+
+    public void setHeadlessCameraForTests(float clientYaw, float clientPitch) {
+        this.headlessClientYaw = clientYaw;
+        this.headlessClientPitch = Mth.clamp(clientPitch, -90.0f, 90.0f);
+    }
+
+    public void disableHeadlessForTests() {
+        this.headlessMode = false;
+        this.headlessClientYaw = 0.0f;
+        this.headlessClientPitch = 0.0f;
+        this.headlessSensitivity = 0.5;
+        reset();
+    }
+
+    private boolean hasPlayerContext() {
+        return headlessMode || (mc != null && mc.player != null);
+    }
+
+    private boolean hasWorldContext() {
+        return headlessMode || (mc != null && mc.player != null && mc.level != null);
+    }
+
+    private float getClientYaw() {
+        if (headlessMode) return headlessClientYaw;
+        return (mc != null && mc.player != null) ? mc.player.getYRot() : 0.0f;
+    }
+
+    private float getClientPitch() {
+        if (headlessMode) return headlessClientPitch;
+        return (mc != null && mc.player != null) ? mc.player.getXRot() : 0.0f;
+    }
+
+    private double getSensitivityValue() {
+        if (headlessMode) return headlessSensitivity;
+        return (mc != null && mc.options != null) ? mc.options.sensitivity().get() : 0.5;
+    }
+
+    private double getCurrentGcdValue() {
+        if (headlessMode) {
+            double f = headlessSensitivity * 0.6 + 0.2;
+            return f * f * f * 8.0 * 0.15;
+        }
+        return getMouseGcd(mc);
+    }
+
     public boolean isActive() {
-        return active && mc.player != null;
+        return active && hasPlayerContext();
     }
 
     public boolean isReturning() {
@@ -96,20 +157,20 @@ public final class RotationManager {
     }
 
     public float getServerYaw() {
-        return active ? serverYaw : (mc.player != null ? mc.player.getYRot() : 0.0f);
+        return active ? serverYaw : getClientYaw();
     }
 
     public float getServerPitch() {
-        return active ? serverPitch : (mc.player != null ? mc.player.getXRot() : 0.0f);
+        return active ? serverPitch : getClientPitch();
     }
 
     public float getRenderYaw(float partialTicks) {
-        if (!active) return mc.player != null ? mc.player.getYRot() : 0.0f;
+        if (!active) return getClientYaw();
         return Mth.rotLerp(partialTicks, prevServerYaw, serverYaw);
     }
 
     public float getRenderPitch(float partialTicks) {
-        if (!active) return mc.player != null ? mc.player.getXRot() : 0.0f;
+        if (!active) return getClientPitch();
         return Mth.lerp(partialTicks, prevServerPitch, serverPitch);
     }
 
@@ -121,22 +182,78 @@ public final class RotationManager {
         return active ? activeOwner : "";
     }
 
+    public String getActiveStyleLabel() {
+        return active ? activeStyleLabel : "";
+    }
+
+    public void setActiveStyleLabel(String style) {
+        this.activeStyleLabel = style != null ? style : "";
+    }
+
+    public float getGcdResidualYaw() {
+        return gcdResidualYaw;
+    }
+
+    public float getGcdResidualPitch() {
+        return gcdResidualPitch;
+    }
+
+    public float getLastGcdError() {
+        return active ? lastGcdError : 0.0f;
+    }
+
+    public float getLastGcdStep() {
+        return (active && lastGcdStep > 0.0f) ? lastGcdStep : (float) getCurrentGcdValue();
+    }
+
+    public float getLastMouseGcd() {
+        return (float) getCurrentGcdValue();
+    }
+
+    public int getWTapTicksRemaining() {
+        return wTapTicksRemaining;
+    }
+
+    public int getHoldRemaining() {
+        return active ? holdRemaining : 0;
+    }
+
+    public boolean isGcdFixActive() {
+        return active && activeGcdFix;
+    }
+
     public boolean shouldCorrectMove() {
         return isActive() && activeMoveFix != MoveFixMode.OFF;
     }
 
     public Vec3 getViewVector() {
         if (isActive()) {
-            return Entity.calculateViewVector(serverPitch, serverYaw);
+            return calculateViewVector(serverPitch, serverYaw);
         }
-        return mc.player != null ? mc.player.getViewVector(1.0f) : Vec3.ZERO;
+        if (headlessMode) {
+            return calculateViewVector(headlessClientPitch, headlessClientYaw);
+        }
+        return (mc != null && mc.player != null) ? mc.player.getViewVector(1.0f) : Vec3.ZERO;
+    }
+
+    /**
+     * Pure-math equivalent of {@link Entity#calculateViewVector(float, float)} without triggering Minecraft static class init.
+     */
+    public static Vec3 calculateViewVector(float pitch, float yaw) {
+        float pitchRad = pitch * ((float) Math.PI / 180.0f);
+        float yawRad = -yaw * ((float) Math.PI / 180.0f);
+        float cosYaw = Mth.cos(yawRad);
+        float sinYaw = Mth.sin(yawRad);
+        float cosPitch = Mth.cos(pitchRad);
+        float sinPitch = Mth.sin(pitchRad);
+        return new Vec3(sinYaw * cosPitch, -sinPitch, cosYaw * cosPitch);
     }
 
     /**
      * Submits a rotation request for the current tick. Higher priority wins; equal priority refreshes.
      */
     public void request(RotationRequest request) {
-        if (request == null || mc.player == null) return;
+        if (request == null || !hasPlayerContext()) return;
         if (request.priority() < appliedPriorityThisTick) return;
         if (pendingRequest == null || request.priority() >= pendingRequest.priority()) {
             pendingRequest = request;
@@ -158,30 +275,35 @@ public final class RotationManager {
      * @return true if this request won priority and was applied.
      */
     public boolean requestImmediate(String owner, float yaw, float pitch, int priority, MoveFixMode moveFix, boolean gcdFix) {
-        if (mc.player == null) return false;
+        if (!hasPlayerContext()) return false;
         if (priority < appliedPriorityThisTick) {
             return false;
         }
         if (pendingRequest != null && priority < pendingRequest.priority()) {
             return false;
         }
-        RotationRequest req = new RotationRequest(owner, yaw, pitch, priority, moveFix, 180.0f, 180.0f, gcdFix, 65.0f, 2);
-        pendingRequest = req;
+        pendingRequest = null;
         appliedPriorityThisTick = priority;
         if (!active) {
-            serverYaw = mc.player.getYRot();
-            serverPitch = mc.player.getXRot();
+            serverYaw = getClientYaw();
+            serverPitch = getClientPitch();
             prevServerYaw = serverYaw;
             prevServerPitch = serverPitch;
+            gcdResidualYaw = 0.0f;
+            gcdResidualPitch = 0.0f;
             active = true;
+        } else if (!steppedThisTick) {
+            prevServerYaw = serverYaw;
+            prevServerPitch = serverPitch;
         }
-        stepTowards(yaw, pitch, 180.0f, 180.0f, gcdFix);
         activeMoveFix = moveFix;
         activeGcdFix = gcdFix;
         activeReturnSpeed = 65.0f;
         holdRemaining = 2;
         returning = false;
-        activeOwner = owner;
+        activeOwner = owner != null ? owner : "";
+        stepTowards(yaw, pitch, 180.0f, 180.0f, gcdFix);
+        steppedThisTick = true;
         return true;
     }
 
@@ -192,7 +314,7 @@ public final class RotationManager {
      */
     public boolean runWithSilentAngles(String owner, float yaw, float pitch, int priority, MoveFixMode moveFix,
                                         boolean gcdFix, Runnable action) {
-        if (mc.player == null || action == null) return false;
+        if (mc == null || mc.player == null || action == null) return false;
         boolean applied = requestImmediate(owner, yaw, pitch, priority, moveFix, gcdFix);
         if (!applied) {
             return false;
@@ -226,6 +348,9 @@ public final class RotationManager {
         gcdResidualPitch = 0.0f;
         clientGcdResidualYaw = 0.0f;
         clientGcdResidualPitch = 0.0f;
+        lastGcdError = 0.0f;
+        lastGcdStep = 0.0f;
+        activeStyleLabel = "";
         wTapTicksRemaining = 0;
         lastCorrectedForward = 1.0f;
         activeOwner = "";
@@ -256,14 +381,15 @@ public final class RotationManager {
      * Only processes active pending requests so END_CLIENT_TICK modules can still submit late requests cleanly.
      */
     public void onPreTick() {
-        steppedThisTick = false;
-        if (mc.player == null || mc.level == null) {
+        if (!hasWorldContext()) {
             reset();
             return;
         }
         if (pendingRequest != null) {
-            prevServerYaw = active ? serverYaw : mc.player.getYRot();
-            prevServerPitch = active ? serverPitch : mc.player.getXRot();
+            if (!steppedThisTick) {
+                prevServerYaw = active ? serverYaw : getClientYaw();
+                prevServerPitch = active ? serverPitch : getClientPitch();
+            }
             RotationRequest req = pendingRequest;
             pendingRequest = null;
             appliedPriorityThisTick = Math.max(appliedPriorityThisTick, req.priority());
@@ -284,7 +410,7 @@ public final class RotationManager {
      */
     public void onPostTick() {
         try {
-            if (mc.player == null || mc.level == null) {
+            if (!hasWorldContext()) {
                 reset();
                 return;
             }
@@ -295,8 +421,8 @@ public final class RotationManager {
 
             if (pendingRequest != null) {
                 if (!steppedThisTick) {
-                    prevServerYaw = active ? serverYaw : mc.player.getYRot();
-                    prevServerPitch = active ? serverPitch : mc.player.getXRot();
+                    prevServerYaw = active ? serverYaw : getClientYaw();
+                    prevServerPitch = active ? serverPitch : getClientPitch();
                 }
                 RotationRequest req = pendingRequest;
                 pendingRequest = null;
@@ -324,8 +450,8 @@ public final class RotationManager {
 
             // Smooth return to real client camera angles (prevents anticheat snap-back flags)
             returning = true;
-            float targetYaw = mc.player.getYRot();
-            float targetPitch = mc.player.getXRot();
+            float targetYaw = getClientYaw();
+            float targetPitch = getClientPitch();
             float dy = Math.abs(Mth.wrapDegrees(targetYaw - serverYaw));
             float dp = Math.abs(targetPitch - serverPitch);
 
@@ -333,20 +459,24 @@ public final class RotationManager {
                 active = false;
                 returning = false;
                 activeOwner = "";
+                activeStyleLabel = "";
                 gcdResidualYaw = 0.0f;
                 gcdResidualPitch = 0.0f;
+                lastGcdError = 0.0f;
+                lastGcdStep = 0.0f;
             } else {
                 stepTowards(targetYaw, targetPitch, activeReturnSpeed, activeReturnSpeed * 0.85f, activeGcdFix);
             }
         } finally {
+            steppedThisTick = false;
             appliedPriorityThisTick = Integer.MIN_VALUE;
         }
     }
 
     private void applyRequest(RotationRequest req) {
         if (!active) {
-            serverYaw = mc.player.getYRot();
-            serverPitch = mc.player.getXRot();
+            serverYaw = getClientYaw();
+            serverPitch = getClientPitch();
             prevServerYaw = serverYaw;
             prevServerPitch = serverPitch;
             gcdResidualYaw = 0.0f;
@@ -371,9 +501,11 @@ public final class RotationManager {
 
         float stepYaw = Mth.clamp(deltaYaw, -maxYawStep, maxYawStep);
         float stepPitch = Mth.clamp(deltaPitch, -maxPitchStep, maxPitchStep);
+        float rawStepYaw = stepYaw;
+        float rawStepPitch = stepPitch;
 
         if (gcdFix) {
-            double sens = (mc != null && mc.options != null) ? mc.options.sensitivity().get() : 0.5;
+            double sens = getSensitivityValue();
             double f = sens * 0.6 + 0.2;
             double h = f * f * f * 8.0;
             double gcd = h * 0.15;
@@ -410,7 +542,15 @@ public final class RotationManager {
                 gcdResidualPitch = Mth.clamp(totalPitch - qPitch, (float) -gcd, (float) gcd);
                 stepYaw = qYaw;
                 stepPitch = qPitch;
+                lastGcdStep = (float) gcd;
+                lastGcdError = (float) Math.hypot(rawStepYaw - qYaw, rawStepPitch - qPitch);
+            } else {
+                lastGcdStep = 0.0f;
+                lastGcdError = 0.0f;
             }
+        } else {
+            lastGcdStep = (float) getCurrentGcdValue();
+            lastGcdError = 0.0f;
         }
 
         serverYaw += stepYaw;
@@ -421,7 +561,7 @@ public final class RotationManager {
      * Quantizes high-FPS Client-mode camera deltas to exact vanilla mouse pixels with persistent sub-pixel residual.
      */
     public float[] quantizeClientDelta(float stepYaw, float stepPitch, float currentPitch) {
-        double sens = (mc != null && mc.options != null) ? mc.options.sensitivity().get() : 0.5;
+        double sens = getSensitivityValue();
         double f = sens * 0.6 + 0.2;
         double h = f * f * f * 8.0;
         double gcd = h * 0.15;
@@ -472,7 +612,7 @@ public final class RotationManager {
             lastCorrectedForward = 0.0f;
             return new Vec2(rawInput != null ? rawInput.x : 0.0f, 0.0f);
         }
-        if (!isActive() || activeMoveFix != MoveFixMode.FREE || mc.player == null || rawInput == null) {
+        if (!isActive() || activeMoveFix != MoveFixMode.FREE || !hasPlayerContext() || rawInput == null) {
             lastCorrectedForward = rawInput != null ? rawInput.y : 0.0f;
             return rawInput;
         }
@@ -483,7 +623,7 @@ public final class RotationManager {
             return rawInput;
         }
 
-        float diffRad = (float) Math.toRadians(Mth.wrapDegrees(mc.player.getYRot() - serverYaw));
+        float diffRad = (float) Math.toRadians(Mth.wrapDegrees(getClientYaw() - serverYaw));
         float cos = Mth.cos(diffRad);
         float sin = Mth.sin(diffRad);
 
@@ -508,7 +648,7 @@ public final class RotationManager {
      * Called at HEAD of LocalPlayer.sendPosition() to spoof outgoing rotation packets silently.
      */
     public void onBeforeSendPosition() {
-        if (!isActive() || mc.player == null) {
+        if (!isActive() || mc == null || mc.player == null) {
             swappedForPacket = false;
             return;
         }
@@ -523,7 +663,7 @@ public final class RotationManager {
      * Called at RETURN/TAIL of LocalPlayer.sendPosition() to restore the player's camera rotation.
      */
     public void onAfterSendPosition() {
-        if (swappedForPacket && mc.player != null) {
+        if (swappedForPacket && mc != null && mc.player != null) {
             mc.player.setYRot(savedClientYaw);
             mc.player.setXRot(savedClientPitch);
             swappedForPacket = false;

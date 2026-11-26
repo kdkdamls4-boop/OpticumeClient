@@ -1,0 +1,904 @@
+{
+  "enabled": false,
+  "clickIntervalTicks": 1,
+  "autoRefresh": true,
+  "refreshIntervalTicks": -1,
+  "refreshSlot": -1,
+  "minPriceEnabled": true,
+  "minPrice": 15000,
+  "safeMode": true,
+  "armorDurabilityPercent": 50,
+  "autoSell": false,
+  "sellDiscountPercent": 5,
+  "relistDiscountPercent": 8,
+  "autoRelist": false,
+  "relistIntervalSeconds": 180,
+  "autoParse": true,
+  "parseIntervalSeconds": 600,
+  "autoPay": false,
+  "autoPayAmount": 5000000,
+  "autoPayKeepBalance": 5000000,
+  "autoPayNick": "",
+  "autoPayIntervalSeconds": 30,
+  "parsePercent": 80,
+  "defaultPriceIfMissing": 50000000,
+  "compactChat": true,
+  "delayPoint0": 0.1,
+  "delayPoint1": 0.14,
+  "delayPoint2": 0.3,
+  "delayPoint3": 0.28,
+  "entries": [
+    {
+      "itemId": "minecraft:experience_bottle",
+      "displayName": "Бутылек с 100 ур. опыта",
+      "searchQuery": "100",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "holy-exp-bottle-value",
+          "value": "30971"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:potion",
+      "displayName": "Зелье Победителя",
+      "searchQuery": "зелье победителя",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "kringeItems.type",
+          "value": "win-potion"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_pickaxe",
+      "displayName": "Кирка INFINITY",
+      "searchQuery": "кирка infinity",
+      "loreKeyword": "INFINITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:foundry-enchant-custom"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_pickaxe",
+      "displayName": "Кирка STINGER",
+      "searchQuery": "кирка стингер",
+      "loreKeyword": "STINGER",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:foundry-enchant-custom"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_pickaxe",
+      "displayName": "Кирка ETERNITY",
+      "searchQuery": "кирка eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:foundry-enchant-custom"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:pufferfish_spawn_egg",
+      "displayName": "Осколочное яйцо",
+      "searchQuery": "осколочное яйцо",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "eggkeeper:isfragment",
+          "value": "default"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:totem_of_undying",
+      "displayName": "Талисман ETERNITY",
+      "searchQuery": "талисман eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "sphereEffect.name",
+          "value": "Eternity"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:totem_of_undying",
+      "displayName": "Талисман INFINITY",
+      "searchQuery": "талисман infinity",
+      "loreKeyword": "INFINITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "sphereEffect.name",
+          "value": "Infinity"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:tripwire_hook",
+      "displayName": "Универсальный ключ",
+      "searchQuery": "универсальный ключ",
+      "loreKeyword": "секретным хранилищем",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "CustomModelData",
+          "value": "123433"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:player_head",
+      "displayName": "Сфера Цербера",
+      "searchQuery": "сфера цербера",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "itemServiceId.name",
+          "value": "сфера_цербера"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:ghast_spawn_egg",
+      "displayName": "Яйцо призыва гаста",
+      "searchQuery": "яйцо призыва гаста",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:clay",
+      "displayName": "Взрывчатое вещество",
+      "searchQuery": "взрывчатое вещество",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "pyrotechnic-item.name",
+          "value": "EXPLOSIVE_SUBSTANCE"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:prismarine_shard",
+      "displayName": "Взрывная трапка",
+      "searchQuery": "взрывная трапка",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "pyrotechnic-item.name",
+          "value": "EXPLOSIVE_TRAP"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:popped_chorus_fruit",
+      "displayName": "Трапка",
+      "searchQuery": "трапка",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "pyrotechnic-item.name",
+          "value": "ALTERNATIVE_TRAP"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:tnt",
+      "displayName": "Надёжный стиллер",
+      "searchQuery": "надёжный стиллер",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "pyrotechnic-item.name",
+          "value": "SPAWNER2"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:nether_star",
+      "displayName": "Стан",
+      "searchQuery": "стан",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "pyrotechnic-item.name",
+          "value": "STUN_STAR"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:dispenser",
+      "displayName": "Тнт-Пушка",
+      "searchQuery": "тнт пушка",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "litetntcannon:tnt-cannon",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:orange_dye",
+      "displayName": "Бессмертие",
+      "searchQuery": "бессмертие",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "literunes:rune-id",
+          "value": "immortality"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:red_dye",
+      "displayName": "Восстановление",
+      "searchQuery": "восстановление",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "literunes:rune-id",
+          "value": "health"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:pink_shulker_box",
+      "displayName": "Рюкзак (I уровень)",
+      "searchQuery": "рюкзак 1 уровень",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "litebackpacks:backpack",
+          "value": "mini"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:light_blue_shulker_box",
+      "displayName": "Рюкзак (II уровень)",
+      "searchQuery": "рюкзак 2 уровень",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "litebackpacks:backpack",
+          "value": "normal"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:red_shulker_box",
+      "displayName": "Рюкзак (III уровень)",
+      "searchQuery": "рюкзак 3 уровень",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "litebackpacks:backpack",
+          "value": "big"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:magenta_shulker_box",
+      "displayName": "Рюкзак (IV уровень)",
+      "searchQuery": "рюкзак 4 уровень",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "litebackpacks:backpack",
+          "value": "huge"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:lime_shulker_box",
+      "displayName": "Рюкзак Infinity",
+      "searchQuery": "рюкзак infinity",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "litebackpacks:backpack",
+          "value": "infinity"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:tripwire_hook",
+      "displayName": "Обычная отмычка",
+      "searchQuery": "обычная отмычка",
+      "loreKeyword": "Обычная",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "mysticalship:ship-barrel-key",
+          "value": "normal"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:tripwire_hook",
+      "displayName": "Редкая отмычка",
+      "searchQuery": "редкая отмычка",
+      "loreKeyword": "Редкая",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "mysticalship:ship-barrel-key",
+          "value": "rare"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:tripwire_hook",
+      "displayName": "Уникальная отмычка",
+      "searchQuery": "уникальная отмычка",
+      "loreKeyword": "Уникальная",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "mysticalship:ship-barrel-key",
+          "value": "unique"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:tripwire_hook",
+      "displayName": "Секретная отмычка",
+      "searchQuery": "секретная отмычка",
+      "loreKeyword": "Секретная",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "mysticalship:ship-barrel-key",
+          "value": "secret"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:ancient_debris",
+      "displayName": "Уникальный приват",
+      "searchQuery": "уникальный приват",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "PBV",
+          "key": "protectionstones:ispsblock",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:spawner",
+      "displayName": "Золотой Спавнер",
+      "searchQuery": "золотой спавнер",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "gs_marker",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:compass",
+      "displayName": "Особый компас",
+      "searchQuery": "особый компас",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_DATA",
+          "key": "kringeItems.type",
+          "value": "RegionRadar"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:golden_pickaxe",
+      "displayName": "Золотая кирка Джейка",
+      "searchQuery": "золотая кирка джейка",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:spawner-getter-enchant"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_sword",
+      "displayName": "Меч ETERNITY",
+      "searchQuery": "меч eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": true,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:rich-enchant-custom"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_sword",
+      "displayName": "Меч Infinity",
+      "searchQuery": "меч infinity",
+      "loreKeyword": "Infinity",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": true,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:rich-enchant-custom"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_sword",
+      "displayName": "Меч Цербера",
+      "searchQuery": "меч цербера",
+      "loreKeyword": "Цербер",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": true,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:rich-enchant-custom"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_sword",
+      "displayName": "Меч Фармер",
+      "searchQuery": "фармер",
+      "loreKeyword": "Фармер",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": true,
+      "requireCustom": true,
+      "enabled": false,
+      "server": "HW",
+      "markers": [
+        {
+          "type": "CUSTOM_ENCH",
+          "key": "enchantments:mob-farmer-enchant"
+        }
+      ]
+    },
+    {
+      "itemId": "minecraft:netherite_ingot",
+      "displayName": "Незеритовый слиток",
+      "searchQuery": "незеритовый слиток",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:netherite_block",
+      "displayName": "Незеритовый блок",
+      "searchQuery": "незеритовый блок",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:totem_of_undying",
+      "displayName": "Тотем Бессмертия",
+      "searchQuery": "тотем бессмертия",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:netherite_helmet",
+      "displayName": "Шлем ETERNITY",
+      "searchQuery": "шлем eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:netherite_chestplate",
+      "displayName": "Нагрудник ETERNITY",
+      "searchQuery": "нагрудник eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:netherite_leggings",
+      "displayName": "Поножи ETERNITY",
+      "searchQuery": "поножи eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    },
+    {
+      "itemId": "minecraft:netherite_boots",
+      "displayName": "Ботинки ETERNITY",
+      "searchQuery": "ботинки eternity",
+      "loreKeyword": "ETERNITY",
+      "maxUnitPrice": 0,
+      "marketPrice": 0,
+      "minUnitPrice": 0,
+      "minDurabilityPercent": 0,
+      "isArmor": false,
+      "matchAnySword": false,
+      "requireCustom": false,
+      "enabled": false,
+      "server": "HW",
+      "markers": []
+    }
+  ],
+  "banList": [],
+  "history": [],
+  "historyMaxSize": 500,
+  "totalSpent": 0,
+  "totalEarned": 0,
+  "totalBoughtCount": 0,
+  "totalSoldCount": 0
+}

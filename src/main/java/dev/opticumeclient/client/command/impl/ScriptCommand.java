@@ -42,8 +42,8 @@ public final class ScriptCommand extends ClientCommand {
             return SINGLE_SUCCESS;
         }));
         builder.then(literal("enable")
-                .then(argument("name", StringArgumentType.word()).executes(ctx -> {
-                    String name = StringArgumentType.getString(ctx, "name");
+                .then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+                    String name = StringArgumentType.getString(ctx, "name").trim();
                     if (ScriptManager.getInstance().setScriptEnabled(name, true)) {
                         ChatUtils.sendClientMessage("Скрипт §b" + name + " §aвключён.");
                     } else {
@@ -52,8 +52,8 @@ public final class ScriptCommand extends ClientCommand {
                     return SINGLE_SUCCESS;
                 })));
         builder.then(literal("disable")
-                .then(argument("name", StringArgumentType.word()).executes(ctx -> {
-                    String name = StringArgumentType.getString(ctx, "name");
+                .then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+                    String name = StringArgumentType.getString(ctx, "name").trim();
                     if (ScriptManager.getInstance().setScriptEnabled(name, false)) {
                         ChatUtils.sendClientMessage("Скрипт §e" + name + " §cвыключен.");
                     } else {
@@ -62,8 +62,8 @@ public final class ScriptCommand extends ClientCommand {
                     return SINGLE_SUCCESS;
                 })));
         builder.then(literal("run")
-                .then(argument("name", StringArgumentType.word()).executes(ctx -> {
-                    String name = StringArgumentType.getString(ctx, "name");
+                .then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+                    String name = StringArgumentType.getString(ctx, "name").trim();
                     if (ScriptManager.getInstance().runOnce(name)) {
                         ChatUtils.sendClientMessage("Скрипт §b" + name + " §fвыполнен.");
                     } else {

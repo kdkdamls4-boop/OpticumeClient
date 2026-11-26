@@ -93,4 +93,8 @@ public final class ServerDetection {
         String header = tabHeader().toLowerCase(Locale.ROOT);
         return header.contains("holyworld") || header.contains("режимpvp");
     }
+
+    public static boolean isDexland() {
+        return addressContains("dexland");
+    }
 }

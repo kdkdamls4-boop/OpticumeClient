@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.math.Axis;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.particles.ClientParticle;
 import dev.opticumeclient.client.modules.visuals.particles.ClientParticleManager;
 import dev.opticumeclient.client.modules.visuals.particles.ClientParticleRenderer;
@@ -202,7 +203,7 @@ public class ParticlesModule extends Module {
 
         Vec3 camera = mc.gameRenderer.mainCamera().position();
         float spread = 3.0f;
-        int count = worldCount.getIntValue() * 8;
+        int count = Math.max(1, Math.round(worldCount.getIntValue() * 8 * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
 
         for (int i = 0; i < count; i++) {
             double distance = random.nextFloat(1.0f, 30.0f);
@@ -256,7 +257,7 @@ public class ParticlesModule extends Module {
 
     private void spawnRicochetHit(LivingEntity target) {
         int lifetime = msToTicks(3000);
-        int count = hitCount.getIntValue();
+        int count = Math.max(1, Math.round(hitCount.getIntValue() * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
 
         for (int i = 0; i < count; i++) {
             ClientParticle.Builder builder = new ClientParticle.Builder(
@@ -281,7 +282,7 @@ public class ParticlesModule extends Module {
     private void spawnBounceHit(LivingEntity target) {
         float spread = 0.5f;
         Vec3 velocity = target.getDeltaMovement();
-        int count = hitCount.getIntValue();
+        int count = Math.max(1, Math.round(hitCount.getIntValue() * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
 
         for (int i = 0; i < count; i++) {
             float size = random.nextFloat(0.1f, 0.15f);
@@ -326,7 +327,7 @@ public class ParticlesModule extends Module {
     private void tickWorldCometsAndCubes() {
         if (mc.player == null) return;
         long now = System.currentTimeMillis();
-        int targetCount = Math.max(6, worldCount.getIntValue());
+        int targetCount = Math.max(2, Math.round(Math.max(6, worldCount.getIntValue()) * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
         float radius = 16.0f;
 
         Iterator<FloatingCube> itCubes = cubes.iterator();

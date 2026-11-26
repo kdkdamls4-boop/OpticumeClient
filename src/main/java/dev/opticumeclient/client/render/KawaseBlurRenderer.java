@@ -15,6 +15,7 @@ import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.targetesp.PipelineBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
@@ -113,7 +114,8 @@ public final class KawaseBlurRenderer {
         try {
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
             GpuSampler linear = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            int iterations = Math.max(1, Math.min(8, passes));
+            int cappedPasses = rateLimit ? Math.min(passes, AdaptiveVisualsController.getInstance().getBlurPassesCap()) : passes;
+            int iterations = Math.max(1, Math.min(8, cappedPasses));
 
             for (int i = 0; i < iterations; i++) {
                 GpuTextureView srcH = (i == 0) ? main.getColorTextureView() : targetA.getColorTextureView();

@@ -49,7 +49,7 @@ public class FrameSyncModule extends Module {
 
     @Override
     public void onTick() {
-        if (!isEnabled() || mc.options == null) return;
+        if (!isEnabled() || mc == null || mc.options == null) return;
 
         if (disableVsync.isEnabled()) {
             if (savedVsync == null) {
@@ -75,7 +75,7 @@ public class FrameSyncModule extends Module {
     }
 
     private void restoreDisplaySync() {
-        if (mc.options == null) return;
+        if (mc == null || mc.options == null) return;
         if (savedVsync != null) {
             mc.options.enableVsync().set(savedVsync);
             savedVsync = null;
@@ -92,7 +92,7 @@ public class FrameSyncModule extends Module {
     }
 
     public boolean shouldCullDynamicEntity(Entity entity, double camX, double camY, double camZ) {
-        if (!isEnabled() || !dynamicEntityDistance.isEnabled() || mc.player == null) return false;
+        if (!isEnabled() || !dynamicEntityDistance.isEnabled() || mc == null || mc.player == null) return false;
         if (entity == mc.player) return false;
 
         int currentFps = mc.getFps();

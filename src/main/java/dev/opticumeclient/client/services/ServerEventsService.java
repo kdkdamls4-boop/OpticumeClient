@@ -403,6 +403,8 @@ public final class ServerEventsService {
         return Identifier.fromNamespaceAndPath("opticumeclient", "textures/desire/menu/events/glyphs/" + name + ".png");
     }
 
+    private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+
     private static String get(String url) throws IOException {
         HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
         connection.setRequestMethod("GET");
@@ -414,7 +416,18 @@ public final class ServerEventsService {
             int code = connection.getResponseCode();
             if (code < 200 || code >= 300) throw new IOException("HTTP " + code + " " + url);
             try (InputStream in = connection.getInputStream()) {
-                return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int total = 0;
+                int read;
+                while ((read = in.read(buf)) != -1) {
+                    total += read;
+                    if (total > MAX_RESPONSE_BYTES) {
+                        throw new IOException("Response exceeds " + MAX_RESPONSE_BYTES + " bytes: " + url);
+                    }
+                    out.write(buf, 0, read);
+                }
+                return out.toString(StandardCharsets.UTF_8);
             }
         } finally {
             connection.disconnect();

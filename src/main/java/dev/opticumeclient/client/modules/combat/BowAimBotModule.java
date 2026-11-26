@@ -51,7 +51,7 @@ public class BowAimBotModule extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onPreTick() {
         if (mc.player == null || mc.level == null) {
             lastPredictedPoint = null;
             return;
@@ -86,7 +86,9 @@ public class BowAimBotModule extends Module {
         lastPredictedPoint = predicted;
 
         if (silentRotate.isEnabled()) {
-            RotationManager.getInstance().request("BowAimBot", rot[0], rot[1], 55,
+            RotationManager rm = RotationManager.getInstance();
+            rm.setActiveStyleLabel("Ballistic");
+            rm.request("BowAimBot", rot[0], rot[1], 55,
                     RotationManager.MoveFixMode.FREE, 65.0f, 55.0f, true);
         } else {
             mc.player.setYRot(rot[0]);

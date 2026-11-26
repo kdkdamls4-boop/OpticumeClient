@@ -100,8 +100,11 @@ public class NotificationsHud extends Module {
                 HudPanelRenderer.drawSurface(context, "Notifications", cardX, curY, w, cardH, 5.5f, Math.round(220 * anim), Math.round(40 * anim));
                 Render2DHelper.drawActiveCardIndicator(context, cardX + 2.0f, curY + 2.0f, cardH - 4.0f, anim, col, col);
 
-                Render2DHelper.drawScaledText(context, alert.moduleName, cardX + 9.0f, curY + 5.0f, textColWhite, 0.76f, true);
-                Render2DHelper.drawScaledText(context, alert.enabled ? "Enabled [ON]" : "Disabled [OFF]",
+                String titleTxt = alert.customAlert ? alert.getTitle() : alert.getBody();
+                String subTxt = alert.customAlert ? alert.getBody() : (alert.enabled ? "Enabled [ON]" : "Disabled [OFF]");
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(titleTxt, 0.76f, w - 16.0f),
+                        cardX + 9.0f, curY + 5.0f, textColWhite, 0.76f, true);
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(subTxt, 0.68f, w - 16.0f),
                         cardX + 9.0f, curY + 14.5f, textColStatus, 0.68f, false);
 
                 curY += curSlotH;

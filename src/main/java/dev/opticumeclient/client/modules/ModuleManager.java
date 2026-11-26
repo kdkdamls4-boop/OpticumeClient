@@ -157,6 +157,7 @@ public class ModuleManager {
         CustomHotbarHud customHotbarHud = new CustomHotbarHud();
         MediaPlayerHud mediaPlayerHud = new MediaPlayerHud();
         ProfilerHud profilerHud = new ProfilerHud();
+        RotationDebugHud rotationDebugHud = new RotationDebugHud();
 
         register(iface);
         register(targetHud);
@@ -181,6 +182,7 @@ public class ModuleManager {
         register(customHotbarHud);
         register(mediaPlayerHud);
         register(profilerHud);
+        register(rotationDebugHud);
 
         HudManager.getInstance().register(targetHud);
         HudManager.getInstance().register(keystrokes);
@@ -204,6 +206,7 @@ public class ModuleManager {
         HudManager.getInstance().register(customHotbarHud);
         HudManager.getInstance().register(mediaPlayerHud);
         HudManager.getInstance().register(profilerHud);
+        HudManager.getInstance().register(rotationDebugHud);
     }
 
     public void register(Module module) {
@@ -291,8 +294,12 @@ public class ModuleManager {
 
     public void onKeyPressed(int key) {
         if (key <= 0) return;
+        boolean panicActive = PanicModule.isPanicActive();
         for (Module m : modules) {
             if (m.getKeyBind() == key) {
+                if (panicActive && !(m instanceof PanicModule)) {
+                    continue;
+                }
                 if (m instanceof ZoomModule zoom && zoom.isHoldMode()) {
                     continue;
                 }

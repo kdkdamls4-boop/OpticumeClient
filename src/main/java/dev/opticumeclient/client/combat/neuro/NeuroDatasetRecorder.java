@@ -11,12 +11,14 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Records manual mouse combat aim trajectories vs nearest combat target into
@@ -43,6 +45,7 @@ public final class NeuroDatasetRecorder {
     private float prevPitch = Float.NaN;
     private PreObservation pendingObs = null;
     private int pendingSaveCount = 0;
+    private File neuroDir;
     private File datasetFile;
 
     private NeuroDatasetRecorder() {
@@ -52,14 +55,160 @@ public final class NeuroDatasetRecorder {
         return INSTANCE;
     }
 
+    public synchronized File getNeuroDirectory() {
+        if (neuroDir == null) {
+            Minecraft mc = Minecraft.getInstance();
+            File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+            neuroDir = new File(gameDir, "opticumeclient/neuro");
+        }
+        if (!neuroDir.exists()) {
+            neuroDir.mkdirs();
+        }
+        return neuroDir;
+    }
+
     private void ensureFile() {
         if (datasetFile != null) return;
-        Minecraft mc = Minecraft.getInstance();
-        File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
-        File dir = new File(gameDir, "opticumeclient/neuro");
-        if (!dir.exists()) dir.mkdirs();
+        File dir = getNeuroDirectory();
         datasetFile = new File(dir, "dataset.csv");
         loadFromDisk();
+    }
+
+    public static String sanitizeDatasetName(String rawName) {
+        if (rawName == null) return null;
+        String trimmed = rawName.trim();
+        if (trimmed.isEmpty() || trimmed.indexOf('\0') >= 0
+                || trimmed.contains("..") || trimmed.contains("/") || trimmed.contains("\\") || trimmed.contains(":")) {
+            return null;
+        }
+        String stem = trimmed.toLowerCase(Locale.ROOT).endsWith(".csv")
+                ? trimmed.substring(0, trimmed.length() - 4)
+                : trimmed;
+        if (stem.isEmpty() || stem.length() > 48 || ".".equals(stem) || "..".equals(stem)
+                || !stem.matches("^[A-Za-z0-9._-]+$")) {
+            return null;
+        }
+        return stem + ".csv";
+    }
+
+    private File resolveDatasetFile(String rawName) {
+        String clean = sanitizeDatasetName(rawName);
+        if (clean == null) return null;
+        File dir = getNeuroDirectory();
+        Path base = dir.toPath().toAbsolutePath().normalize();
+        Path resolved = base.resolve(clean).normalize();
+        if (!resolved.startsWith(base) || !base.equals(resolved.getParent())) {
+            return null;
+        }
+        return resolved.toFile();
+    }
+
+    private static void flushIoExecutor() {
+        try {
+            SAVE_EXECUTOR.submit(() -> {}).get(2, TimeUnit.SECONDS);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public synchronized String getActiveDatasetName() {
+        ensureFile();
+        return datasetFile != null ? datasetFile.getName() : "dataset.csv";
+    }
+
+    public synchronized List<String> listDatasets() {
+        ensureFile();
+        File dir = getNeuroDirectory();
+        List<String> names = new ArrayList<>();
+        File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".csv"));
+        if (files != null) {
+            for (File f : files) {
+                if (f.isFile()) {
+                    names.add(f.getName());
+                }
+            }
+        }
+        Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
+        return names;
+    }
+
+    public synchronized boolean selectDataset(String name) {
+        ensureFile();
+        File target = resolveDatasetFile(name);
+        if (target == null || !target.isFile()) {
+            return false;
+        }
+        if (target.equals(datasetFile)) {
+            return true;
+        }
+        recording = false;
+        pendingObs = null;
+        pendingSaveCount = 0;
+        flushIoExecutor();
+        if (datasetFile != null && !buffer.isEmpty()) {
+            writeSnapshotToDisk(datasetFile, new ArrayList<>(buffer));
+        }
+        datasetFile = target;
+        buffer.clear();
+        loadFromDisk();
+        return true;
+    }
+
+    public synchronized boolean createDataset(String rawName) {
+        ensureFile();
+        File target = resolveDatasetFile(rawName);
+        if (target == null || target.exists()) {
+            return false;
+        }
+        recording = false;
+        pendingObs = null;
+        pendingSaveCount = 0;
+        flushIoExecutor();
+        if (datasetFile != null && !buffer.isEmpty()) {
+            writeSnapshotToDisk(datasetFile, new ArrayList<>(buffer));
+        }
+        try {
+            AtomicFileWriter.writeUtf8(target, w -> {});
+        } catch (Throwable t) {
+            return false;
+        }
+        datasetFile = target;
+        buffer.clear();
+        return true;
+    }
+
+    public synchronized boolean deleteDataset(String name) {
+        ensureFile();
+        File target = resolveDatasetFile(name);
+        if (target == null || !target.isFile()) {
+            return false;
+        }
+        boolean deletingActive = target.equals(datasetFile);
+        if (deletingActive) {
+            recording = false;
+            pendingObs = null;
+            pendingSaveCount = 0;
+            buffer.clear();
+        }
+        flushIoExecutor();
+        try {
+            if (!Files.deleteIfExists(target.toPath())) {
+                return false;
+            }
+        } catch (Throwable t) {
+            return false;
+        }
+        if (deletingActive) {
+            List<String> remaining = listDatasets();
+            if (!remaining.isEmpty()) {
+                File next = resolveDatasetFile(remaining.get(0));
+                datasetFile = next != null ? next : new File(getNeuroDirectory(), "dataset.csv");
+            } else {
+                datasetFile = new File(getNeuroDirectory(), "dataset.csv");
+            }
+            buffer.clear();
+            loadFromDisk();
+        }
+        return true;
     }
 
     public boolean isRecording() {

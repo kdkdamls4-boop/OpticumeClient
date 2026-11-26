@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.MotionBlurModule;
 import dev.opticumeclient.client.modules.visuals.targetesp.PipelineBuilder;
 import net.minecraft.client.Minecraft;
@@ -41,7 +42,6 @@ public final class MotionBlurRenderer {
             .sampler("SceneSampler")
             .build();
 
-    private TextureTarget sceneCopy;
     private GpuBuffer uniformBuffer;
     private final Matrix4f prevViewProj = new Matrix4f();
     private double prevCamX, prevCamY, prevCamZ;
@@ -60,6 +60,11 @@ public final class MotionBlurRenderer {
 
     public void render(MotionBlurModule module, CameraRenderState camera) {
         if (module == null || !module.isEnabled() || camera == null) {
+            return;
+        }
+        int samplesCap = AdaptiveVisualsController.getInstance().getMotionBlurSamplesCap();
+        if (samplesCap <= 0) {
+            reset();
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -89,8 +94,8 @@ public final class MotionBlurRenderer {
             return;
         }
 
-        sceneCopy = WorldRenderBridge.ensureColorTarget(sceneCopy, "opticume-mblur-copy", main.width, main.height);
-        if (!WorldRenderBridge.copyMainColor(main, sceneCopy)) {
+        TextureTarget sceneCopy = WorldRenderBridge.getSharedSceneCopy(main);
+        if (sceneCopy == null || sceneCopy.getColorTextureView() == null) {
             return;
         }
 
@@ -99,7 +104,7 @@ public final class MotionBlurRenderer {
         float reverseZ = WorldRenderBridge.isReverseZ() ? 1.0f : 0.0f;
         float strength = module.getStrength();
         float maxBlur = module.getMaxBlur();
-        float samples = (float) module.getSamples();
+        float samples = (float) Math.max(1, Math.min(module.getSamples(), samplesCap));
 
         uniformBuffer = WorldRenderBridge.ensureUniformBuffer(uniformBuffer, "OpticumeMotionBlurUbo", UBO_SIZE);
         WorldRenderBridge.writeUniforms(uniformBuffer, UBO_SIZE, builder -> {
@@ -121,6 +126,7 @@ public final class MotionBlurRenderer {
             pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
             pass.setUniform("SceneSampler", sceneCopy.getColorTextureView(), linear);
             pass.draw(3, 1, 0, 0);
+            WorldRenderBridge.invalidateSharedSceneCopy();
         } catch (Throwable ignored) {
         } finally {
             prevViewProj.set(viewProj);
@@ -132,10 +138,6 @@ public final class MotionBlurRenderer {
 
     public void releaseGpuResources() {
         hasPrev = false;
-        if (sceneCopy != null) {
-            sceneCopy.destroyBuffers();
-            sceneCopy = null;
-        }
         if (uniformBuffer != null && !uniformBuffer.isClosed()) {
             uniformBuffer.close();
             uniformBuffer = null;

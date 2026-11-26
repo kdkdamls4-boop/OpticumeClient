@@ -1,6 +1,6 @@
 """Compile check for Minecraft 26.3 (Mojang names, Java 25, no intermediary/remap).
 
-Automatically synchronizes src/ and src_26/ (newest file wins) before compiling into build26/classes.
+Compiles src/main/java into build26/classes.
 Usage: python compile_check_26.py [--src DIR] [--log FILE]
 """
 import glob
@@ -94,24 +94,7 @@ LWJGL_VER = "3.4.3"
 BUILD = os.path.join(ROOT, "build26")
 DEPS = os.path.join(BUILD, "deps")
 CLASSES = os.path.join(BUILD, "classes")
-SRC_DEFAULT = os.path.join(ROOT, "src_26", "main", "java")
-
-
-def sync_src_dirs():
-    """Keep src/ and src_26/ two-way synchronized based on newest modification time."""
-    src_a = os.path.join(ROOT, "src")
-    src_b = os.path.join(ROOT, "src_26")
-    if not os.path.isdir(src_a) or not os.path.isdir(src_b):
-        return
-    for base_from, base_to in ((src_a, src_b), (src_b, src_a)):
-        for r, _, files in os.walk(base_from):
-            for f in files:
-                p_from = os.path.join(r, f)
-                rel = os.path.relpath(p_from, base_from)
-                p_to = os.path.join(base_to, rel)
-                if not os.path.exists(p_to) or os.path.getmtime(p_from) > os.path.getmtime(p_to) + 0.05:
-                    os.makedirs(os.path.dirname(p_to), exist_ok=True)
-                    shutil.copy2(p_from, p_to)
+SRC_DEFAULT = os.path.join(ROOT, "src", "main", "java")
 
 
 def extract_fabric_api_modules():
@@ -196,7 +179,6 @@ def compile_sources(java_files, out_dir=CLASSES, log_path=None, extra_cp=None):
 
 
 def main():
-    sync_src_dirs()
     src = SRC_DEFAULT
     log = None
     argv = sys.argv[1:]

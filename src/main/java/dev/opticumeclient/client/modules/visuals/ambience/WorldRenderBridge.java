@@ -28,8 +28,42 @@ public final class WorldRenderBridge {
             Identifier.fromNamespaceAndPath("opticumeclient", "core/ambience/ambience_screen_quad");
 
     private static volatile CameraRenderState currentCamera;
+    private static TextureTarget sharedSceneCopy;
+    private static boolean sharedSceneCopyValid = false;
+    private static int sharedSceneCopyW = 0;
+    private static int sharedSceneCopyH = 0;
 
     private WorldRenderBridge() {
+    }
+
+    public static void invalidateSharedSceneCopy() {
+        sharedSceneCopyValid = false;
+    }
+
+    public static TextureTarget getSharedSceneCopy(RenderTarget main) {
+        if (main == null || main.width <= 1 || main.height <= 1 || main.getColorTexture() == null) {
+            return null;
+        }
+        sharedSceneCopy = ensureColorTarget(sharedSceneCopy, "opticume-shared-scene-copy", main.width, main.height);
+        if (!sharedSceneCopyValid || sharedSceneCopyW != main.width || sharedSceneCopyH != main.height) {
+            if (!copyMainColor(main, sharedSceneCopy)) {
+                return null;
+            }
+            sharedSceneCopyValid = true;
+            sharedSceneCopyW = main.width;
+            sharedSceneCopyH = main.height;
+        }
+        return sharedSceneCopy;
+    }
+
+    public static void releaseSharedGpuResources() {
+        sharedSceneCopyValid = false;
+        sharedSceneCopyW = 0;
+        sharedSceneCopyH = 0;
+        if (sharedSceneCopy != null) {
+            sharedSceneCopy.destroyBuffers();
+            sharedSceneCopy = null;
+        }
     }
 
     public static void setCurrentCamera(CameraRenderState camera) {

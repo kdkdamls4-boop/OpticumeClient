@@ -15,6 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.Predicate;
 
 /**
  * Unified Combat Rotation 2.0 engine providing:
@@ -87,8 +88,12 @@ public final class CombatRotationEngine {
                 reset();
                 return;
             }
-            if (target.getId() != lastTargetId) {
-                lastTargetId = target.getId();
+            onTargetTick(target.getId());
+        }
+
+        public void onTargetTick(int targetId) {
+            if (targetId != lastTargetId) {
+                lastTargetId = targetId;
                 switchTicks = 0;
                 ticksSinceHit = 20;
                 smoothedPoint = null;
@@ -119,9 +124,13 @@ public final class CombatRotationEngine {
         }
 
         public void onHitLanded(LivingEntity target) {
+            onHitLanded(target != null ? target.getBbWidth() : -1.0, target != null ? target.getBbHeight() : -1.0);
+        }
+
+        public void onHitLanded(double bbWidth, double bbHeight) {
             ticksSinceHit = 0;
-            double maxHoriz = target != null ? Math.min(0.11, target.getBbWidth() * 0.18) : 0.09;
-            double maxVert = target != null ? Math.min(0.20, target.getBbHeight() * 0.12) : 0.16;
+            double maxHoriz = bbWidth > 0.0 ? Math.min(0.11, bbWidth * 0.18) : 0.09;
+            double maxVert = bbHeight > 0.0 ? Math.min(0.20, bbHeight * 0.12) : 0.16;
             goalOffsetX = (rng.nextDouble() * 2.0 - 1.0) * maxHoriz;
             goalOffsetY = (rng.nextDouble() * 2.0 - 1.0) * maxVert;
             goalOffsetZ = (rng.nextDouble() * 2.0 - 1.0) * maxHoriz;
@@ -141,26 +150,54 @@ public final class CombatRotationEngine {
             return Vec3.ZERO;
         }
         Vec3 eyes = mc.player.getEyePosition();
-        AABB liveBox = target.getBoundingBox();
+        Predicate<Vec3> losChecker = (!throughWalls && mc.level != null)
+                ? pt -> hasBlockLineOfSight(mc, eyes, pt)
+                : null;
+        return computeAimPoint(
+                eyes,
+                target.getBoundingBox(),
+                target.getDeltaMovement(),
+                mc.player.getDeltaMovement(),
+                style,
+                velocityPredict,
+                throughWalls,
+                losChecker,
+                session
+        );
+    }
+
+    public static Vec3 computeAimPoint(Vec3 eyes,
+                                       AABB liveBox,
+                                       Vec3 targetVel,
+                                       Vec3 selfVel,
+                                       RotationStyle style,
+                                       boolean velocityPredict,
+                                       boolean throughWalls,
+                                       Predicate<Vec3> blockLosChecker,
+                                       AimSession session) {
+        if (eyes == null || liveBox == null) {
+            return Vec3.ZERO;
+        }
+        RotationStyle effStyle = style != null ? style : RotationStyle.ORGANIC;
         AABB activeBox = liveBox;
 
         if (velocityPredict) {
-            Vec3 tVel = target.getDeltaMovement();
-            Vec3 sVel = mc.player.getDeltaMovement();
+            Vec3 tVel = targetVel != null ? targetVel : Vec3.ZERO;
+            Vec3 sVel = selfVel != null ? selfVel : Vec3.ZERO;
             double leadX = Mth.clamp(tVel.x, -0.65, 0.65) * 0.85 - Mth.clamp(sVel.x, -0.65, 0.65) * 0.45;
             double leadY = Mth.clamp(tVel.y * 0.35, -0.25, 0.25);
             double leadZ = Mth.clamp(tVel.z, -0.65, 0.65) * 0.85 - Mth.clamp(sVel.z, -0.65, 0.65) * 0.45;
             activeBox = liveBox.move(leadX, leadY, leadZ);
         }
 
-        Vec3 candidate = computeAimPointInBox(mc, eyes, activeBox, style, throughWalls, session);
+        Vec3 candidate = computeAimPointInBox(eyes, activeBox, effStyle, throughWalls, blockLosChecker, session);
 
         if (velocityPredict && !isAimPointOnBox(eyes, candidate, liveBox)) {
             activeBox = liveBox;
-            candidate = computeAimPointInBox(mc, eyes, liveBox, style, throughWalls, session);
+            candidate = computeAimPointInBox(eyes, liveBox, effStyle, throughWalls, blockLosChecker, session);
         }
 
-        if (style == RotationStyle.MULTIPOINT && session != null) {
+        if (effStyle == RotationStyle.MULTIPOINT && session != null) {
             double xPad = activeBox.getXsize() * 0.14;
             double zPad = activeBox.getZsize() * 0.14;
             Vec3 center = activeBox.getCenter();
@@ -180,7 +217,7 @@ public final class CombatRotationEngine {
                         Mth.clamp(lerped.y, minY, maxY),
                         Mth.clamp(lerped.z, minZ, maxZ)
                 );
-                if ((!throughWalls && mc.level != null && !hasBlockLineOfSight(mc, eyes, clamped))
+                if ((!throughWalls && blockLosChecker != null && !blockLosChecker.test(clamped))
                         || (velocityPredict && !isAimPointOnBox(eyes, clamped, liveBox))) {
                     clamped = candidate;
                 }
@@ -201,12 +238,12 @@ public final class CombatRotationEngine {
         return box.clip(eyes, end).isPresent();
     }
 
-    private static Vec3 computeAimPointInBox(Minecraft mc,
-                                            Vec3 eyes,
-                                            AABB box,
-                                            RotationStyle style,
-                                            boolean throughWalls,
-                                            AimSession session) {
+    private static Vec3 computeAimPointInBox(Vec3 eyes,
+                                             AABB box,
+                                             RotationStyle style,
+                                             boolean throughWalls,
+                                             Predicate<Vec3> blockLosChecker,
+                                             AimSession session) {
         double xPad = box.getXsize() * 0.14;
         double zPad = box.getZsize() * 0.14;
         Vec3 center = box.getCenter();
@@ -234,7 +271,7 @@ public final class CombatRotationEngine {
 
         Vec3 candidate = new Vec3(cx, cy, cz);
 
-        if (!throughWalls && mc.level != null && !hasBlockLineOfSight(mc, eyes, candidate)) {
+        if (!throughWalls && blockLosChecker != null && !blockLosChecker.test(candidate)) {
             Vec3[] fallbacks = new Vec3[]{
                     new Vec3(cx, box.minY + box.getYsize() * 0.84, cz),
                     new Vec3(cx, box.minY + box.getYsize() * 0.70, cz),
@@ -248,7 +285,7 @@ public final class CombatRotationEngine {
             Vec3 bestVisible = null;
             double bestDistSq = Double.MAX_VALUE;
             for (Vec3 fb : fallbacks) {
-                if (hasBlockLineOfSight(mc, eyes, fb)) {
+                if (blockLosChecker.test(fb)) {
                     double dSq = eyes.distanceToSqr(fb);
                     if (dSq < bestDistSq) {
                         bestDistSq = dSq;
@@ -277,11 +314,53 @@ public final class CombatRotationEngine {
                                       boolean inAttackWindow,
                                       double reach,
                                       AimSession session) {
-        if (mc == null || mc.player == null || target == null || style == RotationStyle.NONE) {
+        if (mc == null || mc.player == null || target == null || style == null || style == RotationStyle.NONE) {
+            return new float[]{0.0f, 0.0f};
+        }
+        return computeStep(
+                mc.player.getEyePosition(),
+                target.getId(),
+                target.getBoundingBox(),
+                target.getDeltaMovement(),
+                target.hurtTime > 0 ? target.hurtTime / 10.0f : 0.0f,
+                (float) mc.player.distanceTo(target),
+                style,
+                currentYaw,
+                currentPitch,
+                aimPoint,
+                maxYawSpeed,
+                maxPitchSpeed,
+                dtTicks,
+                humanJitter,
+                lazyAim,
+                inAttackWindow,
+                reach,
+                session
+        );
+    }
+
+    public static float[] computeStep(Vec3 eyes,
+                                      int targetId,
+                                      AABB targetBox,
+                                      Vec3 targetVel,
+                                      float targetHurtFrac,
+                                      float targetDist,
+                                      RotationStyle style,
+                                      float currentYaw,
+                                      float currentPitch,
+                                      Vec3 aimPoint,
+                                      float maxYawSpeed,
+                                      float maxPitchSpeed,
+                                      float dtTicks,
+                                      boolean humanJitter,
+                                      boolean lazyAim,
+                                      boolean inAttackWindow,
+                                      double reach,
+                                      AimSession session) {
+        if (eyes == null || targetBox == null || aimPoint == null || style == null || style == RotationStyle.NONE) {
             return new float[]{0.0f, 0.0f};
         }
 
-        Vec3 eyes = mc.player.getEyePosition();
         float[] needed = RotationManager.getRotationsTo(eyes, aimPoint);
         float deltaYaw = Mth.wrapDegrees(needed[0] - currentYaw);
         float deltaPitch = Mth.clamp(needed[1], -90.0f, 90.0f) - currentPitch;
@@ -293,7 +372,7 @@ public final class CombatRotationEngine {
             deltaPitch += session.ouPitch * driftScale;
         }
 
-        boolean onBox = lazyAim && isRayHittingBox(eyes, currentYaw, currentPitch, target.getBoundingBox(), reach + 0.6);
+        boolean onBox = lazyAim && isRayHittingBox(eyes, currentYaw, currentPitch, targetBox, reach + 0.6);
         float scale = Mth.clamp(dtTicks, 0.02f, 1.5f);
         float effMaxYaw = Math.max(1.0f, maxYawSpeed);
         float effMaxPitch = Math.max(1.0f, maxPitchSpeed);
@@ -365,11 +444,11 @@ public final class CombatRotationEngine {
                 }
             }
             case NEURO -> {
-                Vec3 vel = target.getDeltaMovement();
+                Vec3 vel = targetVel != null ? targetVel : Vec3.ZERO;
                 float velH = (float) Math.hypot(vel.x, vel.z);
-                float hurtFrac = target.hurtTime > 0 ? target.hurtTime / 10.0f : 0.0f;
+                float hurtFrac = Mth.clamp(targetHurtFrac, 0.0f, 1.0f);
                 float[] neuro = GruRotationModel.getInstance().step(
-                        target.getId(), deltaYaw, deltaPitch, (float) mc.player.distanceTo(target), velH, hurtFrac, effMaxYaw, effMaxPitch
+                        targetId, deltaYaw, deltaPitch, targetDist, velH, hurtFrac, effMaxYaw, effMaxPitch
                 );
                 float lazyScale = onBox ? 0.35f : 1.0f;
                 float desiredYaw = neuro[0] * lazyScale;
@@ -418,7 +497,7 @@ public final class CombatRotationEngine {
 
     public static boolean isRayHittingBox(Vec3 eyes, float yaw, float pitch, AABB box, double dist) {
         if (eyes == null || box == null) return false;
-        Vec3 dir = Entity.calculateViewVector(pitch, yaw);
+        Vec3 dir = RotationManager.calculateViewVector(pitch, yaw);
         Vec3 end = eyes.add(dir.scale(Math.max(0.5, dist)));
         return box.contains(eyes) || box.clip(eyes, end).isPresent();
     }

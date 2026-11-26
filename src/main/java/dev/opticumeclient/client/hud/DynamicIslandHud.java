@@ -89,16 +89,17 @@ public class DynamicIslandHud extends Module {
 
     private void onWidgetMoved(float newX, float newY) {
         posY.setValue((double) Math.round(newY));
-        float newCenterX = newX + dragWidget.getWidth() * 0.5f;
+        float sc = dragWidget.getScale();
+        float newCenterX = newX + dragWidget.getScaledWidth() * 0.5f;
         if (dragWidget.isDragging() && autoCenter.isEnabled()) {
             Minecraft mc = Minecraft.getInstance();
             float screenW = (mc != null && mc.getWindow() != null) ? mc.getWindow().getGuiScaledWidth() : 960.0f;
             if (Math.abs(newCenterX - screenW * 0.5f) > 14.0f) {
                 autoCenter.setValue(false);
-                posX.setValue((double) Math.round(newCenterX - COMPACT_BASE_W * 0.5f));
+                posX.setValue((double) Math.round(newCenterX - COMPACT_BASE_W * sc * 0.5f));
             }
         } else if (!autoCenter.isEnabled()) {
-            posX.setValue((double) Math.round(newCenterX - COMPACT_BASE_W * 0.5f));
+            posX.setValue((double) Math.round(newCenterX - COMPACT_BASE_W * sc * 0.5f));
         }
     }
 
@@ -183,11 +184,14 @@ public class DynamicIslandHud extends Module {
 
         float expandedTargetW = compactTargetW + 36.0f;
         if (lastAlert != null) {
-            String alertTitle = lastAlert.enabled ? "Module Enabled" : "Module Disabled";
-            String alertDesc = lastAlert.moduleName + (lastAlert.enabled ? "  [ON]" : "  [OFF]");
+            String alertTitle = lastAlert.getTitle();
+            String alertDesc = lastAlert.getBody() + lastAlert.getTag();
+            if (alertDesc.length() > 42) {
+                alertDesc = alertDesc.substring(0, 40) + "..";
+            }
             float titleW = HudPanelRenderer.measureHud(mediumFont, alertTitle, 6.2f);
             float descW = HudPanelRenderer.measureHud(semiboldFont, alertDesc, 7.6f);
-            expandedTargetW = Math.max(expandedTargetW, 44.0f + Math.max(titleW, descW) + 18.0f);
+            expandedTargetW = Math.min(320.0f, Math.max(expandedTargetW, 44.0f + Math.max(titleW, descW) + 18.0f));
         }
 
         float targetW = expanded ? expandedTargetW : (musicMode ? musicTargetW : compactTargetW);
@@ -208,14 +212,17 @@ public class DynamicIslandHud extends Module {
 
         float screenW = mc.getWindow() != null ? mc.getWindow().getGuiScaledWidth() : 960.0f;
         float screenH = mc.getWindow() != null ? mc.getWindow().getGuiScaledHeight() : 540.0f;
+        float sc = dragWidget.getScale();
+        float scaledW = curW * sc;
+        float scaledH = curH * sc;
 
         // Invariant horizontal center anchor guarantees strictly symmetrical expansion/contraction on both left and right sides
         float anchorCenterX = autoCenter.isEnabled()
                 ? (screenW * 0.5f)
-                : (posX.getFloatValue() + COMPACT_BASE_W * 0.5f);
+                : (posX.getFloatValue() + COMPACT_BASE_W * sc * 0.5f);
 
-        float drawX = Mth.clamp(anchorCenterX - curW * 0.5f, 4.0f, Math.max(4.0f, screenW - curW - 4.0f));
-        float drawY = Mth.clamp(posY.getFloatValue(), 2.0f, Math.max(2.0f, screenH - curH - 2.0f));
+        float drawX = Mth.clamp(anchorCenterX - scaledW * 0.5f, 4.0f, Math.max(4.0f, screenW - scaledW - 4.0f));
+        float drawY = Mth.clamp(posY.getFloatValue(), 2.0f, Math.max(2.0f, screenH - scaledH - 2.0f));
 
         if (!dragWidget.isDragging()) {
             dragWidget.setBounds(curW, curH);
@@ -336,18 +343,23 @@ public class DynamicIslandHud extends Module {
                         ColorUtils.withAlpha(badgeCol, Math.round(248 * alertAlpha)));
 
                 float tx = drawX + 42.0f;
-                String title = state ? "Module Enabled" : "Module Disabled";
-                String descName = lastAlert.moduleName;
-                String statusTag = state ? " ON" : " OFF";
+                String title = lastAlert.getTitle();
+                String descName = lastAlert.getBody();
+                if (descName.length() > 42) {
+                    descName = descName.substring(0, 40) + "..";
+                }
+                String statusTag = lastAlert.getTag();
 
                 HudPanelRenderer.drawHudText(context, mediumFont, title, tx, drawY + 5.2f, 6.2f,
                         ColorUtils.withAlpha(badgeCol, Math.round(235 * alertAlpha)));
                 HudPanelRenderer.drawHudText(context, semiboldFont, descName, tx, drawY + 13.8f, 7.6f,
                         ColorUtils.withAlpha(0xFFF3F5FC, Math.round(250 * alertAlpha)));
 
-                float nameW = HudPanelRenderer.measureHud(semiboldFont, descName, 7.6f);
-                HudPanelRenderer.drawHudText(context, mediumFont, statusTag, tx + nameW + 1.5f, drawY + 14.3f, 6.6f,
-                        ColorUtils.withAlpha(badgeCol, Math.round(230 * alertAlpha)));
+                if (!statusTag.isEmpty()) {
+                    float nameW = HudPanelRenderer.measureHud(semiboldFont, descName, 7.6f);
+                    HudPanelRenderer.drawHudText(context, mediumFont, statusTag, tx + nameW + 1.5f, drawY + 14.3f, 6.6f,
+                            ColorUtils.withAlpha(badgeCol, Math.round(230 * alertAlpha)));
+                }
 
                 // Inset progress bar kept cleanly inside the straight flat span (away from pill corners)
                 float agePct = Mth.clamp(1.0f - (lastAlert.getAgeSeconds() / 2.1f), 0.0f, 1.0f);

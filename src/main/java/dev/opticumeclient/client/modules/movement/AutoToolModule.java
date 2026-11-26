@@ -108,7 +108,7 @@ public class AutoToolModule extends Module {
     }
 
     private void restoreSlotIfNeeded() {
-        if (switched && switchBackSetting.isEnabled() && previousSlot >= 0 && previousSlot < 9 && mc.player != null) {
+        if (switched && switchBackSetting.isEnabled() && previousSlot >= 0 && previousSlot < 9 && mc != null && mc.player != null) {
             mc.player.getInventory().setSelectedSlot(previousSlot);
             if (mc.player.connection != null) {
                 mc.player.connection.send(new ServerboundSetCarriedItemPacket(previousSlot));

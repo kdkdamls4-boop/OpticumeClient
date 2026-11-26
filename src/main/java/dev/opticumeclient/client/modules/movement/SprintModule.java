@@ -36,7 +36,7 @@ public class SprintModule extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onPreTick() {
         if (mc.player == null || mc.level == null || mc.player.isPassenger()) return;
 
         // Stop sprinting on eat/drink to avoid anticheat resetting consumption

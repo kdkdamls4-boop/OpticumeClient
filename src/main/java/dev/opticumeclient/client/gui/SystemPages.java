@@ -3,9 +3,11 @@ package dev.opticumeclient.client.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.command.CommandFix;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.config.ServerAutoConfigManager;
 import dev.opticumeclient.client.friend.FriendManager;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
+import dev.opticumeclient.client.util.ServerDetection;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -27,6 +29,11 @@ public final class SystemPages {
     private boolean configInputFocused = false;
     private float configScroll = 0.0f;
     private float configMaxScroll = 0.0f;
+    private boolean autoRulesExpanded = false;
+    private float autoRulesScroll = 0.0f;
+    private float autoRulesMaxScroll = 0.0f;
+    private float lastAcRulesY = 0.0f;
+    private float lastAcRulesH = 0.0f;
 
     private String friendInput = "";
     private boolean friendInputFocused = false;
@@ -50,33 +57,121 @@ public final class SystemPages {
         float iy = y + pad;
         float iw = w - pad * 2.0f;
 
-        // Top Save/Create Bar
-        float btnW = 68.0f;
-        float barH = 26.0f;
-        float boxW = iw - btnW - 8.0f;
-        Render2DHelper.drawRoundedRect(context, ix, iy, boxW, barH, 7.0f, SystemTheme.fade(SystemTheme.bg(), alpha));
-        Render2DHelper.drawRoundedOutline(context, ix, iy, boxW, barH, 7.0f, 1.0f,
+        // Top Save / Copy / Paste Bar (fits Mini 545x335 where iw = 384px)
+        float barH = 24.0f;
+        float saveW = 48.0f;
+        float copyW = 50.0f;
+        float pasteW = 52.0f;
+        float gap = 5.0f;
+        float boxW = Math.max(80.0f, iw - saveW - copyW - pasteW - gap * 3.0f);
+        Render2DHelper.drawRoundedRect(context, ix, iy, boxW, barH, 6.5f, SystemTheme.fade(SystemTheme.bg(), alpha));
+        Render2DHelper.drawRoundedOutline(context, ix, iy, boxW, barH, 6.5f, 1.0f,
                 SystemTheme.fade(configInputFocused ? SystemTheme.primary() : SystemTheme.border(), alpha));
 
         String caret = configInputFocused && (System.currentTimeMillis() / 500L) % 2L == 0 ? "|" : "";
-        String boxTxt = configInput.isEmpty() && !configInputFocused ? "Enter new config name..." : configInput + caret;
+        String boxTxt = configInput.isEmpty() && !configInputFocused ? "New config name..." : configInput + caret;
         int txtCol = configInput.isEmpty() && !configInputFocused ? SystemTheme.mutedFg() : SystemTheme.foreground();
-        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(boxTxt, 0.85f, boxW - 14.0f),
-                ix + 8.0f, iy + 9.0f, SystemTheme.fade(txtCol, alpha), 0.85f, false);
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(boxTxt, 0.80f, boxW - 14.0f),
+                ix + 8.0f, iy + 8.5f, SystemTheme.fade(txtCol, alpha), 0.80f, false);
 
-        boolean saveHov = isInside(mouseX, mouseY, ix + boxW + 8.0f, iy, btnW, barH);
-        Render2DHelper.drawRoundedRect(context, ix + boxW + 8.0f, iy, btnW, barH, 7.0f,
-                SystemTheme.fade(saveHov ? SystemTheme.primary() : SystemTheme.elevated(), alpha));
-        Render2DHelper.drawRoundedOutline(context, ix + boxW + 8.0f, iy, btnW, barH, 7.0f, 1.0f,
-                SystemTheme.fade(SystemTheme.border(), alpha));
-        Render2DHelper.drawCenteredText(context, "Save", ix + boxW + 8.0f + btnW * 0.5f, iy + 9.0f,
-                SystemTheme.fade(saveHov ? SystemTheme.onPrimary() : SystemTheme.foreground(), alpha), false);
+        float saveX = ix + boxW + gap;
+        boolean saveHov = isInside(mouseX, mouseY, saveX, iy, saveW, barH);
+        drawTopActionBtn(context, saveX, iy, saveW, barH, "Save", saveHov, false, alpha);
+
+        float copyX = saveX + saveW + gap;
+        boolean copyHov = isInside(mouseX, mouseY, copyX, iy, copyW, barH);
+        drawTopActionBtn(context, copyX, iy, copyW, barH, "Copy", copyHov, false, alpha);
+
+        float pasteX = copyX + copyW + gap;
+        boolean pasteHov = isInside(mouseX, mouseY, pasteX, iy, pasteW, barH);
+        drawTopActionBtn(context, pasteX, iy, pasteW, barH, "Paste", pasteHov, false, alpha);
+
+        // Compact Server Auto-Config Panel
+        ServerAutoConfigManager sac = ServerAutoConfigManager.getInstance();
+        List<ServerAutoConfigManager.ServerMapping> rules = sac.getMappings();
+        float acY = iy + barH + 7.0f;
+        float rulesBoxH = autoRulesExpanded ? Math.min(82.0f, Math.max(24.0f, rules.size() * 20.0f + 4.0f)) : 0.0f;
+        float acH = autoRulesExpanded ? (42.0f + rulesBoxH + 5.0f) : 42.0f;
+
+        Render2DHelper.drawRoundedRect(context, ix, acY, iw, acH, 7.0f, SystemTheme.fade(SystemTheme.bg(), alpha));
+        Render2DHelper.drawRoundedOutline(context, ix, acY, iw, acH, 7.0f, 1.0f,
+                SystemTheme.fade(sac.isEnabled() ? SystemTheme.primary() : SystemTheme.border(), alpha * 0.75f));
+
+        float acPad = 6.0f;
+        float acX = ix + acPad;
+        float acW = iw - acPad * 2.0f;
+        float btnGap = 5.0f;
+        float acBtnY = acY + 5.0f;
+        float acBtnH = 16.0f;
+        float toggleW = Math.round((acW - btnGap * 3.0f) * 0.28f);
+        float restoreW = Math.round((acW - btnGap * 3.0f) * 0.23f);
+        float bindW = Math.round((acW - btnGap * 3.0f) * 0.27f);
+        float rulesW = acW - toggleW - restoreW - bindW - btnGap * 3.0f;
+
+        boolean acOn = sac.isEnabled();
+        drawSmallBtn(context, acX, acBtnY, toggleW, acBtnH, "Auto-Switch: " + (acOn ? "ON" : "OFF"),
+                mouseX, mouseY, SystemTheme.primary(), acOn, alpha);
+        float restoreX = acX + toggleW + btnGap;
+        boolean restOn = sac.isRestoreOnDisconnect();
+        drawSmallBtn(context, restoreX, acBtnY, restoreW, acBtnH, "Restore: " + (restOn ? "ON" : "OFF"),
+                mouseX, mouseY, SystemTheme.SUCCESS, restOn, alpha);
+        float bindX = restoreX + restoreW + btnGap;
+        drawSmallBtn(context, bindX, acBtnY, bindW, acBtnH, "+ Bind Server",
+                mouseX, mouseY, SystemTheme.primary(), false, alpha);
+        float rulesX = bindX + bindW + btnGap;
+        drawSmallBtn(context, rulesX, acBtnY, rulesW, acBtnH, "Rules (" + rules.size() + ")",
+                mouseX, mouseY, SystemTheme.primary(), autoRulesExpanded, alpha);
+
+        String host = ServerAutoConfigManager.normalizeHost(ServerDetection.serverAddress());
+        String statusTxt;
+        int statusCol;
+        if (host.isEmpty()) {
+            statusTxt = "Auto-Config: connect to a server to bind or auto-switch";
+            statusCol = SystemTheme.mutedFg();
+        } else if (sac.isAutoSwitchedActive()) {
+            statusTxt = "Server: " + host + " -> " + sac.getLastMatchedConfig() + " (auto)";
+            statusCol = SystemTheme.SUCCESS;
+        } else {
+            ServerAutoConfigManager.ServerMapping match = sac.findMatchingRule(host);
+            statusTxt = "Server: " + host + " -> " + (match != null ? match.configName() : "no rule");
+            statusCol = match != null ? SystemTheme.primary() : SystemTheme.mutedFg();
+        }
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(statusTxt, 0.72f, acW),
+                acX + 2.0f, acY + 26.0f, SystemTheme.fade(statusCol, alpha), 0.72f, false);
+
+        if (autoRulesExpanded) {
+            float rY = acY + 41.0f;
+            lastAcRulesY = rY;
+            lastAcRulesH = rulesBoxH;
+            float ruleRowH = 18.0f;
+            float ruleGap = 2.0f;
+            float totalRulesH = Math.max(0.0f, rules.size() * (ruleRowH + ruleGap) - ruleGap);
+            autoRulesMaxScroll = Math.max(0.0f, totalRulesH - rulesBoxH);
+            autoRulesScroll = Mth.clamp(autoRulesScroll, 0.0f, autoRulesMaxScroll);
+
+            context.enableScissor(Math.round(acX), Math.round(rY), Math.round(acX + acW), Math.round(rY + rulesBoxH));
+            for (int i = 0; i < rules.size(); i++) {
+                ServerAutoConfigManager.ServerMapping m = rules.get(i);
+                float ry = rY + i * (ruleRowH + ruleGap) - autoRulesScroll;
+                if (ry + ruleRowH < rY || ry > rY + rulesBoxH) continue;
+                Render2DHelper.drawRoundedRect(context, acX, ry, acW, ruleRowH, 4.5f,
+                        SystemTheme.fade(SystemTheme.surface(), alpha));
+                String line = m.pattern() + "  ->  " + m.configName() + (m.builtin() ? " (built-in)" : "");
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(line, 0.70f, acW - 40.0f),
+                        acX + 6.0f, ry + 5.5f, SystemTheme.fade(SystemTheme.foreground(), alpha), 0.70f, false);
+                drawSmallBtn(context, acX + acW - 32.0f, ry + 2.0f, 28.0f, 14.0f, "Del",
+                        mouseX, mouseY, SystemTheme.DANGER, false, alpha);
+            }
+            context.disableScissor();
+        } else {
+            lastAcRulesH = 0.0f;
+        }
 
         // Config cards list
         ConfigManager cm = ConfigManager.getInstance();
         List<String> configs = cm.listConfigs();
-        float listY = iy + barH + 10.0f;
-        float listH = (y + h - pad) - listY;
+        float listY = acY + acH + 7.0f;
+        float listH = Math.max(24.0f, (y + h - pad) - listY);
         float rowH = 38.0f;
         float rowGap = 7.0f;
         float totalH = Math.max(0.0f, configs.size() * (rowH + rowGap) - rowGap);
@@ -131,21 +226,38 @@ public final class SystemPages {
         context.disableScissor();
     }
 
+    private static void drawTopActionBtn(GuiGraphicsExtractor context, float x, float y, float w, float h,
+                                         String label, boolean hovered, boolean active, float alpha) {
+        Render2DHelper.drawRoundedRect(context, x, y, w, h, 6.5f,
+                SystemTheme.fade(hovered || active ? SystemTheme.primary() : SystemTheme.elevated(), alpha));
+        Render2DHelper.drawRoundedOutline(context, x, y, w, h, 6.5f, 1.0f,
+                SystemTheme.fade(hovered || active ? SystemTheme.primary() : SystemTheme.border(), alpha));
+        Render2DHelper.drawScaledText(context, label,
+                x + (w - Render2DHelper.getTextWidth(label, 0.78f)) * 0.5f,
+                y + 8.5f,
+                SystemTheme.fade(hovered || active ? SystemTheme.onPrimary() : SystemTheme.foreground(), alpha),
+                0.78f, false);
+    }
+
     public boolean clickConfigs(double mx, double my, float x, float y, float w, float h, ClickGuiScreen host) {
         float pad = 12.0f;
         float ix = x + pad;
         float iy = y + pad;
         float iw = w - pad * 2.0f;
-        float btnW = 68.0f;
-        float barH = 26.0f;
-        float boxW = iw - btnW - 8.0f;
+        float barH = 24.0f;
+        float saveW = 48.0f;
+        float copyW = 50.0f;
+        float pasteW = 52.0f;
+        float gap = 5.0f;
+        float boxW = Math.max(80.0f, iw - saveW - copyW - pasteW - gap * 3.0f);
 
         if (isInside(mx, my, ix, iy, boxW, barH)) {
             configInputFocused = true;
             friendInputFocused = false;
             return true;
         }
-        if (isInside(mx, my, ix + boxW + 8.0f, iy, btnW, barH)) {
+        float saveX = ix + boxW + gap;
+        if (isInside(mx, my, saveX, iy, saveW, barH)) {
             configInputFocused = false;
             ConfigManager cm = ConfigManager.getInstance();
             String target = configInput.isBlank() ? cm.getActiveConfigName() : configInput.trim();
@@ -154,12 +266,107 @@ public final class SystemPages {
             configInput = "";
             return true;
         }
+        float copyX = saveX + saveW + gap;
+        if (isInside(mx, my, copyX, iy, copyW, barH)) {
+            configInputFocused = false;
+            String code = ConfigManager.getInstance().exportActiveConfigCode();
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.keyboardHandler != null) {
+                mc.keyboardHandler.setClipboard(code);
+            }
+            host.showToast("Copied config code");
+            return true;
+        }
+        float pasteX = copyX + copyW + gap;
+        if (isInside(mx, my, pasteX, iy, pasteW, barH)) {
+            configInputFocused = false;
+            Minecraft mc = Minecraft.getInstance();
+            String clip = (mc != null && mc.keyboardHandler != null) ? mc.keyboardHandler.getClipboard() : "";
+            String preferred = configInput.isBlank() ? null : configInput.trim();
+            try {
+                String imported = ConfigManager.getInstance().importConfigCode(clip, preferred);
+                configInput = "";
+                host.showToast("Imported '" + imported + "'");
+            } catch (IllegalArgumentException | IllegalStateException e) {
+                host.showToast("Import error: " + e.getMessage());
+            }
+            return true;
+        }
         configInputFocused = false;
+
+        // Auto-Config panel clicks
+        ServerAutoConfigManager sac = ServerAutoConfigManager.getInstance();
+        List<ServerAutoConfigManager.ServerMapping> rules = sac.getMappings();
+        float acY = iy + barH + 7.0f;
+        float rulesBoxH = autoRulesExpanded ? Math.min(82.0f, Math.max(24.0f, rules.size() * 20.0f + 4.0f)) : 0.0f;
+        float acH = autoRulesExpanded ? (42.0f + rulesBoxH + 5.0f) : 42.0f;
+
+        if (isInside(mx, my, ix, acY, iw, acH)) {
+            float acPad = 6.0f;
+            float acX = ix + acPad;
+            float acW = iw - acPad * 2.0f;
+            float btnGap = 5.0f;
+            float acBtnY = acY + 5.0f;
+            float acBtnH = 16.0f;
+            float toggleW = Math.round((acW - btnGap * 3.0f) * 0.28f);
+            float restoreW = Math.round((acW - btnGap * 3.0f) * 0.23f);
+            float bindW = Math.round((acW - btnGap * 3.0f) * 0.27f);
+            float rulesW = acW - toggleW - restoreW - bindW - btnGap * 3.0f;
+
+            if (isInside(mx, my, acX, acBtnY, toggleW, acBtnH)) {
+                boolean next = !sac.isEnabled();
+                sac.setEnabled(next);
+                host.showToast("Auto-Switch: " + (next ? "ON" : "OFF"));
+                return true;
+            }
+            float restoreX = acX + toggleW + btnGap;
+            if (isInside(mx, my, restoreX, acBtnY, restoreW, acBtnH)) {
+                boolean next = !sac.isRestoreOnDisconnect();
+                sac.setRestoreOnDisconnect(next);
+                host.showToast("Restore on Disconnect: " + (next ? "ON" : "OFF"));
+                return true;
+            }
+            float bindX = restoreX + restoreW + btnGap;
+            if (isInside(mx, my, bindX, acBtnY, bindW, acBtnH)) {
+                String hostName = ServerAutoConfigManager.normalizeHost(ServerDetection.serverAddress());
+                if (hostName.isEmpty()) {
+                    host.showToast("Connect to a server first");
+                } else {
+                    String activeCfg = ConfigManager.getInstance().getActiveConfigName();
+                    sac.setRule(hostName, activeCfg);
+                    host.showToast("Bound " + hostName + " -> " + activeCfg);
+                }
+                return true;
+            }
+            float rulesX = bindX + bindW + btnGap;
+            if (isInside(mx, my, rulesX, acBtnY, rulesW, acBtnH)) {
+                autoRulesExpanded = !autoRulesExpanded;
+                return true;
+            }
+
+            if (autoRulesExpanded) {
+                float rY = acY + 41.0f;
+                float ruleRowH = 18.0f;
+                float ruleGap = 2.0f;
+                if (isInside(mx, my, acX, rY, acW, rulesBoxH)) {
+                    for (int i = 0; i < rules.size(); i++) {
+                        float ry = rY + i * (ruleRowH + ruleGap) - autoRulesScroll;
+                        if (isInside(mx, my, acX + acW - 32.0f, ry + 2.0f, 28.0f, 14.0f)) {
+                            String pat = rules.get(i).pattern();
+                            sac.removeRule(pat);
+                            host.showToast("Removed rule " + pat);
+                            return true;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
 
         ConfigManager cm = ConfigManager.getInstance();
         List<String> configs = cm.listConfigs();
-        float listY = iy + barH + 10.0f;
-        float listH = (y + h - pad) - listY;
+        float listY = acY + acH + 7.0f;
+        float listH = Math.max(24.0f, (y + h - pad) - listY);
         float rowH = 38.0f;
         float rowGap = 7.0f;
         if (isInside(mx, my, ix, listY, iw, listH)) {
@@ -439,7 +646,16 @@ public final class SystemPages {
     }
 
     public boolean scrollActive(boolean isConfigs, double mouseX, float contentX, float contentW, double verticalAmount) {
+        return scrollActive(isConfigs, mouseX, -1.0, contentX, contentW, verticalAmount);
+    }
+
+    public boolean scrollActive(boolean isConfigs, double mouseX, double mouseY, float contentX, float contentW, double verticalAmount) {
         if (isConfigs) {
+            if (autoRulesExpanded && lastAcRulesH > 0.0f
+                    && mouseY >= lastAcRulesY && mouseY <= lastAcRulesY + lastAcRulesH) {
+                autoRulesScroll = Mth.clamp(autoRulesScroll - (float) (verticalAmount * 18.0f), 0.0f, autoRulesMaxScroll);
+                return true;
+            }
             configScroll = Mth.clamp(configScroll - (float) (verticalAmount * 22.0f), 0.0f, configMaxScroll);
             return true;
         }

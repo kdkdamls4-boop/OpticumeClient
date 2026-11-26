@@ -105,7 +105,7 @@ public class InterpolateF5Module extends Module {
         this.needsInit = true;
         this.wasThirdPerson = false;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null) {
+        if (mc != null && mc.player != null && mc.options != null) {
             CameraType cameraType = mc.options.getCameraType();
             if (!cameraType.isFirstPerson()) {
                 this.initCamera(true, cameraType.isMirrored());
@@ -130,7 +130,7 @@ public class InterpolateF5Module extends Module {
     @Override
     public void onTick() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && mc.level != null) {
+        if (mc != null && mc.player != null && mc.level != null && mc.options != null) {
             CameraType cameraType = mc.options.getCameraType();
             boolean thirdPerson = !cameraType.isFirstPerson();
             if (thirdPerson && !this.wasThirdPerson) {

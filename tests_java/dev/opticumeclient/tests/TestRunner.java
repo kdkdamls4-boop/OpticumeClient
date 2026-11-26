@@ -1,0 +1,34 @@
+package dev.opticumeclient.tests;
+
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+
+public final class TestRunner {
+    private TestRunner() {
+    }
+
+    public static void main(String[] args) {
+        TestSupport.resetTotals();
+
+        // Phase 1: Pure math & non-bootstrapped suites
+        TestSupport.runSuite("CommandFixTest", CommandFixTest::runAll);
+        TestSupport.runSuite("CrystalDamageUtilTest", CrystalDamageUtilTest::runAll);
+        TestSupport.runSuite("RotationManagerTest", RotationManagerTest::runAll);
+        TestSupport.runSuite("CombatRotationEngineTest", CombatRotationEngineTest::runAll);
+        TestSupport.runSuite("AdaptiveAndBanStoreTest", AdaptiveAndBanStoreTest::runAll);
+
+        // Phase 2: One-time Minecraft registry bootstrap for ModuleManager/Config/Script suites
+        System.out.println("[BOOT] Initializing Minecraft registries (SharedConstants + Bootstrap)...");
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        TestSupport.markBootstrapped();
+
+        TestSupport.runSuite("ScriptManagerTest", ScriptManagerTest::runAll);
+        TestSupport.runSuite("ConfigSubsystemTest", ConfigSubsystemTest::runAll);
+
+        int passed = TestSupport.getTotalPassed();
+        int failed = TestSupport.getTotalFailed();
+        System.out.printf("%n=== JAVA UNIT TESTS SUMMARY: %d passed, %d failed ===%n", passed, failed);
+        System.exit(failed > 0 ? 1 : 0);
+    }
+}

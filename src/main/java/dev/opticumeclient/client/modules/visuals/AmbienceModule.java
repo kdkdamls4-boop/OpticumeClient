@@ -2,6 +2,7 @@ package dev.opticumeclient.client.modules.visuals;
 
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.ambience.SkyPipelines;
 import dev.opticumeclient.client.modules.visuals.atmosphere.AtmosphereRenderer;
 import dev.opticumeclient.client.render.Theme;
@@ -285,11 +286,12 @@ public class AmbienceModule extends Module {
     }
 
     public int getShaderQualityIndex() {
-        return switch (shaderQuality.getValue()) {
+        int raw = switch (shaderQuality.getValue()) {
             case "Fast" -> 0;
             case "Ultra" -> 2;
             default -> 1;
         };
+        return Math.min(raw, AdaptiveVisualsController.getInstance().getAtmosphereQualityCap());
     }
 
     public float getSkyResolutionScale() {
@@ -416,7 +418,8 @@ public class AmbienceModule extends Module {
     }
 
     public boolean isFogBlurActive() {
-        return isEnabled() && (fogBlur.isEnabled() || isFogOnlyMode());
+        return isEnabled() && (fogBlur.isEnabled() || isFogOnlyMode())
+                && AdaptiveVisualsController.getInstance().allowFogBlur();
     }
 
     public float getFogBlurStrength() {
@@ -432,7 +435,8 @@ public class AmbienceModule extends Module {
     }
 
     public boolean isWetWorldActive() {
-        return isEnabled() && wetWorld.isEnabled();
+        return isEnabled() && wetWorld.isEnabled()
+                && AdaptiveVisualsController.getInstance().allowWetWorld();
     }
 
     public boolean isModernWetMode() {
@@ -600,6 +604,7 @@ public class AmbienceModule extends Module {
     }
 
     public int getAtmoDdaModeIndex() {
+        if (!AdaptiveVisualsController.getInstance().allowAtmosphereDda()) return 0;
         if ("Off".equals(atmoDdaParticles.getValue())) return 0;
         if ("Dust".equals(atmoDdaParticles.getValue())) return 1;
         if ("Snow".equals(atmoDdaParticles.getValue())) return 2;

@@ -2,22 +2,33 @@ package dev.opticumeclient;
 
 import dev.opticumeclient.client.autobuy.AutoBuyConfig;
 import dev.opticumeclient.client.autobuy.AutoBuyEngine;
+import dev.opticumeclient.client.bots.BotContext;
+import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.bots.BotSessionManager;
+import dev.opticumeclient.client.bots.IBotListener;
 import dev.opticumeclient.client.combat.RotationManager;
 import dev.opticumeclient.client.command.CommandManager;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.config.ServerAutoConfigManager;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.hud.HudAlertBus;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.services.AnarchyReconnectService;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
+import dev.opticumeclient.client.util.ChatUtils;
+import dev.opticumeclient.client.util.ServerDetection;
 import dev.opticumeclient.client.util.SoundUtil;
 import dev.opticumeclient.mixin.MinecraftAccessor;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
+import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.UUIDUtil;
 import com.mojang.blaze3d.platform.InputConstants;
 
@@ -26,14 +37,30 @@ import java.util.UUID;
 
 public class OpticumeClient implements ClientModInitializer {
     public static final String MOD_ID = "opticumeclient";
+    private static final String FALLBACK_VERSION = "1.6.0+mc26.3";
+    public static final String CLIENT_VERSION = resolveClientVersion();
     public static KeyMapping clickGuiKey;
     private static boolean configsInitialized = false;
     private static boolean shadersPrewarmed = false;
     private static net.minecraft.client.player.LocalPlayer lastTickPlayer = null;
 
+    private static String resolveClientVersion() {
+        try {
+            FabricLoader loader = FabricLoader.getInstance();
+            if (loader != null) {
+                return loader.getModContainer(MOD_ID)
+                        .map(c -> c.getMetadata().getVersion().getFriendlyString())
+                        .filter(v -> v != null && !v.isBlank())
+                        .orElse(FALLBACK_VERSION);
+            }
+        } catch (Throwable ignored) {
+        }
+        return FALLBACK_VERSION;
+    }
+
     @Override
     public void onInitializeClient() {
-        System.out.println("[OpticumeClient] Initializing OpticumeClient v1.5.5 (Minecraft 26.3)...");
+        System.out.println("[OpticumeClient] Initializing OpticumeClient v" + CLIENT_VERSION + " (Minecraft 26.3)...");
         SoundUtil.register();
         CommandManager.getInstance().load();
 
@@ -80,6 +107,32 @@ public class OpticumeClient implements ClientModInitializer {
                 configsInitialized = true;
                 ConfigManager.getInstance().init();
                 AutoBuyConfig.ensureLoaded();
+            }
+        });
+
+        // Server Auto-Config on main-session JOIN / DISCONNECT (ignores background & bot sessions)
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            if (isBackgroundOrBotConnection(handler)) return;
+            if (!configsInitialized) {
+                configsInitialized = true;
+                ConfigManager.getInstance().init();
+                AutoBuyConfig.ensureLoaded();
+            }
+            String addr = resolveServerAddress(handler, client);
+            if (addr.isEmpty()) return;
+            String applied = ServerAutoConfigManager.getInstance().onServerJoin(addr);
+            if (applied != null) {
+                String host = ServerAutoConfigManager.normalizeHost(addr);
+                ChatUtils.sendClientMessage("§a[AutoConfig] §fСервер §e" + host + " §f-> конфиг §b" + applied);
+                HudAlertBus.getInstance().addCustomAlert("AutoConfig", applied + " (" + host + ")", true);
+            }
+        });
+
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            if (isBackgroundOrBotConnection(handler)) return;
+            String restored = ServerAutoConfigManager.getInstance().onServerDisconnect();
+            if (restored != null) {
+                ChatUtils.sendClientMessage("§7[AutoConfig] §fВосстановлен конфиг §b" + restored);
             }
         });
 
@@ -167,5 +220,29 @@ public class OpticumeClient implements ClientModInitializer {
         });
 
         System.out.println("[OpticumeClient] Initialized successfully with " + ModuleManager.getInstance().getModules().size() + " modules!");
+    }
+
+    private static boolean isBackgroundOrBotConnection(ClientPacketListener handler) {
+        if (BotContext.isBackgroundContextActive()) {
+            return true;
+        }
+        if (handler instanceof IBotListener botListener) {
+            BotSession session = botListener.opticume$getBotSession();
+            if (session != null && session != BotSessionManager.getInstance().getMainSession()) {
+                return true;
+            }
+        }
+        BotSessionManager bsm = BotSessionManager.getInstance();
+        return bsm.getActiveSession() != bsm.getMainSession();
+    }
+
+    private static String resolveServerAddress(ClientPacketListener handler, Minecraft client) {
+        if (handler != null && handler.getServerData() != null && handler.getServerData().ip != null) {
+            return handler.getServerData().ip;
+        }
+        if (client != null && client.getCurrentServer() != null && client.getCurrentServer().ip != null) {
+            return client.getCurrentServer().ip;
+        }
+        return ServerDetection.serverAddress();
     }
 }

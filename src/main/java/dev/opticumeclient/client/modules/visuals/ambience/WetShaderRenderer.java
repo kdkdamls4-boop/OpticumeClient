@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.AmbienceModule;
 import dev.opticumeclient.client.modules.visuals.targetesp.PipelineBuilder;
 import net.minecraft.client.Minecraft;
@@ -57,7 +58,6 @@ public final class WetShaderRenderer {
             .sampler("DepthSampler")
             .build();
 
-    private TextureTarget sceneCopy;
     private GpuBuffer solutionUbo;
     private GpuBuffer worldUbo;
 
@@ -69,7 +69,8 @@ public final class WetShaderRenderer {
     }
 
     public void render(AmbienceModule module, CameraRenderState camera) {
-        if (module == null || camera == null || !module.isWetWorldActive()) {
+        if (module == null || camera == null || !module.isWetWorldActive()
+                || !AdaptiveVisualsController.getInstance().allowWetWorld()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -83,8 +84,8 @@ public final class WetShaderRenderer {
             return;
         }
 
-        sceneCopy = WorldRenderBridge.ensureColorTarget(sceneCopy, "opticume-wet-copy", main.width, main.height);
-        if (!WorldRenderBridge.copyMainColor(main, sceneCopy)) {
+        TextureTarget sceneCopy = WorldRenderBridge.getSharedSceneCopy(main);
+        if (sceneCopy == null || sceneCopy.getColorTextureView() == null) {
             return;
         }
 
@@ -143,6 +144,7 @@ public final class WetShaderRenderer {
                     pass.setUniform("SceneSampler", sceneCopy.getColorTextureView(), linear);
                     pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
                     pass.draw(3, 1, 0, 0);
+                    WorldRenderBridge.invalidateSharedSceneCopy();
                 }
             } else {
                 worldUbo = WorldRenderBridge.ensureUniformBuffer(worldUbo, "OpticumeWetWorldUbo", WORLD_UBO_SIZE);
@@ -179,6 +181,7 @@ public final class WetShaderRenderer {
                     pass.setUniform("SceneSampler", sceneCopy.getColorTextureView(), linear);
                     pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
                     pass.draw(3, 1, 0, 0);
+                    WorldRenderBridge.invalidateSharedSceneCopy();
                 }
             }
         } catch (Throwable ignored) {
@@ -186,10 +189,6 @@ public final class WetShaderRenderer {
     }
 
     public void releaseGpuResources() {
-        if (sceneCopy != null) {
-            sceneCopy.destroyBuffers();
-            sceneCopy = null;
-        }
         if (solutionUbo != null && !solutionUbo.isClosed()) {
             solutionUbo.close();
             solutionUbo = null;

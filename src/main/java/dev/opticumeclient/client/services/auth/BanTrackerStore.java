@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Tracks per-account server bans (manual toggles in AltManager or auto-detected on ban disconnect messages)
@@ -27,6 +28,9 @@ public final class BanTrackerStore {
 
     private static final BanTrackerStore INSTANCE = new BanTrackerStore();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Pattern BAN_REASON_PATTERN = Pattern.compile(
+            "(?iu)(?<![\\p{L}\\p{N}_])(бан|ban|banned|blacklisted|забан\\p{L}*)(?![\\p{L}\\p{N}_])"
+    );
 
     private final Map<String, BanEntry> bans = new LinkedHashMap<>();
     private File file;
@@ -45,12 +49,19 @@ public final class BanTrackerStore {
         loaded = true;
         if (file == null) {
             Minecraft mc = Minecraft.getInstance();
-            File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+            File gameDir = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
             File dir = new File(gameDir, "opticumeclient");
             if (!dir.exists()) dir.mkdirs();
             file = new File(dir, "bans.json");
         }
         load();
+    }
+
+    public synchronized void resetForTests() {
+        loaded = false;
+        loadFailed = false;
+        file = null;
+        bans.clear();
     }
 
     public synchronized BanEntry getBan(String account) {
@@ -87,18 +98,20 @@ public final class BanTrackerStore {
         }
     }
 
+    public static boolean isBanDisconnectReason(String reasonText) {
+        if (reasonText == null || reasonText.isBlank()) return false;
+        return BAN_REASON_PATTERN.matcher(reasonText).find();
+    }
+
     public void onDisconnectReason(String reasonText) {
-        if (reasonText == null || reasonText.isBlank()) return;
-        String low = reasonText.toLowerCase(Locale.ROOT);
-        if (low.contains("забан") || low.contains("бан") || low.contains("banned") || low.contains("blacklisted")) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc == null || mc.getUser() == null) return;
-            String acc = mc.getUser().getName();
-            String srv = mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "Server";
-            String shortReason = reasonText.replaceAll("\\s+", " ").trim();
-            if (shortReason.length() > 48) shortReason = shortReason.substring(0, 46) + "..";
-            markBan(acc, srv, shortReason);
-        }
+        if (!isBanDisconnectReason(reasonText)) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.getUser() == null) return;
+        String acc = mc.getUser().getName();
+        String srv = mc.getCurrentServer() != null ? mc.getCurrentServer().ip : "Server";
+        String shortReason = reasonText.replaceAll("\\s+", " ").trim();
+        if (shortReason.length() > 48) shortReason = shortReason.substring(0, 46) + "..";
+        markBan(acc, srv, shortReason);
     }
 
     private void load() {

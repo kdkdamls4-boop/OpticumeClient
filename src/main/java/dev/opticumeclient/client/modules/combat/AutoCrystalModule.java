@@ -14,6 +14,7 @@ import dev.opticumeclient.client.setting.NumberSetting;
 import dev.opticumeclient.client.util.InventoryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -51,6 +52,9 @@ public class AutoCrystalModule extends Module {
     private int breakTimer = 0;
     private BlockPos activeRenderPos = null;
     private float activeRenderDmg = 0.0f;
+    private EndCrystal pendingBreakCrystal = null;
+    private PlaceCandidate pendingPlaceCandidate = null;
+    private float[] pendingAimRot = null;
 
     public AutoCrystalModule() {
         super("AutoCrystal", "Автоматическая установка и подрыв кристаллов Энда с расчётом урона", Category.COMBAT);
@@ -79,10 +83,17 @@ public class AutoCrystalModule extends Module {
         activeRenderDmg = 0.0f;
         placeTimer = 0;
         breakTimer = 0;
+        pendingBreakCrystal = null;
+        pendingPlaceCandidate = null;
+        pendingAimRot = null;
     }
 
     @Override
-    public void onTick() {
+    public void onPreTick() {
+        pendingBreakCrystal = null;
+        pendingPlaceCandidate = null;
+        pendingAimRot = null;
+
         if (mc.player == null || mc.level == null || mc.gameMode == null) {
             activeRenderPos = null;
             return;
@@ -102,28 +113,78 @@ public class AutoCrystalModule extends Module {
             return;
         }
 
-        // 1. Break existing optimal crystal first
+        // 1. Plan optimal crystal break and submit pre-tick rotation for MoveFix & sendPosition()
         if (breakTimer <= 0) {
             EndCrystal bestCrystal = findBestCrystalToBreak(target);
             if (bestCrystal != null) {
+                pendingBreakCrystal = bestCrystal;
                 if (silentRotate.isEnabled()) {
                     float[] rot = RotationManager.getRotationsTo(mc.player.getEyePosition(), bestCrystal.getBoundingBox().getCenter());
-                    RotationManager.getInstance().requestImmediate("AutoCrystal", rot[0], rot[1], 80,
-                            RotationManager.MoveFixMode.FREE, true);
+                    pendingAimRot = rot;
+                    RotationManager rm = RotationManager.getInstance();
+                    rm.setActiveStyleLabel("Crystal");
+                    rm.request("AutoCrystal", rot[0], rot[1], 80,
+                            RotationManager.MoveFixMode.FREE, 180.0f, 180.0f, true);
                 }
-                mc.gameMode.attack(mc.player, bestCrystal);
-                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
-                breakTimer = breakDelay.getIntValue();
                 return;
             }
         }
 
-        // 2. Place new optimal crystal
+        // 2. Plan optimal crystal placement and submit pre-tick rotation
         if (placeTimer <= 0) {
             PlaceCandidate bestPlace = findBestPlacePos(target);
             if (bestPlace != null) {
                 activeRenderPos = bestPlace.pos();
                 activeRenderDmg = bestPlace.targetDmg();
+
+                InteractionHand hand = getCrystalHand();
+                if (hand == null && (switchMode.is("None")
+                        || InventoryUtil.searchStack(s -> s.is(Items.END_CRYSTAL), 0, 9) == -1)) {
+                    return;
+                }
+
+                pendingPlaceCandidate = bestPlace;
+                if (silentRotate.isEnabled()) {
+                    Vec3 hitVec = Vec3.atCenterOf(bestPlace.pos()).add(0, 0.5, 0);
+                    float[] rot = RotationManager.getRotationsTo(mc.player.getEyePosition(), hitVec);
+                    pendingAimRot = rot;
+                    RotationManager rm = RotationManager.getInstance();
+                    rm.setActiveStyleLabel("Crystal");
+                    rm.request("AutoCrystal", rot[0], rot[1], 80,
+                            RotationManager.MoveFixMode.FREE, 180.0f, 180.0f, true);
+                }
+            } else {
+                activeRenderPos = null;
+            }
+        }
+    }
+
+    @Override
+    public void onTick() {
+        try {
+            if (mc.player == null || mc.level == null || mc.gameMode == null) {
+                return;
+            }
+
+            if (pauseOnEat.isEnabled() && mc.player.isUsingItem()) {
+                return;
+            }
+
+            if (pendingBreakCrystal != null) {
+                if (pendingBreakCrystal.isAlive()
+                        && mc.player.getEyePosition().distanceTo(pendingBreakCrystal.position()) <= breakRange.getValue() + 0.25
+                        && isRotationAligned(pendingAimRot)) {
+                    mc.gameMode.attack(mc.player, pendingBreakCrystal);
+                    mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                    breakTimer = breakDelay.getIntValue();
+                }
+                return;
+            }
+
+            if (pendingPlaceCandidate != null) {
+                if (!canPlaceCrystal(pendingPlaceCandidate.pos()) || !isRotationAligned(pendingAimRot)) {
+                    return;
+                }
 
                 InteractionHand hand = getCrystalHand();
                 int prevSlot = mc.player.getInventory().getSelectedSlot();
@@ -137,14 +198,8 @@ public class AutoCrystalModule extends Module {
                     hand = InteractionHand.MAIN_HAND;
                 }
 
-                Vec3 hitVec = Vec3.atCenterOf(bestPlace.pos()).add(0, 0.5, 0);
-                if (silentRotate.isEnabled()) {
-                    float[] rot = RotationManager.getRotationsTo(mc.player.getEyePosition(), hitVec);
-                    RotationManager.getInstance().requestImmediate("AutoCrystal", rot[0], rot[1], 80,
-                            RotationManager.MoveFixMode.FREE, true);
-                }
-
-                BlockHitResult bhr = new BlockHitResult(hitVec, Direction.UP, bestPlace.pos(), false);
+                Vec3 hitVec = Vec3.atCenterOf(pendingPlaceCandidate.pos()).add(0, 0.5, 0);
+                BlockHitResult bhr = new BlockHitResult(hitVec, Direction.UP, pendingPlaceCandidate.pos(), false);
                 mc.gameMode.useItemOn(mc.player, hand, bhr);
                 mc.player.swing(hand, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
 
@@ -152,10 +207,25 @@ public class AutoCrystalModule extends Module {
                     InventoryUtil.setCarriedSlot(mc, prevSlot);
                 }
                 placeTimer = placeDelay.getIntValue();
-            } else {
-                activeRenderPos = null;
             }
+        } finally {
+            pendingBreakCrystal = null;
+            pendingPlaceCandidate = null;
+            pendingAimRot = null;
         }
+    }
+
+    private boolean isRotationAligned(float[] targetRot) {
+        if (!silentRotate.isEnabled() || targetRot == null) {
+            return true;
+        }
+        RotationManager rm = RotationManager.getInstance();
+        if (!rm.isActive()) {
+            return false;
+        }
+        float dy = Math.abs(Mth.wrapDegrees(targetRot[0] - rm.getServerYaw()));
+        float dp = Math.abs(targetRot[1] - rm.getServerPitch());
+        return dy <= 4.5f && dp <= 4.5f;
     }
 
     @Override

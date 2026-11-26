@@ -50,7 +50,7 @@ public class FreeLookModule extends Module {
 
     @Override
     public void onEnable() {
-        if (mc.player == null) {
+        if (mc == null || mc.player == null) {
             setEnabled(false);
             return;
         }
@@ -66,7 +66,7 @@ public class FreeLookModule extends Module {
 
     @Override
     public void onDisable() {
-        if (previousCameraType != null && mc.options != null) {
+        if (previousCameraType != null && mc != null && mc.options != null) {
             mc.options.setCameraType(previousCameraType);
             previousCameraType = null;
         }

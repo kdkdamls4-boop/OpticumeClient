@@ -1,4 +1,4 @@
-"""Test suite for OpticumeClient on Minecraft 26.3 (src_26, src, build26)."""
+"""Test suite for OpticumeClient on Minecraft 26.3 (src/main/java, src/main/resources, build26)."""
 import glob
 import json
 import os
@@ -10,15 +10,26 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 os.chdir(ROOT)
-SRC = "src_26/main/java"
-SRC_MIRROR = "src/main/java"
-RES = "src_26/main/resources"
-RES_MIRROR = "src/main/resources"
+SRC = "src/main/java"
+RES = "src/main/resources"
 APPDATA = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
 LAUNCHER = os.path.join(APPDATA, "ElyPrismLauncher")
 MODS_DIR = os.path.join(LAUNCHER, "instances", "OPTIMUSPRIME", "minecraft", "mods")
 JAR = os.path.join("build26", "libs", "opticumeclient-26.3.jar")
 DEPLOYED = os.path.join(MODS_DIR, "opticumeclient-26.3.jar")
+
+
+def _read_gradle_properties():
+    props = {}
+    if os.path.isfile("gradle.properties"):
+        with open("gradle.properties", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                props[k.strip()] = v.strip()
+    return props
 
 
 def _load_packaged(name):
@@ -27,13 +38,20 @@ def _load_packaged(name):
 
 
 def test_fabric_mod_json():
-    print("[1/8] fabric.mod.json (source + packaged + icon)...")
+    print("[1/8] fabric.mod.json (source + packaged + icon + gradle.properties)...")
+    props = _read_gradle_properties()
+    expected_version = props.get("mod_version")
+    expected_loader = props.get("loader_version")
+    assert expected_version, "mod_version missing in gradle.properties"
+    assert expected_loader, "loader_version missing in gradle.properties"
+
     with open(f"{RES}/fabric.mod.json", encoding="utf-8") as f:
         raw = f.read()
-        data = json.loads(raw.replace("${version}", "1.0.0"))
+        data = json.loads(raw.replace("${version}", expected_version))
     assert data.get("schemaVersion") == 1
     assert data.get("id") == "opticumeclient", f"unexpected mod id: {data.get('id')}"
     assert data.get("name") == "OpticumeClient"
+    assert data.get("version") == expected_version
     assert "OpticumeClient Team" in data.get("authors", [])
     assert "dev.opticumeclient.OpticumeClient" in data["entrypoints"]["client"]
     assert "opticumeclient.mixins.json" in data["mixins"]
@@ -42,11 +60,19 @@ def test_fabric_mod_json():
     assert os.path.exists(os.path.join(RES, icon_rel)), f"icon missing: {icon_rel}"
     assert "optimus" not in raw.lower(), "legacy 'optimus' string found in fabric.mod.json"
     if os.path.exists(JAR):
-        d = json.loads(_load_packaged("fabric.mod.json"))["depends"]
+        pkg_mod = json.loads(_load_packaged("fabric.mod.json"))
+        assert pkg_mod.get("version") == expected_version, (
+            f"packaged fabric.mod.json version {pkg_mod.get('version')} != {expected_version}"
+        )
+        d = pkg_mod["depends"]
+        assert d.get("fabricloader") == f">={expected_loader}", f"fabricloader dep: {d.get('fabricloader')}"
         assert d.get("minecraft") == "~26.3", f"minecraft dep: {d.get('minecraft')}"
         assert "25" in d.get("java", ""), f"java dep: {d.get('java')}"
         assert "fabric-api" in d
-    print("  PASSED")
+        mf = _load_packaged("META-INF/MANIFEST.MF")
+        assert f"Implementation-Version: {expected_version}" in mf, f"MANIFEST.MF version mismatch: {mf}"
+        assert f"Fabric-Loader-Version: {expected_loader}" in mf, f"MANIFEST.MF loader mismatch: {mf}"
+    print(f"  PASSED (version={expected_version}, loader={expected_loader})")
     return True
 
 
@@ -91,7 +117,7 @@ def test_modules_registered():
     names = {os.path.basename(p)[:-5] for p in glob.glob(f"{SRC}/**/*.java", recursive=True)}
     missing = [c for c in classes if c not in names]
     assert not missing, f"registered but missing on disk: {missing}"
-    assert len(classes) >= 116, f"expected >= 116 modules, got {len(classes)}"
+    assert len(classes) >= 117, f"expected >= 117 modules, got {len(classes)}"
     required = (
         "OpticumeAuraModule", "TargetHudModule", "SprintModule", "NoSlowModule",
         "CrosshairModule", "CustomFontModule", "NoRenderModule", "FrameSyncModule",
@@ -129,6 +155,7 @@ def test_modules_registered():
         "CustomHotbarHud",
         "MediaPlayerHud",
         "ProfilerHud",
+        "RotationDebugHud",
     ):
         assert req_w3 in classes, f"Wave 3 module {req_w3} not registered"
     for removed_mod in (
@@ -192,9 +219,9 @@ def test_rebrand_and_no_legacy():
         assert "tinyremapper" not in t.lower().replace("no tinyremapper", ""), f"{s} references tinyremapper"
         assert "mappings-1.21" not in t
     assert "Fabric-Mapping-Namespace: official" in open("deploy_26.py", encoding="utf-8").read()
-    assert not os.path.exists("src_26/main/java/dev/optimusprime"), "legacy dev/optimusprime package still exists"
-    assert not os.path.exists("src_26/main/resources/assets/optimusprime"), "legacy assets/optimusprime still exists"
-    assert not os.path.exists("src_26/main/resources/optimusprime.mixins.json"), "legacy optimusprime.mixins.json exists"
+    assert not os.path.exists("src/main/java/dev/optimusprime"), "legacy dev/optimusprime package still exists"
+    assert not os.path.exists("src/main/resources/assets/optimusprime"), "legacy assets/optimusprime still exists"
+    assert not os.path.exists("src/main/resources/optimusprime.mixins.json"), "legacy optimusprime.mixins.json exists"
 
     for jf in glob.glob(f"{SRC}/**/*.java", recursive=True):
         txt = open(jf, encoding="utf-8").read()
@@ -214,19 +241,20 @@ def test_rebrand_and_no_legacy():
     return True
 
 
-def test_source_parity():
-    print("[5/8] Source & resource parity between src/ and src_26/...")
-    files_26 = {os.path.relpath(p, "src_26") for p in glob.glob("src_26/**/*", recursive=True) if os.path.isfile(p)}
-    files_src = {os.path.relpath(p, "src") for p in glob.glob("src/**/*", recursive=True) if os.path.isfile(p)}
-    assert files_26 == files_src, f"parity mismatch: 26-only={files_26 - files_src}, src-only={files_src - files_26}"
-    java_26 = [p for p in files_26 if p.endswith(".java")]
-    assert len(java_26) >= 332, f"expected >= 332 java files, got {len(java_26)}"
-    print(f"  PASSED ({len(files_26)} files, {len(java_26)} Java sources)")
+def test_single_source_tree():
+    print("[5/8] Single canonical source tree (src/, no src_26/)...")
+    assert not os.path.exists("src_26"), "duplicate src_26/ directory still exists"
+    assert os.path.isdir(SRC), f"missing {SRC}"
+    assert os.path.isdir(RES), f"missing {RES}"
+    java_files = glob.glob(f"{SRC}/**/*.java", recursive=True)
+    res_files = [p for p in glob.glob(f"{RES}/**/*", recursive=True) if os.path.isfile(p)]
+    assert len(java_files) >= 343, f"expected >= 343 java files, got {len(java_files)}"
+    print(f"  PASSED ({len(java_files)} Java sources, {len(res_files)} resources)")
     return True
 
 
 def test_compilation():
-    print("[6/8] Compiling src_26 against Minecraft 26.3 (javac --release 25)...")
+    print("[6/8] Compiling src/ against Minecraft 26.3 (javac --release 25)...")
     r = subprocess.run([sys.executable, "compile_check_26.py"], capture_output=True, text=True)
     if r.returncode != 0:
         print((r.stdout or r.stderr)[-1500:])
@@ -265,6 +293,8 @@ def test_jar_packaging():
         assert "dev/opticumeclient/client/hud/MediaPlayerHud.class" in names
         assert "dev/opticumeclient/client/hud/CustomHotbarHud.class" in names
         assert "dev/opticumeclient/client/hud/ProfilerHud.class" in names
+        assert "dev/opticumeclient/client/hud/RotationDebugHud.class" in names
+        assert "dev/opticumeclient/client/gui/NeuroPage.class" in names
         assert "dev/opticumeclient/client/modules/other/DiscordRpcModule.class" in names
         assert "dev/opticumeclient/client/services/media/SmtcBridge.class" in names
         assert "dev/opticumeclient/client/services/network/ProxyManager.class" in names
@@ -316,7 +346,7 @@ def run_all():
         test_mixins_configuration,
         test_modules_registered,
         test_rebrand_and_no_legacy,
-        test_source_parity,
+        test_single_source_tree,
         test_compilation,
         test_jar_packaging,
         test_launcher_deployment,

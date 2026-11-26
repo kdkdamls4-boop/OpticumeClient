@@ -41,6 +41,7 @@ public abstract class LevelRendererMixin {
             boolean shouldDrawChunkBorders,
             CallbackInfo ci) {
         dev.opticumeclient.client.modules.visuals.ambience.WorldRenderBridge.setCurrentCamera(cameraRenderState);
+        dev.opticumeclient.client.modules.visuals.ambience.WorldRenderBridge.invalidateSharedSceneCopy();
     }
 
     @Inject(method = "render", at = @At("RETURN"))
@@ -53,6 +54,7 @@ public abstract class LevelRendererMixin {
             boolean renderOutline,
             boolean shouldDrawChunkBorders,
             CallbackInfo ci) {
+        dev.opticumeclient.client.modules.visuals.ambience.WorldRenderBridge.invalidateSharedSceneCopy();
         dev.opticumeclient.client.modules.visuals.AmbienceModule ambience =
                 dev.opticumeclient.client.modules.visuals.AmbienceModule.getInstance();
         dev.opticumeclient.client.modules.visuals.JumpCirclesModule jumpCircles =

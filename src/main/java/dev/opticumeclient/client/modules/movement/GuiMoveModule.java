@@ -77,7 +77,7 @@ public class GuiMoveModule extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onPreTick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             wasControllingKeys = false;

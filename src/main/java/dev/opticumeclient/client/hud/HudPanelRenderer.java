@@ -1,6 +1,7 @@
 package dev.opticumeclient.client.hud;
 
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -45,7 +46,8 @@ public final class HudPanelRenderer {
         if (w <= 0.5f || h <= 0.5f) return;
 
         InterfaceModule iface = InterfaceModule.getInstance();
-        boolean glass = iface == null || iface.isEffectiveLiquidGlass(widgetName);
+        boolean glass = (iface == null || iface.isEffectiveLiquidGlass(widgetName))
+                && AdaptiveVisualsController.getInstance().isLiquidGlassAllowed();
         boolean relic = iface == null || iface.isRelicDesign();
         float radius = iface != null ? iface.getEffectiveRadius(baseRadius) : baseRadius;
         radius = Math.min(radius, Math.min(w, h) * 0.48f);

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.combat.LegitAuraModule;
 import dev.opticumeclient.client.modules.combat.OpticumeAuraModule;
 import dev.opticumeclient.client.modules.visuals.killeffect.DeathPiece;
@@ -166,7 +167,8 @@ public class KillEffectModule extends Module {
                         resolveEffectColor()
                 );
                 if (!pieces.isEmpty()) {
-                    while (activeDeathPieces.size() > 360) {
+                    int maxPieces = Math.max(60, Math.round(360 * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
+                    while (activeDeathPieces.size() > maxPieces) {
                         activeDeathPieces.remove(0);
                     }
                     activeDeathPieces.addAll(pieces);
@@ -207,7 +209,8 @@ public class KillEffectModule extends Module {
         String mode = effect.getMode();
         float vol = volume.getFloatValue();
         boolean playSound = sound.isEnabled();
-        int partCount = particles.getIntValue();
+        float particleMult = AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier();
+        int partCount = Math.max(3, Math.round(particles.getIntValue() * particleMult));
 
         // 1. Lightning Bolt (Visual Only, isolated negative client ID so it NEVER deletes server entities/player!)
         if (mode.equals("Lightning") || mode.equals("All")) {
@@ -255,7 +258,8 @@ public class KillEffectModule extends Module {
 
         // 4. Theme Bloom (Ascending Glowing Particles)
         if (mode.equals("Theme Bloom") || mode.equals("All")) {
-            for (int i = 0; i < partCount && activeBloomParticles.size() < 200; i++) {
+            int maxBloom = Math.max(40, Math.round(200 * particleMult));
+            for (int i = 0; i < partCount && activeBloomParticles.size() < maxBloom; i++) {
                 double vx = (Math.random() - 0.5) * 0.22;
                 double vy = Math.random() * 0.20 + 0.05;
                 double vz = (Math.random() - 0.5) * 0.22;
@@ -290,12 +294,13 @@ public class KillEffectModule extends Module {
         }
 
         if (!activeDeathPieces.isEmpty()) {
+            int maxPiecesBloom = Math.max(40, Math.round(240 * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
             Iterator<DeathPiece> pieceIt = activeDeathPieces.iterator();
             while (pieceIt.hasNext()) {
                 DeathPiece piece = pieceIt.next();
                 boolean expired = piece.tick();
                 if ((piece.mode == DeathPiece.MODE_SOUL || piece.mode == DeathPiece.MODE_DISSOLVE)
-                        && piece.age % 4 == 0 && activeBloomParticles.size() < 240 && Math.random() < 0.35) {
+                        && piece.age % 4 == 0 && activeBloomParticles.size() < maxPiecesBloom && Math.random() < 0.35) {
                     activeBloomParticles.add(new BloomParticle(
                             piece.pos,
                             new Vec3((Math.random() - 0.5) * 0.02, 0.025 + Math.random() * 0.03, (Math.random() - 0.5) * 0.02),

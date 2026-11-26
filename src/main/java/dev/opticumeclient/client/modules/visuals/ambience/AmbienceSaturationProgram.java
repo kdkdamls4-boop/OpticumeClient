@@ -38,7 +38,6 @@ public final class AmbienceSaturationProgram {
             .sampler("InSampler")
             .build();
 
-    private TextureTarget sceneCopy;
     private GpuBuffer uniformBuffer;
 
     private AmbienceSaturationProgram() {
@@ -66,8 +65,8 @@ public final class AmbienceSaturationProgram {
             return;
         }
 
-        sceneCopy = WorldRenderBridge.ensureColorTarget(sceneCopy, "opticume-sat-copy", main.width, main.height);
-        if (!WorldRenderBridge.copyMainColor(main, sceneCopy)) {
+        TextureTarget sceneCopy = WorldRenderBridge.getSharedSceneCopy(main);
+        if (sceneCopy == null || sceneCopy.getColorTextureView() == null) {
             return;
         }
 
@@ -84,15 +83,12 @@ public final class AmbienceSaturationProgram {
             pass.setUniform(UNIFORM_NAME, uniformBuffer);
             pass.setUniform("InSampler", sceneCopy.getColorTextureView(), WorldRenderBridge.linearSampler());
             pass.draw(3, 1, 0, 0);
+            WorldRenderBridge.invalidateSharedSceneCopy();
         } catch (Throwable ignored) {
         }
     }
 
     public void releaseGpuResources() {
-        if (sceneCopy != null) {
-            sceneCopy.destroyBuffers();
-            sceneCopy = null;
-        }
         if (uniformBuffer != null && !uniformBuffer.isClosed()) {
             uniformBuffer.close();
             uniformBuffer = null;

@@ -232,13 +232,15 @@ public abstract class GameRendererMixin {
         SurfaceLightingPass.resetFrame();
         TargetEspLightning.endFrame();
         BufferPool.getInstance().clear();
+        dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController.getInstance().onFrameEnd();
     }
 
     @Inject(method = "resetData", at = @At("HEAD"))
     private void opticume$onResetData(CallbackInfo ci) {
         TargetEspRenderer.releaseGpuResources();
         KawaseBlurRenderer.releaseGpuResources();
-        HandsEffectRenderer.getInstance().releaseGpuResources();
+        HandsModule.releaseActiveGpuResources();
+        dev.opticumeclient.client.modules.visuals.ambience.WorldRenderBridge.releaseSharedGpuResources();
         dev.opticumeclient.client.modules.visuals.ambience.SkyPipelines.getInstance().releaseGpuResources();
         dev.opticumeclient.client.modules.visuals.ambience.AmbienceSaturationProgram.getInstance().releaseGpuResources();
         dev.opticumeclient.client.modules.visuals.ambience.FogBlurRenderer.getInstance().releaseGpuResources();

@@ -276,6 +276,7 @@ public class LegitAuraModule extends Module {
                     mc, target, style, curY, curP, aimPoint,
                     maxYaw, maxPitch, 1.0f, true, true, inWindow, range.getValue(), aimSession
             );
+            rm.setActiveStyleLabel(aimMode.getMode());
             rm.request(
                     "LegitAura",
                     curY + step[0],

@@ -8,6 +8,7 @@ import dev.opticumeclient.client.modules.other.LockSlotModule;
 import dev.opticumeclient.client.modules.other.NoInteractModule;
 import dev.opticumeclient.client.modules.visuals.KillEffectModule;
 import dev.opticumeclient.client.modules.visuals.ParticlesModule;
+import dev.opticumeclient.client.script.ScriptManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
@@ -43,6 +44,7 @@ public abstract class MultiPlayerGameModeMixin {
         if (bt != null && bt.isEnabled()) {
             bt.onAttackTarget(target);
         }
+        ScriptManager.getInstance().recordAttack(target);
         KillEffectModule kill = ModuleManager.getInstance().getModule(KillEffectModule.class);
         if (kill != null && kill.isEnabled()) {
             kill.recordAttack(target);

@@ -9,6 +9,7 @@ import dev.opticumeclient.client.setting.NumberSetting;
 import dev.opticumeclient.client.util.InventoryUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.Items;
@@ -34,6 +35,12 @@ public class NoFallModule extends Module {
     private int pickupDelay = 0;
     private boolean cancelSuppressActive = false;
 
+    private boolean pendingPickup = false;
+    private int pendingSlot = -1;
+    private BlockHitResult pendingPlaceHit = null;
+    private BlockPos pendingWaterTargetPos = null;
+    private float[] pendingAimRot = null;
+
     public NoFallModule() {
         super("NoFall", "Защита от урона при падении (Packet Ground / Silent MLG / Cancel)", Category.MOVEMENT);
         INSTANCE = this;
@@ -57,6 +64,11 @@ public class NoFallModule extends Module {
         placedWaterPos = null;
         pickupDelay = 0;
         cancelSuppressActive = false;
+        pendingPickup = false;
+        pendingSlot = -1;
+        pendingPlaceHit = null;
+        pendingWaterTargetPos = null;
+        pendingAimRot = null;
     }
 
     public boolean shouldForceGroundPacket() {
@@ -73,7 +85,13 @@ public class NoFallModule extends Module {
     }
 
     @Override
-    public void onTick() {
+    public void onPreTick() {
+        pendingPickup = false;
+        pendingSlot = -1;
+        pendingPlaceHit = null;
+        pendingWaterTargetPos = null;
+        pendingAimRot = null;
+
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
 
         // Pickup MLG water once landed safely
@@ -83,18 +101,18 @@ public class NoFallModule extends Module {
             } else if (pickupWater.isEnabled()) {
                 int bucketSlot = InventoryUtil.searchStack(s -> s.is(Items.BUCKET), 0, 9);
                 if (bucketSlot != -1) {
-                    int prev = mc.player.getInventory().getSelectedSlot();
                     Vec3 target = Vec3.atCenterOf(placedWaterPos);
                     float[] rot = RotationManager.getRotationsTo(mc.player.getEyePosition(), target);
-                    final int bSlot = bucketSlot;
-                    RotationManager.getInstance().runWithSilentAngles("NoFall", rot[0], rot[1], 95,
-                            RotationManager.MoveFixMode.FREE, true, () -> {
-                                InventoryUtil.setCarriedSlot(mc, bSlot);
-                                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                                InventoryUtil.setCarriedSlot(mc, prev);
-                            });
+                    pendingPickup = true;
+                    pendingSlot = bucketSlot;
+                    pendingAimRot = rot;
+                    RotationManager rm = RotationManager.getInstance();
+                    rm.setActiveStyleLabel("MLG");
+                    rm.request("NoFall", rot[0], rot[1], 95,
+                            RotationManager.MoveFixMode.FREE, 180.0f, 180.0f, true);
+                } else {
+                    placedWaterPos = null;
                 }
-                placedWaterPos = null;
             } else {
                 placedWaterPos = null;
             }
@@ -128,25 +146,72 @@ public class NoFallModule extends Module {
             if (hit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
                 double distToGround = mc.player.getY() - bhr.getLocation().y;
                 if (distToGround <= 2.4 && distToGround >= 0.1) {
-                    int prev = mc.player.getInventory().getSelectedSlot();
-                    final int wSlot = waterSlot;
-                    final BlockHitResult placeHit = new BlockHitResult(bhr.getLocation(), Direction.UP, bhr.getBlockPos(), false);
-                    final BlockPos waterTargetPos = bhr.getBlockPos().above();
-                    RotationManager.getInstance().runWithSilentAngles("NoFall", mc.player.getYRot(), 89.5f, 100,
-                            RotationManager.MoveFixMode.FREE, true, () -> {
-                                InventoryUtil.setCarriedSlot(mc, wSlot);
-                                InteractionResult res = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, placeHit);
-                                if (res == null || !res.consumesAction()) {
-                                    res = mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                                }
-                                InventoryUtil.setCarriedSlot(mc, prev);
-                                if (res != null && res.consumesAction()) {
-                                    placedWaterPos = waterTargetPos;
-                                    pickupDelay = 5;
-                                }
-                            });
+                    pendingSlot = waterSlot;
+                    pendingPlaceHit = new BlockHitResult(bhr.getLocation(), Direction.UP, bhr.getBlockPos(), false);
+                    pendingWaterTargetPos = bhr.getBlockPos().above();
+                    float[] rot = new float[]{mc.player.getYRot(), 89.5f};
+                    pendingAimRot = rot;
+                    RotationManager rm = RotationManager.getInstance();
+                    rm.setActiveStyleLabel("MLG");
+                    rm.request("NoFall", rot[0], rot[1], 100,
+                            RotationManager.MoveFixMode.FREE, 180.0f, 180.0f, true);
                 }
             }
         }
+    }
+
+    @Override
+    public void onTick() {
+        try {
+            if (mc.player == null || mc.level == null || mc.gameMode == null || pendingSlot == -1) return;
+            if (!isRotationAligned(pendingAimRot)) return;
+
+            RotationManager rm = RotationManager.getInstance();
+            float oldYaw = mc.player.getYRot();
+            float oldPitch = mc.player.getXRot();
+            if (rm.isActive()) {
+                mc.player.setYRot(rm.getServerYaw());
+                mc.player.setXRot(rm.getServerPitch());
+            }
+            try {
+                if (pendingPickup) {
+                    int prev = mc.player.getInventory().getSelectedSlot();
+                    InventoryUtil.setCarriedSlot(mc, pendingSlot);
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                    InventoryUtil.setCarriedSlot(mc, prev);
+                    placedWaterPos = null;
+                } else if (pendingPlaceHit != null) {
+                    int prev = mc.player.getInventory().getSelectedSlot();
+                    InventoryUtil.setCarriedSlot(mc, pendingSlot);
+                    InteractionResult res = mc.gameMode.useItemOn(mc.player, InteractionHand.MAIN_HAND, pendingPlaceHit);
+                    if (res == null || !res.consumesAction()) {
+                        res = mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                    }
+                    InventoryUtil.setCarriedSlot(mc, prev);
+                    if (res != null && res.consumesAction()) {
+                        placedWaterPos = pendingWaterTargetPos;
+                        pickupDelay = 5;
+                    }
+                }
+            } finally {
+                mc.player.setYRot(oldYaw);
+                mc.player.setXRot(oldPitch);
+            }
+        } finally {
+            pendingPickup = false;
+            pendingSlot = -1;
+            pendingPlaceHit = null;
+            pendingWaterTargetPos = null;
+            pendingAimRot = null;
+        }
+    }
+
+    private boolean isRotationAligned(float[] targetRot) {
+        if (targetRot == null) return true;
+        RotationManager rm = RotationManager.getInstance();
+        if (!rm.isActive()) return false;
+        float dy = Math.abs(Mth.wrapDegrees(targetRot[0] - rm.getServerYaw()));
+        float dp = Math.abs(targetRot[1] - rm.getServerPitch());
+        return dy <= 4.5f && dp <= 4.5f;
     }
 }

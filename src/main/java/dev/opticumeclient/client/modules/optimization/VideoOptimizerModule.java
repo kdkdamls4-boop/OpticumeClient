@@ -3,6 +3,7 @@ package dev.opticumeclient.client.modules.optimization;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.setting.BooleanSetting;
+import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.MultiBoxSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.client.CloudStatus;
@@ -47,6 +48,10 @@ public class VideoOptimizerModule extends Module {
     private final NumberSetting simulationDistance = new NumberSetting("Simulation Dist", "Макс. чанков симуляции", 8.0, 5.0, 32.0, 1.0);
     private final NumberSetting entityScaling = new NumberSetting("Entity Dist Scale", "Множитель дистанции сущностей", 0.75, 0.5, 5.0, 0.25);
 
+    private final BooleanSetting adaptiveVisuals = new BooleanSetting("Adaptive Visuals", "Динамический FPS-бюджет для тяжёлых шейдеров, блюра и частиц", true);
+    private final NumberSetting targetFps = new NumberSetting("Target FPS", "Целевой FPS для автоснижения нагрузки визуалов", 60.0, 30.0, 165.0, 5.0);
+    private final ModeSetting adaptiveProfile = new ModeSetting("Adaptive Profile", "Агрессивность экономии GPU/CPU при просадке FPS", "Balanced", "Gentle", "Balanced", "Aggressive");
+
     private final List<Runnable> restores = new ArrayList<>();
     private int lastOptionsSignature = 0;
 
@@ -54,6 +59,8 @@ public class VideoOptimizerModule extends Module {
         super("VideoOptimizer", "Тонкая оптимизация настроек графики с автовосстановлением", Category.OPTIMIZATION);
         renderDistance.visibleWhen(limitRender::isEnabled);
         simulationDistance.visibleWhen(limitSimulation::isEnabled);
+        targetFps.visibleWhen(adaptiveVisuals::isEnabled);
+        adaptiveProfile.visibleWhen(adaptiveVisuals::isEnabled);
 
         addSetting(video);
         addSetting(limitRender);
@@ -61,6 +68,9 @@ public class VideoOptimizerModule extends Module {
         addSetting(limitSimulation);
         addSetting(simulationDistance);
         addSetting(entityScaling);
+        addSetting(adaptiveVisuals);
+        addSetting(targetFps);
+        addSetting(adaptiveProfile);
 
         INSTANCE = this;
         setEnabled(true);
@@ -71,18 +81,38 @@ public class VideoOptimizerModule extends Module {
     }
 
     @Override
+    public String getDisplaySuffix() {
+        if (adaptiveVisuals.isEnabled()) {
+            int t = AdaptiveVisualsController.getInstance().getTier();
+            return t > 0 ? ("Adaptive T" + t) : adaptiveProfile.getValue();
+        }
+        return "";
+    }
+
+    private void syncAdaptiveController() {
+        AdaptiveVisualsController.getInstance().configure(
+                isEnabled() && adaptiveVisuals.isEnabled(),
+                targetFps.getIntValue(),
+                adaptiveProfile.getValue()
+        );
+    }
+
+    @Override
     public void onEnable() {
+        syncAdaptiveController();
         applyOptions();
     }
 
     @Override
     public void onDisable() {
+        AdaptiveVisualsController.getInstance().configure(false, targetFps.getIntValue(), adaptiveProfile.getValue());
         restoreOptions();
     }
 
     @Override
     public void onTick() {
-        if (!isEnabled() || mc.options == null) return;
+        syncAdaptiveController();
+        if (!isEnabled() || mc == null || mc.options == null) return;
         int sig = computeSignature();
         if (sig != lastOptionsSignature) {
             restoreOptions();
@@ -102,7 +132,7 @@ public class VideoOptimizerModule extends Module {
     }
 
     private void applyOptions() {
-        if (mc.options == null) return;
+        if (mc == null || mc.options == null) return;
         Options options = mc.options;
         lastOptionsSignature = computeSignature();
 
@@ -140,6 +170,10 @@ public class VideoOptimizerModule extends Module {
     }
 
     private void restoreOptions() {
+        if (mc == null || mc.options == null) {
+            restores.clear();
+            return;
+        }
         for (int i = restores.size() - 1; i >= 0; i--) {
             try {
                 restores.get(i).run();

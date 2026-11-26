@@ -22,6 +22,17 @@ public final class AtomicFileWriter {
     private AtomicFileWriter() {
     }
 
+    public static File resolveGameDir(File mcGameDir) {
+        if (mcGameDir != null) {
+            return mcGameDir;
+        }
+        String prop = System.getProperty("opticume.gameDir");
+        if (prop != null && !prop.isBlank()) {
+            return new File(prop);
+        }
+        return new File(System.getProperty("user.dir", "."));
+    }
+
     public static void writeUtf8(File targetFile, WriterCallback callback) throws Exception {
         if (targetFile == null) {
             throw new IOException("Target file is null");

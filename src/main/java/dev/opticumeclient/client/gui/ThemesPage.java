@@ -6,6 +6,7 @@ import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
@@ -198,19 +199,21 @@ public final class ThemesPage {
                 ColorUtils.withAlphaFactor(p2, alpha),
                 ColorUtils.withAlphaFactor(p2, alpha));
 
-        // Bottom bar: [Theme name..] [Create]
-        float barH = 22.0f;
+        // Bottom bar: [Theme name..] [Create], and clipboard bar above it: [Copy Code] [Paste Code]
+        float barH = 20.0f;
         float barY = ey + eh - pad - barH;
+        float clipBarH = 19.0f;
+        float clipBarY = barY - 4.0f - clipBarH;
         float btnW = 50.0f;
         float fieldW = iw - btnW - 5.0f;
 
         // Element list area
-        float listY = ey + 42.0f;
-        float listBottom = barY - 7.0f;
+        float listY = ey + 40.0f;
+        float listBottom = clipBarY - 5.0f;
         context.enableScissor(Math.round(ix - 2), Math.round(listY - 1), Math.round(ix + iw + 2), Math.round(listBottom));
         float ry = listY;
-        float rowH = 19.0f;
-        float rowGap = 4.0f;
+        float rowH = 18.0f;
+        float rowGap = 3.5f;
         float rowAlpha = alpha * (preset ? 0.55f : 1.0f);
 
         for (Map.Entry<String, Integer> entry : current.getElements().entrySet()) {
@@ -248,6 +251,28 @@ public final class ThemesPage {
             }
         }
         context.disableScissor();
+
+        // Clipboard Copy / Paste Code row
+        float clipBtnW = (iw - 5.0f) * 0.5f;
+        float pasteBtnX = ix + clipBtnW + 5.0f;
+        boolean copyHov = isInside(mouseX, mouseY, ix, clipBarY, clipBtnW, clipBarH);
+        boolean pasteHov = isInside(mouseX, mouseY, pasteBtnX, clipBarY, clipBtnW, clipBarH);
+
+        Render2DHelper.drawRoundedRectFloat(context, ix, clipBarY, clipBtnW, clipBarH, 5.0f,
+                SystemTheme.fade(copyHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
+        Render2DHelper.drawRoundedOutlineFloat(context, ix, clipBarY, clipBtnW, clipBarH, 5.0f, 0.9f,
+                SystemTheme.fade(copyHov ? tm.getAccentColor(0) : SystemTheme.border(), alpha));
+        Render2DHelper.drawScaledText(context, "Copy Code",
+                ix + (clipBtnW - Render2DHelper.getTextWidth("Copy Code", 0.70f)) * 0.5f,
+                clipBarY + 6.0f, SystemTheme.fade(SystemTheme.foreground(), alpha), 0.70f, false);
+
+        Render2DHelper.drawRoundedRectFloat(context, pasteBtnX, clipBarY, clipBtnW, clipBarH, 5.0f,
+                SystemTheme.fade(pasteHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
+        Render2DHelper.drawRoundedOutlineFloat(context, pasteBtnX, clipBarY, clipBtnW, clipBarH, 5.0f, 0.9f,
+                SystemTheme.fade(pasteHov ? tm.getAccentColor(0) : SystemTheme.border(), alpha));
+        Render2DHelper.drawScaledText(context, "Paste Code",
+                pasteBtnX + (clipBtnW - Render2DHelper.getTextWidth("Paste Code", 0.70f)) * 0.5f,
+                clipBarY + 6.0f, SystemTheme.fade(SystemTheme.foreground(), alpha), 0.70f, false);
 
         // Bottom Create Theme Bar
         Render2DHelper.drawRoundedRectFloat(context, ix, barY, fieldW, barH, 5.5f,
@@ -403,8 +428,10 @@ public final class ThemesPage {
             return true;
         }
 
-        float barH = 22.0f;
+        float barH = 20.0f;
         float barY = iy + ih - ePad - barH;
+        float clipBarH = 19.0f;
+        float clipBarY = barY - 4.0f - clipBarH;
         float btnW = 50.0f;
         float fieldW = eiw - btnW - 5.0f;
 
@@ -416,6 +443,31 @@ public final class ThemesPage {
 
         if (isInside(mx, my, eix + eiw - btnW, barY, btnW, barH)) {
             createTheme(host);
+            return true;
+        }
+
+        float clipBtnW = (eiw - 5.0f) * 0.5f;
+        float pasteBtnX = eix + clipBtnW + 5.0f;
+        if (isInside(mx, my, eix, clipBarY, clipBtnW, clipBarH)) {
+            String code = tm.exportThemeCode(current);
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.keyboardHandler != null) {
+                mc.keyboardHandler.setClipboard(code);
+            }
+            host.showToast("Copied theme code");
+            return true;
+        }
+        if (isInside(mx, my, pasteBtnX, clipBarY, clipBtnW, clipBarH)) {
+            Minecraft mc = Minecraft.getInstance();
+            String clip = (mc != null && mc.keyboardHandler != null) ? mc.keyboardHandler.getClipboard() : "";
+            try {
+                Theme imported = tm.importThemeCode(clip);
+                openColorKey = null;
+                gridTargetScroll = Float.MAX_VALUE;
+                host.showToast("Imported theme: " + imported.getName());
+            } catch (IllegalArgumentException e) {
+                host.showToast("Theme import error: " + e.getMessage());
+            }
             return true;
         }
 
@@ -440,11 +492,11 @@ public final class ThemesPage {
             }
         }
 
-        float listY = iy + 42.0f;
-        float listBottom = barY - 7.0f;
+        float listY = iy + 40.0f;
+        float listBottom = clipBarY - 5.0f;
         float ry = listY;
-        float rowH = 19.0f;
-        float rowGap = 4.0f;
+        float rowH = 18.0f;
+        float rowGap = 3.5f;
         for (Map.Entry<String, Integer> entry : current.getElements().entrySet()) {
             String key = entry.getKey();
             if (isInside(mx, my, eix, ry, eiw, rowH) && my < listBottom) {

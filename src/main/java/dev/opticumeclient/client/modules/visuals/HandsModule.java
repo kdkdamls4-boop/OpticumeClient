@@ -305,12 +305,24 @@ public class HandsModule extends Module {
     @Override
     public void onDisable() {
         super.onDisable();
+        releaseGpuResources();
+    }
+
+    public void releaseGpuResources() {
         this.capturing = false;
         if (this.captureTarget != null) {
             this.captureTarget.destroyBuffers();
             this.captureTarget = null;
         }
         HandsEffectRenderer.getInstance().releaseGpuResources();
+    }
+
+    public static void releaseActiveGpuResources() {
+        if (instance != null) {
+            instance.releaseGpuResources();
+        } else {
+            HandsEffectRenderer.getInstance().releaseGpuResources();
+        }
     }
 
     public boolean shouldRenderEffects() {

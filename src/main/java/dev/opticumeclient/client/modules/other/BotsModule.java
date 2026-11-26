@@ -41,6 +41,7 @@ public class BotsModule extends Module {
 
     public static void open() {
         Minecraft client = Minecraft.getInstance();
+        if (client == null) return;
         client.execute(() -> {
             if (client.gui != null) {
                 client.gui.setScreen(ScreenBots.getInstance());
@@ -51,7 +52,7 @@ public class BotsModule extends Module {
     @Override
     public void onEnable() {
         apply();
-        if (mc.gui != null && (mc.gui.screen() == null || mc.gui.screen() instanceof ClickGuiScreen)) {
+        if (mc != null && mc.gui != null && (mc.gui.screen() == null || mc.gui.screen() instanceof ClickGuiScreen)) {
             open();
         }
         setEnabled(false);

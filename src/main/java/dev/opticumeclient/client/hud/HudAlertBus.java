@@ -26,13 +26,41 @@ public final class HudAlertBus {
         public final boolean enabled;
         public final long createdAt;
         public final Animation slideAnim = new Animation(0.0f, 240L, Easing.EASE_OUT_BACK);
+        public final String customTitle;
+        public final String customSubtitle;
+        public final boolean customAlert;
         private boolean evicting = false;
 
         ToggleAlert(String moduleName, boolean enabled) {
             this.moduleName = moduleName;
             this.enabled = enabled;
+            this.customTitle = null;
+            this.customSubtitle = null;
+            this.customAlert = false;
             this.createdAt = System.currentTimeMillis();
             this.slideAnim.animateTo(1.0f, 240L, Easing.EASE_OUT_BACK);
+        }
+
+        ToggleAlert(String title, String subtitle, boolean positive) {
+            this.moduleName = (title == null || title.isBlank()) ? "Alert" : title.trim();
+            this.enabled = positive;
+            this.customTitle = this.moduleName;
+            this.customSubtitle = subtitle == null ? "" : subtitle.trim();
+            this.customAlert = true;
+            this.createdAt = System.currentTimeMillis();
+            this.slideAnim.animateTo(1.0f, 240L, Easing.EASE_OUT_BACK);
+        }
+
+        public String getTitle() {
+            return customAlert ? customTitle : (enabled ? "Module Enabled" : "Module Disabled");
+        }
+
+        public String getBody() {
+            return customAlert ? (customSubtitle.isEmpty() ? customTitle : customSubtitle) : moduleName;
+        }
+
+        public String getTag() {
+            return customAlert ? "" : (enabled ? " ON" : " OFF");
         }
 
         void evict() {
@@ -80,8 +108,16 @@ public final class HudAlertBus {
         this.maxVisible = Math.max(1, Math.min(4, maxVisible));
     }
 
-    public void clear() {
+    public synchronized void clear() {
         activeAlerts.clear();
+    }
+
+    public synchronized void addCustomAlert(String title, String subtitle, boolean positive) {
+        if (suppressAlerts) return;
+        if (activeAlerts.size() >= 12) {
+            activeAlerts.remove(0);
+        }
+        activeAlerts.add(new ToggleAlert(title, subtitle, positive));
     }
 
     public void syncCurrentStates() {
@@ -94,7 +130,7 @@ public final class HudAlertBus {
         initialized = true;
     }
 
-    public void onTick() {
+    public synchronized void onTick() {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null) return;
 
@@ -132,11 +168,11 @@ public final class HudAlertBus {
         activeAlerts.removeIf(ToggleAlert::isDead);
     }
 
-    public List<ToggleAlert> getActiveAlerts() {
-        return Collections.unmodifiableList(activeAlerts);
+    public synchronized List<ToggleAlert> getActiveAlerts() {
+        return Collections.unmodifiableList(new ArrayList<>(activeAlerts));
     }
 
-    public ToggleAlert getLatestActiveAlert() {
+    public synchronized ToggleAlert getLatestActiveAlert() {
         for (int i = activeAlerts.size() - 1; i >= 0; i--) {
             ToggleAlert candidate = activeAlerts.get(i);
             if (!candidate.isEvicting() && candidate.getAgeSeconds() < 2.1f) {

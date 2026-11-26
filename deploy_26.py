@@ -15,13 +15,32 @@ import zipfile
 ROOT = os.path.dirname(os.path.abspath(__file__))
 BUILD = os.path.join(ROOT, "build26")
 CLASSES = os.path.join(BUILD, "classes")
-RESOURCES = os.path.join(ROOT, "src_26", "main", "resources")
+RESOURCES = os.path.join(ROOT, "src", "main", "resources")
 LIBS_OUT = os.path.join(BUILD, "libs")
 JAR_NAME = "opticumeclient-26.3.jar"
 APPDATA = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
 LAUNCHER = os.path.join(APPDATA, "ElyPrismLauncher")
 MODS_DIR = os.path.join(LAUNCHER, "instances", "OPTIMUSPRIME", "minecraft", "mods")
-MOD_VERSION = "1.5.5+mc26.3"
+
+
+def _read_gradle_properties():
+    props = {}
+    gp = os.path.join(ROOT, "gradle.properties")
+    if os.path.isfile(gp):
+        with open(gp, encoding="utf-8") as fh:
+            for line in fh:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                props[k.strip()] = v.strip()
+    return props
+
+
+_GRADLE_PROPS = _read_gradle_properties()
+MOD_VERSION = _GRADLE_PROPS.get("mod_version", "1.6.0+mc26.3")
+LOADER_VERSION = _GRADLE_PROPS.get("loader_version", "0.20.1")
+MC_VERSION = _GRADLE_PROPS.get("minecraft_version", "26.3")
 
 MANIFEST = (
     "Manifest-Version: 1.0\r\n"
@@ -29,16 +48,16 @@ MANIFEST = (
     f"Implementation-Version: {MOD_VERSION}\r\n"
     "Fabric-Jar-Type: classes\r\n"
     "Fabric-Mapping-Namespace: official\r\n"
-    "Fabric-Minecraft-Version: 26.3\r\n"
-    "Fabric-Loader-Version: 0.20.1\r\n\r\n"
+    f"Fabric-Minecraft-Version: {MC_VERSION}\r\n"
+    f"Fabric-Loader-Version: {LOADER_VERSION}\r\n\r\n"
 )
 
 
 def transform_mod_json(text):
     data = json.loads(text.replace("${version}", MOD_VERSION))
     data["depends"] = {
-        "fabricloader": ">=0.19.5",
-        "minecraft": "~26.3",
+        "fabricloader": f">={LOADER_VERSION}",
+        "minecraft": f"~{MC_VERSION}",
         "java": ">=25",
         "fabric-api": "*",
     }

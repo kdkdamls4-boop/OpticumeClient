@@ -8,6 +8,9 @@ import dev.opticumeclient.client.setting.TextSetting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -26,6 +29,11 @@ public class NameProtectModule extends Module {
     private final BooleanSetting maskChat = new BooleanSetting("Mask Chat", "Подменять ники в сообщениях чата", true);
     private final BooleanSetting maskTab = new BooleanSetting("Mask Tab", "Подменять ники в Tab-листе", true);
     private final BooleanSetting maskHud = new BooleanSetting("Mask HUD", "Подменять ники в HUD, NameTags и TargetHUD", true);
+
+    private String cachedSelfName = null;
+    private Pattern cachedSelfPattern = null;
+    private Set<String> cachedFriendsSnapshot = Set.of();
+    private final Map<String, Pattern> cachedFriendPatterns = new LinkedHashMap<>();
 
     public NameProtectModule() {
         super("NameProtect", "Скрывает ваш ник и ники друзей в чате, Tab и HUD", Category.OTHER);
@@ -118,7 +126,7 @@ public class NameProtectModule extends Module {
         return sb.toString();
     }
 
-    private String replaceNames(String input) {
+    private synchronized String replaceNames(String input) {
         if (input == null || input.isEmpty()) {
             return input;
         }
@@ -126,26 +134,50 @@ public class NameProtectModule extends Module {
         String selfName = getSelfName();
         String selfReplacement = getAliasValue();
         if (selfName != null && !selfName.isBlank()) {
-            result = replaceIgnoreCaseWordAware(result, selfName, selfReplacement);
+            Pattern selfPattern = getOrCompileSelfPattern(selfName);
+            result = selfPattern.matcher(result).replaceAll(Matcher.quoteReplacement(selfReplacement));
         }
         if (hideFriends.isEnabled()) {
             String fReplacement = getFriendAliasValue();
             Set<String> friends = FriendManager.getInstance().getFriends();
             if (friends != null && !friends.isEmpty()) {
-                for (String friend : friends) {
-                    if (friend != null && !friend.isBlank() && !friend.equalsIgnoreCase(selfName)) {
-                        result = replaceIgnoreCaseWordAware(result, friend, fReplacement);
+                rebuildFriendPatternsIfNeeded(friends);
+                String quotedReplacement = Matcher.quoteReplacement(fReplacement);
+                for (Map.Entry<String, Pattern> entry : cachedFriendPatterns.entrySet()) {
+                    if (selfName != null && entry.getKey().equalsIgnoreCase(selfName)) {
+                        continue;
                     }
+                    result = entry.getValue().matcher(result).replaceAll(quotedReplacement);
                 }
             }
         }
         return result;
     }
 
-    private static String replaceIgnoreCaseWordAware(String text, String target, String replacement) {
-        Pattern pattern = Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(target) + "(?![A-Za-z0-9_])",
+    private Pattern getOrCompileSelfPattern(String selfName) {
+        if (!selfName.equals(cachedSelfName) || cachedSelfPattern == null) {
+            cachedSelfName = selfName;
+            cachedSelfPattern = compileWordAwarePattern(selfName);
+        }
+        return cachedSelfPattern;
+    }
+
+    private void rebuildFriendPatternsIfNeeded(Set<String> friends) {
+        if (friends.equals(cachedFriendsSnapshot)) {
+            return;
+        }
+        cachedFriendsSnapshot = new LinkedHashSet<>(friends);
+        cachedFriendPatterns.clear();
+        for (String friend : cachedFriendsSnapshot) {
+            if (friend != null && !friend.isBlank()) {
+                cachedFriendPatterns.put(friend, compileWordAwarePattern(friend));
+            }
+        }
+    }
+
+    private static Pattern compileWordAwarePattern(String target) {
+        return Pattern.compile("(?<![A-Za-z0-9_])" + Pattern.quote(target) + "(?![A-Za-z0-9_])",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-        return pattern.matcher(text).replaceAll(Matcher.quoteReplacement(replacement));
     }
 
     private String getSelfName() {

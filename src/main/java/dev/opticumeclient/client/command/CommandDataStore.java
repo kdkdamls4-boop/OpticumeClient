@@ -60,7 +60,7 @@ public final class CommandDataStore {
         loaded = true;
         if (storeFile == null) {
             Minecraft mc = Minecraft.getInstance();
-            File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+            File gameDir = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
             File dir = new File(gameDir, "opticumeclient");
             if (!dir.exists()) {
                 dir.mkdirs();

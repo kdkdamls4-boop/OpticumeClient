@@ -6,11 +6,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.opticumeclient.client.ui.menu.MenuConfigStore;
+import dev.opticumeclient.client.util.AtomicFileWriter;
 import net.minecraft.client.Minecraft;
 
 import java.io.File;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -86,8 +87,6 @@ public class ThemeManager {
 
     public synchronized void ensureCustomThemesLoaded() {
         if (customLoaded) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null) return;
         customLoaded = true;
         File dir = getThemesDirectory();
         loadDeletedPresets(dir);
@@ -116,6 +115,14 @@ public class ThemeManager {
             String p = pendingThemeName;
             pendingThemeName = null;
             setThemeByName(p);
+        } else {
+            String savedTheme = MenuConfigStore.getString("selectedTheme", null);
+            if (savedTheme != null && !savedTheme.isBlank()) {
+                Theme found = findTheme(savedTheme);
+                if (found != null) {
+                    this.currentTheme = found;
+                }
+            }
         }
     }
 
@@ -158,15 +165,15 @@ public class ThemeManager {
         for (String name : deletedPresets) {
             arr.add(name);
         }
-        try (Writer w = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
-            GSON.toJson(arr, w);
+        try {
+            AtomicFileWriter.writeUtf8(file, w -> GSON.toJson(arr, w));
         } catch (Throwable ignored) {
         }
     }
 
     private File getThemesDirectory() {
         Minecraft mc = Minecraft.getInstance();
-        File base = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+        File base = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
         File dir = new File(new File(base, "opticumeclient"), "themes");
         if (!dir.exists()) {
             dir.mkdirs();
@@ -174,12 +181,96 @@ public class ThemeManager {
         return dir;
     }
 
+    public synchronized void resetForTests() {
+        customLoaded = false;
+        pendingThemeName = null;
+        deletedPresets.clear();
+        themes.clear();
+        themes.addAll(builtinPresets);
+        currentTheme = themes.get(0);
+    }
+
+    public synchronized String exportThemeCode(Theme theme) {
+        ensureCustomThemesLoaded();
+        Theme target = theme != null ? theme : getCurrentTheme();
+        JsonObject obj = new JsonObject();
+        obj.addProperty("name", target.getName());
+        for (Map.Entry<String, Integer> e : target.getElements().entrySet()) {
+            obj.addProperty(e.getKey(), String.format(java.util.Locale.ROOT, "#%08X", e.getValue()));
+        }
+        return dev.opticumeclient.client.config.ClipboardCodec.encode(
+                dev.opticumeclient.client.config.ClipboardCodec.THEME_PREFIX,
+                obj
+        );
+    }
+
+    public synchronized Theme importThemeCode(String code) {
+        ensureCustomThemesLoaded();
+        JsonObject obj = dev.opticumeclient.client.config.ClipboardCodec.decode(
+                code,
+                dev.opticumeclient.client.config.ClipboardCodec.THEME_PREFIX,
+                dev.opticumeclient.client.config.ClipboardCodec.MAX_THEME_CHARS,
+                dev.opticumeclient.client.config.ClipboardCodec.MAX_THEME_BYTES
+        );
+        Integer primary = readColorStrict(obj, Theme.KEY_PRIMARY);
+        Integer secondary = readColorStrict(obj, Theme.KEY_SECONDARY);
+        if (primary == null) {
+            throw new IllegalArgumentException("Theme code missing valid 'Primary' color");
+        }
+        if (secondary == null) {
+            throw new IllegalArgumentException("Theme code missing valid 'Secondary' color");
+        }
+        int bg = readColor(obj, Theme.KEY_BACKGROUND, 0xEC101012);
+        int card = readColor(obj, Theme.KEY_CARD, 0xD818181D);
+        int knob = readColor(obj, Theme.KEY_KNOB, primary);
+        int text = readColor(obj, Theme.KEY_TEXT, 0xFFFFFFFF);
+        int muted = readColor(obj, Theme.KEY_MUTED, 0xFFBBBBBB);
+
+        String rawName = (obj.has("name") && obj.get("name").isJsonPrimitive())
+                ? obj.get("name").getAsString().trim()
+                : "Imported Theme";
+        String cleaned = rawName.replaceAll("[^a-zA-Z0-9._ -]", "").trim();
+        if (cleaned.isEmpty() || isReservedThemeName(cleaned)) {
+            cleaned = "Imported Theme";
+        }
+        String unique = cleaned;
+        int suffix = 2;
+        while (findTheme(unique) != null || isReservedThemeName(unique)) {
+            unique = cleaned + " " + suffix++;
+        }
+
+        Theme imported = new Theme(unique, false, primary, secondary, bg, card, knob, text, muted);
+        imported.setStorageFileName(allocateUniqueFileName(unique));
+        themes.add(imported);
+        this.currentTheme = imported;
+        saveCustomTheme(imported);
+        persistSelectedTheme(imported);
+        return imported;
+    }
+
+    private static Integer readColorStrict(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key)) return null;
+        try {
+            JsonElement el = obj.get(key);
+            if (!el.isJsonPrimitive()) return null;
+            if (el.getAsJsonPrimitive().isNumber()) return el.getAsInt();
+            String s = el.getAsString().trim();
+            if (s.startsWith("#")) s = s.substring(1);
+            if (s.isEmpty() || s.length() > 8) return null;
+            return (int) Long.parseLong(s, 16);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     private void loadCustomFile(File file) {
         try (Reader r = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
             JsonElement el = JsonParser.parseReader(r);
             if (el == null || !el.isJsonObject()) return;
             JsonObject obj = el.getAsJsonObject();
-            String name = obj.has("name") ? obj.get("name").getAsString().trim() : file.getName().replace(".json", "");
+            String name = (obj.has("name") && obj.get("name").isJsonPrimitive())
+                    ? obj.get("name").getAsString().trim()
+                    : file.getName().replace(".json", "");
             if (name.isEmpty() || findTheme(name) != null) return;
 
             int primary = readColor(obj, Theme.KEY_PRIMARY, 0xFF2DD4BF);
@@ -212,23 +303,25 @@ public class ThemeManager {
         return def;
     }
 
-    public List<Theme> getThemes() {
+    public synchronized List<Theme> getThemes() {
         ensureCustomThemesLoaded();
-        return Collections.unmodifiableList(themes);
+        return Collections.unmodifiableList(new ArrayList<>(themes));
     }
 
-    public Theme getCurrentTheme() {
+    public synchronized Theme getCurrentTheme() {
         ensureCustomThemesLoaded();
         return currentTheme;
     }
 
-    public void setCurrentTheme(Theme theme) {
+    public synchronized void setCurrentTheme(Theme theme) {
         if (theme != null) {
+            ensureCustomThemesLoaded();
             this.currentTheme = theme;
+            persistSelectedTheme(theme);
         }
     }
 
-    public void setThemeByName(String name) {
+    public synchronized void setThemeByName(String name) {
         if (name == null || name.isBlank()) return;
         ensureCustomThemesLoaded();
         Theme found = findTheme(name);
@@ -246,7 +339,7 @@ public class ThemeManager {
         return null;
     }
 
-    public Theme createCustomTheme(String rawName) {
+    public synchronized Theme createCustomTheme(String rawName) {
         ensureCustomThemesLoaded();
         String baseName = rawName == null ? "" : rawName.trim();
         if (isReservedThemeName(baseName)) {
@@ -265,10 +358,11 @@ public class ThemeManager {
         themes.add(created);
         this.currentTheme = created;
         saveCustomTheme(created);
+        persistSelectedTheme(created);
         return created;
     }
 
-    public void saveCustomTheme(Theme theme) {
+    public synchronized void saveCustomTheme(Theme theme) {
         if (theme == null || theme.isPreset()) return;
         String storageFileName = theme.getStorageFileName();
         if (storageFileName == null || storageFileName.isBlank() || DELETED_PRESETS_FILE.equalsIgnoreCase(storageFileName)) {
@@ -281,8 +375,8 @@ public class ThemeManager {
         for (Map.Entry<String, Integer> e : theme.getElements().entrySet()) {
             obj.addProperty(e.getKey(), String.format("#%08X", e.getValue()));
         }
-        try (Writer w = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
-            GSON.toJson(obj, w);
+        try {
+            AtomicFileWriter.writeUtf8(file, w -> GSON.toJson(obj, w));
         } catch (Throwable ignored) {
         }
     }
@@ -417,11 +511,24 @@ public class ThemeManager {
         return safe.isEmpty() ? "custom_theme" : safe;
     }
 
-    public void nextTheme() {
+    public synchronized void nextTheme() {
         ensureCustomThemesLoaded();
         int idx = themes.indexOf(currentTheme);
         if (idx < 0) idx = 0;
         currentTheme = themes.get((idx + 1) % themes.size());
+        persistSelectedTheme(currentTheme);
+    }
+
+    private static void persistSelectedTheme(Theme theme) {
+        if (theme == null) return;
+        try {
+            MenuConfigStore.save(obj -> obj.addProperty("selectedTheme", theme.getName()));
+        } catch (Throwable ignored) {
+        }
+        try {
+            dev.opticumeclient.client.config.ConfigManager.getInstance().saveActiveConfigQuietly();
+        } catch (Throwable ignored) {
+        }
     }
 
     public int getAccentColor(int indexOffset) {

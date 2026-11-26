@@ -68,7 +68,7 @@ public class FreeCamModule extends Module {
 
     @Override
     public void onEnable() {
-        if (mc.player == null) {
+        if (mc == null || mc.player == null) {
             setEnabled(false);
             return;
         }
@@ -82,7 +82,7 @@ public class FreeCamModule extends Module {
 
     @Override
     public void onDisable() {
-        if (mc.player != null) {
+        if (mc != null && mc.player != null) {
             mc.player.setYRot(savedPlayerYaw);
             mc.player.setXRot(savedPlayerPitch);
         }
@@ -90,7 +90,7 @@ public class FreeCamModule extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.level == null) {
+        if (mc == null || mc.player == null || mc.level == null) {
             setEnabled(false);
             return;
         }

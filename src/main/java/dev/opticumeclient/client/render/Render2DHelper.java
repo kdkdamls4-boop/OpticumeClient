@@ -505,7 +505,8 @@ public class Render2DHelper {
             return;
         }
 
-        Font tr = Minecraft.getInstance().font;
+        Minecraft mc = Minecraft.getInstance();
+        Font tr = mc != null ? mc.font : null;
         if (tr == null) return;
         if (Math.abs(effectiveScale - 1.0f) < 0.01f) {
             context.text(tr, text, Math.round(x), Math.round(y), color, actualShadow);
@@ -541,7 +542,8 @@ public class Render2DHelper {
             return customW;
         }
 
-        Font tr = Minecraft.getInstance().font;
+        Minecraft mc = Minecraft.getInstance();
+        Font tr = mc != null ? mc.font : null;
         if (tr == null) return 0.0f;
         return tr.width(text) * effectiveScale;
     }
@@ -567,7 +569,9 @@ public class Render2DHelper {
 
     public static void drawString(GuiGraphicsExtractor context, Font textRenderer, String text, int x, int y, int color, boolean shadow) {
         if (text == null || text.isEmpty()) return;
-        if (textRenderer == null || textRenderer == Minecraft.getInstance().font) {
+        Minecraft mc = Minecraft.getInstance();
+        Font mcFont = mc != null ? mc.font : null;
+        if (textRenderer == null || textRenderer == mcFont) {
             drawScaledText(context, text, x, y, color, 1.0f, shadow);
             return;
         }
@@ -576,7 +580,9 @@ public class Render2DHelper {
 
     public static void drawCenteredString(GuiGraphicsExtractor context, Font textRenderer, String text, int centerX, int y, int color) {
         if (text == null || text.isEmpty()) return;
-        if (textRenderer == null || textRenderer == Minecraft.getInstance().font) {
+        Minecraft mc = Minecraft.getInstance();
+        Font mcFont = mc != null ? mc.font : null;
+        if (textRenderer == null || textRenderer == mcFont) {
             drawCenteredText(context, text, centerX, y, color, true);
             return;
         }

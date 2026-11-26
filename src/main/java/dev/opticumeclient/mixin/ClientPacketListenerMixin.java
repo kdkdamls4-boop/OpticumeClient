@@ -10,12 +10,14 @@ import dev.opticumeclient.client.modules.other.AuctionHelperModule;
 import dev.opticumeclient.client.modules.other.AutoAcceptModule;
 import dev.opticumeclient.client.modules.visuals.KillEffectModule;
 import dev.opticumeclient.client.modules.visuals.PopChamsModule;
+import dev.opticumeclient.client.script.ScriptManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.PacketProcessor;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
@@ -142,6 +144,7 @@ public abstract class ClientPacketListenerMixin {
 
         // 1. Totem Pop (35)
         if (eventId == 35) {
+            ScriptManager.getInstance().onTotemPop(entity);
             PopChamsModule pop = ModuleManager.getInstance().getModule(PopChamsModule.class);
             if (pop != null && pop.isEnabled()) {
                 pop.onTotemPop(entity);
@@ -150,10 +153,42 @@ public abstract class ClientPacketListenerMixin {
 
         // 2. Entity Death (3)
         if (eventId == 3) {
+            ScriptManager.getInstance().onEntityDeath(entity);
             KillEffectModule kill = ModuleManager.getInstance().getModule(KillEffectModule.class);
             if (kill != null && kill.isEnabled()) {
                 kill.onEntityDeath(entity);
             }
+        }
+    }
+
+    @Inject(
+            method = "handleDamageEvent",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
+    )
+    private void opticume$onDamageEvent(ClientboundDamageEventPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive() || packet == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.level == null || mc.player == null) return;
+
+        ScriptManager sm = ScriptManager.getInstance();
+        if (packet.sourceCauseId() == mc.player.getId()) {
+            Entity victim = mc.level.getEntity(packet.entityId());
+            if (victim != null && victim != mc.player) {
+                sm.recordAttack(victim);
+            }
+        }
+        if (packet.entityId() == mc.player.getId()) {
+            String source = "generic";
+            if (packet.sourceType() != null) {
+                if (packet.sourceType().isBound()) {
+                    source = packet.sourceType().value().msgId();
+                } else {
+                    source = packet.sourceType().getRegisteredNameIfPresent().orElse("generic");
+                }
+            }
+            Entity attacker = packet.sourceCauseId() > 0 ? mc.level.getEntity(packet.sourceCauseId()) : null;
+            String attackerName = attacker != null && attacker.getName() != null ? attacker.getName().getString() : "";
+            sm.onHurt(source, attackerName);
         }
     }
 

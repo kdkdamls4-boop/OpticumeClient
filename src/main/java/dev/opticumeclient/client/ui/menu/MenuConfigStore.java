@@ -26,20 +26,34 @@ public final class MenuConfigStore {
     private static final Object LOCK = new Object();
     private static JsonObject cache;
     private static File storeFile;
+    private static String cachedGameDirPath;
 
     private MenuConfigStore() {
     }
 
     private static File resolveFile() {
-        if (storeFile != null) return storeFile;
         Minecraft mc = Minecraft.getInstance();
-        File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+        File gameDir = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
+        String resolvedPath = gameDir.getAbsolutePath();
+        if (storeFile != null && resolvedPath.equals(cachedGameDirPath)) {
+            return storeFile;
+        }
+        cachedGameDirPath = resolvedPath;
+        cache = null;
         File root = new File(gameDir, "opticumeclient");
         if (!root.exists()) {
             root.mkdirs();
         }
         storeFile = new File(root, "menu.json");
         return storeFile;
+    }
+
+    public static void resetForTests() {
+        synchronized (LOCK) {
+            cache = null;
+            storeFile = null;
+            cachedGameDirPath = null;
+        }
     }
 
     private static JsonObject loadInternal() {

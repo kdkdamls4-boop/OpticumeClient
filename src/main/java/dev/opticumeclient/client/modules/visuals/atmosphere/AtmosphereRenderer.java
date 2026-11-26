@@ -10,6 +10,7 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.AmbienceModule;
 import dev.opticumeclient.client.modules.visuals.ambience.WorldRenderBridge;
 import dev.opticumeclient.client.modules.visuals.targetesp.PipelineBuilder;
@@ -54,7 +55,6 @@ public final class AtmosphereRenderer {
     private final Vector4f boltTopClip = new Vector4f();
     private final Vector4f boltBotClip = new Vector4f();
     private final Vector4f sunClip = new Vector4f();
-    private TextureTarget sceneCopy;
     private GpuBuffer uniformBuffer;
 
     private AtmosphereRenderer() {
@@ -98,7 +98,7 @@ public final class AtmosphereRenderer {
         float postGrade = module.getAtmoPostGrade();
         float vignette = module.getAtmoVignette();
         float frost = module.getAtmoFrostAmount();
-        int ddaMode = module.getAtmoDdaModeIndex();
+        int ddaMode = AdaptiveVisualsController.getInstance().allowAtmosphereDda() ? module.getAtmoDdaModeIndex() : 0;
         float ddaAmount = ddaMode > 0 ? module.getAtmoDdaAmount() : 0.0f;
         float fusedSat = fuseSaturation ? module.getSaturationLevel() : 1.0f;
         boolean hasFusedSat = fuseSaturation && Math.abs(fusedSat - 1.0f) > 0.005f;
@@ -111,8 +111,8 @@ public final class AtmosphereRenderer {
         }
 
         try {
-            sceneCopy = WorldRenderBridge.ensureColorTarget(sceneCopy, "opticume-atmo-copy", main.width, main.height);
-            if (!WorldRenderBridge.copyMainColor(main, sceneCopy)) {
+            TextureTarget sceneCopy = WorldRenderBridge.getSharedSceneCopy(main);
+            if (sceneCopy == null || sceneCopy.getColorTextureView() == null) {
                 return false;
             }
 
@@ -203,7 +203,8 @@ public final class AtmosphereRenderer {
             final float finalSunU = sunU;
             final float finalSunV = sunV;
             final float finalOutside = smoothedOutside;
-            final float quality = (float) module.getShaderQualityIndex();
+            final float quality = (float) Math.min(module.getShaderQualityIndex(),
+                    AdaptiveVisualsController.getInstance().getAtmosphereQualityCap());
 
             uniformBuffer = WorldRenderBridge.ensureUniformBuffer(uniformBuffer, "OpticumeAtmoUbo", UBO_SIZE);
             WorldRenderBridge.writeUniforms(uniformBuffer, UBO_SIZE, builder -> {
@@ -256,6 +257,7 @@ public final class AtmosphereRenderer {
                 pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
                 pass.setUniform("SceneSampler", sceneCopy.getColorTextureView(), linear);
                 pass.draw(3, 1, 0, 0);
+                WorldRenderBridge.invalidateSharedSceneCopy();
                 return true;
             }
         } catch (Throwable ignored) {
@@ -264,10 +266,6 @@ public final class AtmosphereRenderer {
     }
 
     public void releaseGpuResources() {
-        if (sceneCopy != null) {
-            sceneCopy.destroyBuffers();
-            sceneCopy = null;
-        }
         if (uniformBuffer != null && !uniformBuffer.isClosed()) {
             uniformBuffer.close();
             uniformBuffer = null;

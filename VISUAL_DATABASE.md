@@ -32,7 +32,7 @@
 
 * **Режим 1 (по умолчанию):** Единое окно с сайдбаром (`Sidebar Window Mode`, размер: `660 x 430` px, центрировано).
 * **Левый Сайдбар (155 px):**
-  * **Шапка:** Мини-логотип молнии (`TextureAssets.MINI_LOGO`) + градиентный текст `"OpticumeClient"` и бейдж версии `"v1.0.0 • 26.3"`.
+  * **Шапка:** Мини-логотип молнии (`TextureAssets.MINI_LOGO`) + градиентный текст `"OpticumeClient"` и бейдж версии `"v1.6.0-mc26.3"`.
   * **Список категорий (с анимированной скользящей пилюлей):**
     * ⚔️ `Combat` (`OpticumeAura`, `KillAura`, `LegitAura`, `ShieldBreaker`, `TriggerBot`, `AimAssist`, `AutoTotem`, `MiddleClickPearl`)
     * 👁️ `Visuals` (`TargetESP`, `Crosshair`, `TargetHUD`, `ViewModel`, `NameTags`, `PopChams`, `Ambience`, `KillEffect`, `ItemESP`, `Tracers`, `Chams`, `ChinaHat`, `Trails`, `JumpCircles`, `Particles`, `NoRender`, `Zoom`, ...)
@@ -99,7 +99,7 @@
 ├── compile_check_26.py                  # Скрипт быстрой проверки компиляции (Java 25, 0 ошибок)
 ├── test_suite_26.py                     # Комплексный тест-сьют (8/8 проверок)
 ├── deploy_26.py                         # Сборка jar и деплой в instances\OPTIMUSPRIME\minecraft\mods
-├── src_26/main/                         # АКТИВНЫЙ ИСХОДНЫЙ КОД ПОД MINECRAFT 26.3 (127 Java-файлов, 115 ресурсов, синхронизирован с src/)
+├── src/main/                            # ЕДИНЫЙ ИСХОДНЫЙ КОД ПОД MINECRAFT 26.3 (341 Java-файл, 266 ресурсов)
 │   ├── resources/
 │   │   ├── fabric.mod.json              # Манифест мода (id: opticumeclient, name: OpticumeClient)
 │   │   ├── opticumeclient.mixins.json   # Конфигурация 27 миксинов под Java 25

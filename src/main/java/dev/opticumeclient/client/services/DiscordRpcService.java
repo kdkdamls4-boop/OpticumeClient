@@ -10,6 +10,7 @@ import com.sun.jna.Pointer;
 import com.sun.jna.WString;
 import com.sun.jna.ptr.IntByReference;
 import com.sun.jna.win32.StdCallLibrary;
+import dev.opticumeclient.OpticumeClient;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
 import net.minecraft.client.Minecraft;
@@ -456,7 +457,8 @@ public final class DiscordRpcService {
 
     private JsonObject buildActivityPayload(int nonce) {
         Minecraft mc = Minecraft.getInstance();
-        String details = "OpticumeClient 1.5.0 · MC 26.3";
+        String shortVersion = OpticumeClient.CLIENT_VERSION.replace("+mc26.3", "");
+        String details = "OpticumeClient " + shortVersion + " · MC 26.3";
         String state = "В главном меню";
         if (mc != null && mc.level != null) {
             if (mc.isLocalServer()) {

@@ -4,6 +4,34 @@
 
 ---
 
+## [1.6.0-mc26.3] — 2026-11-26 (Единый корень `src/`, CI/CD + 27 Java-тестов, Pre-Tick Combat 2.0, Декомпозиция + Adaptive Visuals, AutoConfig & Scripts 2.0)
+
+### Добавлено (Added)
+- **Эпик 2 — CI/CD и автономные JDK 25 Java-юнит-тесты ([`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`run_java_tests_26.py`](run_java_tests_26.py), `tests_java/`):**
+  - Добавлен GitHub Actions workflow `.github/workflows/ci.yml` на базе `setup_env_26.py` (кэш JDK 25 + MC 26.3 + Fabric, `ruff check .`, `compile_check_26.py`, `deploy_26.py --no-deploy`, `test_suite_26.py --no-deploy`, `run_java_tests_26.py`).
+  - Написаны `7` сьютов (`27` тестов) без запуска клиента Minecraft: `CommandFixTest`, `CrystalDamageUtilTest`, `RotationManagerTest`, `CombatRotationEngineTest`, `AdaptiveAndBanStoreTest`, `ScriptManagerTest`, `ConfigSubsystemTest`.
+- **Эпик 3 — Rotation Debug HUD и управление обучением Neuro GRU ([`RotationDebugHud.java`](src/main/java/dev/opticumeclient/client/hud/RotationDebugHud.java), [`NeuroPage.java`](src/main/java/dev/opticumeclient/client/gui/NeuroPage.java), [`GruRotationModel.java`](src/main/java/dev/opticumeclient/client/combat/neuro/GruRotationModel.java)):**
+  - Новый 24-й HUD-модуль `RotationDebugHud` (серверные Yaw/Pitch, ошибка и шаг GCD, стиль ротации, режим `MoveFix`, таймер `W-Tap`/блокировка спринта).
+  - Неблокирующая вкладка `Neuro` в ClickGUI (`trainAsync`, выбор `.neuro` датасета, прогресс/loss/эпохи, сброс весов и переключение авто-записи).
+- **Эпик 4 — Динамический Adaptive Visuals ([`AdaptiveVisualsController.java`](src/main/java/dev/opticumeclient/client/modules/optimization/AdaptiveVisualsController.java), [`VideoOptimizerModule.java`](src/main/java/dev/opticumeclient/client/modules/optimization/VideoOptimizerModule.java)):**
+  - Автоматический FPS-бюджет на базе экспоненциального скользящего среднего времени кадра (EMA) и гистерезиса Tier 0..3 с профилями `Gentle` / `Balanced` / `Aggressive`, динамически ограничивающий проходы блюра, `Liquid Glass`, `Atmosphere`, `MotionBlur`, `JumpCircles` и бюджет частиц/трейлов без изменения пользовательских настроек.
+- **Эпик 5 — Продуктовый QoL и экосистема ([`ServerAutoConfigManager.java`](src/main/java/dev/opticumeclient/client/config/ServerAutoConfigManager.java), [`ClipboardCodec.java`](src/main/java/dev/opticumeclient/client/config/ClipboardCodec.java), [`ScriptsPage.java`](src/main/java/dev/opticumeclient/client/gui/ScriptsPage.java)):**
+  - Автопереключение конфига по IP/домену сервера (`*reallyworld*`, `*holyworld*`, `*funtime*`, `*dexland*` + пользовательские wildcard-правила, защита от повторного триггера на Bungee/Velocity, авто-возврат при дисконнекте).
+  - Экспорт/импорт конфигов (`OC_CFG1:`) и тем (`OC_THM1:`) через буфер обмена в сжатом URL-safe Base64+GZIP формате (`Copy Code` / `Paste Code`) с защитой от zip-бомб.
+  - Движок **Scripts `.oc` 2.0**: событийные триггеры (`on_totem_pop`, `on_hurt`, `on_kill`, `on_chat [contains|regex]`), `cooldown`, плейсхолдеры и визуальная страница управления [`ScriptsPage.java`](src/main/java/dev/opticumeclient/client/gui/ScriptsPage.java) в ClickGUI.
+
+### Изменено и Оптимизировано (Changed & Performance)
+- **Эпик 1 — Единое дерево исходников `src/` и сжатие ассетов ([`compile_check_26.py`](compile_check_26.py), [`deploy_26.py`](deploy_26.py), [`build.gradle`](build.gradle), [`gradle.properties`](gradle.properties)):**
+  - Удалён дубликат `src_26/` (`611` файлов) и `4` неиспользуемых шрифта; все скрипты и `build.gradle` приведены к единому корню `src/` и общей версии `1.6.0+mc26.3` из `gradle.properties`.
+  - Сжаты `40` PNG-обоев меню (`54.97 MB` -> `20.24 MB`), итоговый размер `opticumeclient-26.3.jar` уменьшен с `72.81 MB` до `~34.8 MB`.
+- **Эпик 3 — Завершение Pre-Tick Combat/Movement 2.0:**
+  - `AutoCrystalModule`, `AutoAnchorModule`, `MaceHelperModule`, `BowAimBotModule`, `AutoSwapModule`, `AutoToolModule`, `ElytraHelperModule` и `NoFallModule` переведены на `onPreTick()` (`START_CLIENT_TICK`) + устранены баги аудита (`BanTrackerStore`, `FriendManager`, `SpiderModule`, `HudAlertBus`).
+- **Эпик 4 — Декомпозиция 8 God-классов и общий `sharedSceneCopy`:**
+  - Разделены `TargetEspRenderer` (`5003 -> 228` строк в `targetesp/state/*` и `targetesp/modes/*`), `OpticumeMainMenuScreen` (`1686 -> 412` строк), `ClickGuiScreen` (`1586 -> 760` строк), `HandsEffectRenderer`, `SystemModuleCard`, `AutoBuyEngine`, `ScreenBots` и `ConfigManager` (плюс корректный сброс состояния к `baseline` при переключении конфигов).
+  - Выделен общий [`WorldRenderBridge.java`](src/main/java/dev/opticumeclient/client/modules/visuals/ambience/WorldRenderBridge.java) для переиспользования `sceneCopy` между пост-эффектами в кадре.
+
+---
+
 ## [1.5.5-mc26.3] — 2026-11-24 (Combat Rotation 2.0: приоритет ReallyWorld / Matrix / Dexland + фикс центрирования `BetterTab`)
 
 ### Добавлено (Added)

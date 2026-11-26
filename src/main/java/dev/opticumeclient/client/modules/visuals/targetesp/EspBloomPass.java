@@ -14,6 +14,7 @@ import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryStack;
 
@@ -134,7 +135,7 @@ public final class EspBloomPass implements AutoCloseable {
             int halfW = Math.max(1, maskTarget.width / 2);
             int halfH = Math.max(1, maskTarget.height / 2);
             float clampedRadius = Math.clamp(radius, 1.0F, MAX_RADIUS);
-            int blurIters = clampedRadius > 6.5F ? 2 : 1;
+            int blurIters = (clampedRadius > 6.5F && AdaptiveVisualsController.getInstance().allowEspDualBlur()) ? 2 : 1;
             float blurStep = blurIters == 1 ? (0.65F + clampedRadius * 0.42F) : (0.5F + clampedRadius * 0.35F);
             ensureTargets(halfW, halfH);
             CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();

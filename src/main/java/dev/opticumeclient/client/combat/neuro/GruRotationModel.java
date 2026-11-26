@@ -16,6 +16,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Pure-Java 1-layer GRU neural rotation predictor (8 inputs -> 16 hidden -> 2 angular step outputs)
@@ -28,6 +31,11 @@ public final class GruRotationModel {
 
     private static final GruRotationModel INSTANCE = new GruRotationModel();
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final ExecutorService TRAIN_EXECUTOR = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "opticume-neuro-train");
+        t.setDaemon(true);
+        return t;
+    });
 
     // GRU gates (z = update, r = reset, n = candidate)
     private final float[][] wz = new float[HIDDEN_DIM][INPUT_DIM];
@@ -56,6 +64,44 @@ public final class GruRotationModel {
     private File weightsFile;
     private boolean initialized = false;
 
+    private final AtomicBoolean trainingActive = new AtomicBoolean(false);
+    private volatile int currentEpoch = 0;
+    private volatile int totalEpochs = 0;
+    private volatile float lastLoss = 0.0f;
+    private volatile int lastTrainedSamples = 0;
+    private volatile long lastTrainDurationMs = 0L;
+    private volatile String lastTrainError = "";
+
+    private static final class WeightSnapshot {
+        final float[][] wz, uz, wr, ur, wn, un, wOut;
+        final float[] bz, br, bn, bOut;
+        final float yawGain, pitchGain;
+
+        WeightSnapshot(GruRotationModel m) {
+            this.wz = clone2D(m.wz);
+            this.uz = clone2D(m.uz);
+            this.bz = m.bz.clone();
+            this.wr = clone2D(m.wr);
+            this.ur = clone2D(m.ur);
+            this.br = m.br.clone();
+            this.wn = clone2D(m.wn);
+            this.un = clone2D(m.un);
+            this.bn = m.bn.clone();
+            this.wOut = clone2D(m.wOut);
+            this.bOut = m.bOut.clone();
+            this.yawGain = m.yawGain;
+            this.pitchGain = m.pitchGain;
+        }
+
+        private static float[][] clone2D(float[][] src) {
+            float[][] out = new float[src.length][];
+            for (int i = 0; i < src.length; i++) {
+                out[i] = src[i].clone();
+            }
+            return out;
+        }
+    }
+
     private GruRotationModel() {
     }
 
@@ -68,11 +114,25 @@ public final class GruRotationModel {
         initialized = true;
         initPretrainedWeights();
         Minecraft mc = Minecraft.getInstance();
-        File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+        File gameDir = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
         File dir = new File(gameDir, "opticumeclient/neuro");
         if (!dir.exists()) dir.mkdirs();
         weightsFile = new File(dir, "gru_weights.json");
         loadWeights();
+    }
+
+    public synchronized void resetForTests() {
+        initialized = false;
+        weightsFile = null;
+        lastSaveFailed = false;
+        resetState();
+        initPretrainedWeights();
+        currentEpoch = 0;
+        totalEpochs = 0;
+        lastLoss = 0.0f;
+        lastTrainedSamples = 0;
+        lastTrainDurationMs = 0L;
+        lastTrainError = "";
     }
 
     public synchronized void resetState() {
@@ -131,17 +191,106 @@ public final class GruRotationModel {
         return new float[]{stepYaw, stepPitch};
     }
 
-    public synchronized int trainFromDataset(List<NeuroDatasetRecorder.Sample> samples, int epochs, float lr) {
-        ensureInitialized();
-        if (samples == null || samples.size() < 8) return 0;
+    public boolean isTraining() {
+        return trainingActive.get();
+    }
+
+    public int getCurrentEpoch() {
+        return currentEpoch;
+    }
+
+    public int getTotalEpochs() {
+        return totalEpochs;
+    }
+
+    public float getTrainProgress() {
+        int tot = totalEpochs;
+        return tot > 0 ? Mth.clamp((float) currentEpoch / tot, 0.0f, 1.0f) : 0.0f;
+    }
+
+    public float getLastLoss() {
+        return lastLoss;
+    }
+
+    public int getLastTrainedSamples() {
+        return lastTrainedSamples;
+    }
+
+    public long getLastTrainDurationMs() {
+        return lastTrainDurationMs;
+    }
+
+    public String getLastTrainError() {
+        return lastTrainError;
+    }
+
+    public boolean trainAsync(List<NeuroDatasetRecorder.Sample> samples, int epochs, float lr) {
+        if (samples == null || samples.size() < 8) {
+            lastTrainError = "Need at least 8 samples";
+            return false;
+        }
+        if (!trainingActive.compareAndSet(false, true)) {
+            return false;
+        }
+        final int clampedEpochs = Mth.clamp(epochs, 1, 100);
+        final float clampedLr = Mth.clamp(lr, 1.0e-4f, 0.2f);
+        final List<NeuroDatasetRecorder.Sample> snapshotSamples = List.copyOf(samples);
+        currentEpoch = 0;
+        totalEpochs = clampedEpochs;
+        lastTrainError = "";
+
+        TRAIN_EXECUTOR.execute(() -> {
+            try {
+                executeTrainingPass(snapshotSamples, clampedEpochs, clampedLr);
+            } catch (Throwable t) {
+                lastTrainError = t.getMessage() != null ? t.getMessage() : "Training failed";
+            } finally {
+                trainingActive.set(false);
+            }
+        });
+        return true;
+    }
+
+    public int trainFromDataset(List<NeuroDatasetRecorder.Sample> samples, int epochs, float lr) {
+        if (samples == null || samples.size() < 8) {
+            lastTrainError = "Need at least 8 samples";
+            return 0;
+        }
+        if (!trainingActive.compareAndSet(false, true)) {
+            return 0;
+        }
+        try {
+            int clampedEpochs = Mth.clamp(epochs, 1, 100);
+            float clampedLr = Mth.clamp(lr, 1.0e-4f, 0.2f);
+            currentEpoch = 0;
+            totalEpochs = clampedEpochs;
+            lastTrainError = "";
+            return executeTrainingPass(samples, clampedEpochs, clampedLr);
+        } finally {
+            trainingActive.set(false);
+        }
+    }
+
+    private int executeTrainingPass(List<NeuroDatasetRecorder.Sample> samples, int epochs, float lr) {
+        long startNs = System.nanoTime();
+        WeightSnapshot snap;
+        synchronized (this) {
+            ensureInitialized();
+            snap = new WeightSnapshot(this);
+        }
 
         float[] localH = new float[HIDDEN_DIM];
+        float finalMse = 0.0f;
+
         for (int ep = 0; ep < epochs; ep++) {
             for (int i = 0; i < HIDDEN_DIM; i++) localH[i] = 0.0f;
             float trainPrevYaw = 0.0f;
             float trainPrevPitch = 0.0f;
             float prevErrYaw = Float.NaN;
             float prevDist = Float.NaN;
+            double sqErrSum = 0.0;
+            int lossCount = 0;
+
             for (NeuroDatasetRecorder.Sample s : samples) {
                 if (!Float.isNaN(prevErrYaw)) {
                     float errJump = Math.abs(Mth.wrapDegrees(s.errYaw() - prevErrYaw));
@@ -154,39 +303,43 @@ public final class GruRotationModel {
                 }
                 float[] x = buildInputVector(s.errYaw(), s.errPitch(), s.dist(), s.velHoriz(),
                         trainPrevYaw, trainPrevPitch, s.hurtFrac());
-                localH = forwardCell(x, localH);
+                localH = forwardCell(x, localH, snap);
 
                 // Supervise readout head against the exact inference modulation equation:
                 // rawStep = (norm * range * gain * (0.65 + 0.35 * tanh(out)) + prevStep * decay) * deadzoneScale
-                float baseYaw = Mth.clamp(s.errYaw() / 45.0f, -1.0f, 1.0f) * 45.0f * yawGain;
-                float basePitch = Mth.clamp(s.errPitch() / 35.0f, -1.0f, 1.0f) * 35.0f * pitchGain;
+                float baseYaw = Mth.clamp(s.errYaw() / 45.0f, -1.0f, 1.0f) * 45.0f * snap.yawGain;
+                float basePitch = Mth.clamp(s.errPitch() / 35.0f, -1.0f, 1.0f) * 35.0f * snap.pitchGain;
                 float dzYaw = Math.abs(s.errYaw()) < 1.2f ? 0.45f : 1.0f;
                 float dzPitch = Math.abs(s.errPitch()) < 1.0f ? 0.45f : 1.0f;
 
-                float pred0 = bOut[0];
-                float pred1 = bOut[1];
+                float pred0 = snap.bOut[0];
+                float pred1 = snap.bOut[1];
                 for (int j = 0; j < HIDDEN_DIM; j++) {
-                    pred0 += wOut[0][j] * localH[j];
-                    pred1 += wOut[1][j] * localH[j];
+                    pred0 += snap.wOut[0][j] * localH[j];
+                    pred1 += snap.wOut[1][j] * localH[j];
                 }
                 float err0 = 0.0f;
                 if (Math.abs(baseYaw * dzYaw) > 1.0e-3f) {
                     float desiredModY = ((s.humanStepYaw() / dzYaw) - trainPrevYaw * 0.14f) / baseYaw;
                     float targetTanhY = Mth.clamp((desiredModY - 0.65f) / 0.35f, -1.0f, 1.0f);
                     err0 = (float) Math.tanh(pred0) - targetTanhY;
+                    sqErrSum += err0 * err0;
+                    lossCount++;
                 }
                 float err1 = 0.0f;
                 if (Math.abs(basePitch * dzPitch) > 1.0e-3f) {
                     float desiredModP = ((s.humanStepPitch() / dzPitch) - trainPrevPitch * 0.12f) / basePitch;
                     float targetTanhP = Mth.clamp((desiredModP - 0.65f) / 0.35f, -1.0f, 1.0f);
                     err1 = (float) Math.tanh(pred1) - targetTanhP;
+                    sqErrSum += err1 * err1;
+                    lossCount++;
                 }
 
-                bOut[0] -= lr * err0;
-                bOut[1] -= lr * err1;
+                snap.bOut[0] -= lr * err0;
+                snap.bOut[1] -= lr * err1;
                 for (int j = 0; j < HIDDEN_DIM; j++) {
-                    wOut[0][j] = Mth.clamp(wOut[0][j] - lr * err0 * localH[j], -1.5f, 1.5f);
-                    wOut[1][j] = Mth.clamp(wOut[1][j] - lr * err1 * localH[j], -1.5f, 1.5f);
+                    snap.wOut[0][j] = Mth.clamp(snap.wOut[0][j] - lr * err0 * localH[j], -1.5f, 1.5f);
+                    snap.wOut[1][j] = Mth.clamp(snap.wOut[1][j] - lr * err1 * localH[j], -1.5f, 1.5f);
                 }
 
                 trainPrevYaw = s.humanStepYaw();
@@ -194,8 +347,21 @@ public final class GruRotationModel {
                 prevErrYaw = s.errYaw();
                 prevDist = s.dist();
             }
+
+            finalMse = lossCount > 0 ? (float) (sqErrSum / lossCount) : 0.0f;
+            lastLoss = finalMse;
+            currentEpoch = ep + 1;
         }
-        saveWeights();
+
+        synchronized (this) {
+            System.arraycopy(snap.bOut, 0, bOut, 0, OUTPUT_DIM);
+            for (int rIdx = 0; rIdx < OUTPUT_DIM; rIdx++) {
+                System.arraycopy(snap.wOut[rIdx], 0, wOut[rIdx], 0, HIDDEN_DIM);
+            }
+            saveWeights();
+        }
+        lastTrainedSamples = samples.size();
+        lastTrainDurationMs = Math.max(1L, (System.nanoTime() - startNs) / 1_000_000L);
         return samples.size();
     }
 
@@ -214,6 +380,17 @@ public final class GruRotationModel {
     }
 
     private float[] forwardCell(float[] x, float[] prevH) {
+        return forwardCellArrays(x, prevH, wz, uz, bz, wr, ur, br, wn, un, bn);
+    }
+
+    private static float[] forwardCell(float[] x, float[] prevH, WeightSnapshot w) {
+        return forwardCellArrays(x, prevH, w.wz, w.uz, w.bz, w.wr, w.ur, w.br, w.wn, w.un, w.bn);
+    }
+
+    private static float[] forwardCellArrays(float[] x, float[] prevH,
+                                             float[][] wz, float[][] uz, float[] bz,
+                                             float[][] wr, float[][] ur, float[] br,
+                                             float[][] wn, float[][] un, float[] bn) {
         float[] z = new float[HIDDEN_DIM];
         float[] r = new float[HIDDEN_DIM];
         float[] n = new float[HIDDEN_DIM];
@@ -253,7 +430,14 @@ public final class GruRotationModel {
     }
 
     public synchronized void resetToDefaultWeights() {
+        ensureInitialized();
         initPretrainedWeights();
+        currentEpoch = 0;
+        totalEpochs = 0;
+        lastLoss = 0.0f;
+        lastTrainedSamples = 0;
+        lastTrainDurationMs = 0L;
+        lastTrainError = "";
         saveWeights();
     }
 

@@ -8,6 +8,7 @@ import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import dev.opticumeclient.client.util.InventoryUtil;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -32,6 +33,11 @@ public class MaceHelperModule extends Module {
 
     private int cooldownTicks = 0;
     private int windCooldownTicks = 0;
+    private boolean pendingWindCombo = false;
+    private int pendingWindSlot = -1;
+    private LivingEntity pendingSmashTarget = null;
+    private int pendingMaceSlot = -1;
+    private float[] pendingAimRot = null;
 
     public MaceHelperModule() {
         super("MaceHelper", "Помощник боя с булавой: MaceAura, BreachSwap и WindCharge-комбо", Category.COMBAT);
@@ -53,10 +59,21 @@ public class MaceHelperModule extends Module {
     public void onDisable() {
         cooldownTicks = 0;
         windCooldownTicks = 0;
+        pendingWindCombo = false;
+        pendingWindSlot = -1;
+        pendingSmashTarget = null;
+        pendingMaceSlot = -1;
+        pendingAimRot = null;
     }
 
     @Override
-    public void onTick() {
+    public void onPreTick() {
+        pendingWindCombo = false;
+        pendingWindSlot = -1;
+        pendingSmashTarget = null;
+        pendingMaceSlot = -1;
+        pendingAimRot = null;
+
         if (mc.player == null || mc.level == null || mc.gameMode == null) return;
         if (cooldownTicks > 0) cooldownTicks--;
         if (windCooldownTicks > 0) windCooldownTicks--;
@@ -71,21 +88,16 @@ public class MaceHelperModule extends Module {
         if (windChargeCombo.isEnabled() && windCooldownTicks <= 0 && mc.player.onGround()) {
             int windSlot = InventoryUtil.searchStack(s -> s.is(Items.WIND_CHARGE), 0, 9);
             if (windSlot != -1 && !mc.player.getCooldowns().isOnCooldown(mc.player.getInventory().getItem(windSlot))) {
-                int prev = mc.player.getInventory().getSelectedSlot();
-                final int wSlot = windSlot;
-                Runnable windAction = () -> {
-                    mc.player.jumpFromGround();
-                    InventoryUtil.setCarriedSlot(mc, wSlot);
-                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                    InventoryUtil.setCarriedSlot(mc, prev);
-                };
+                pendingWindCombo = true;
+                pendingWindSlot = windSlot;
                 if (silentRotate.isEnabled()) {
-                    RotationManager.getInstance().runWithSilentAngles("MaceHelper", mc.player.getYRot(), 89.0f,
-                            85, RotationManager.MoveFixMode.FREE, true, windAction);
-                } else {
-                    windAction.run();
+                    float[] rot = new float[]{mc.player.getYRot(), 89.0f};
+                    pendingAimRot = rot;
+                    RotationManager rm = RotationManager.getInstance();
+                    rm.setActiveStyleLabel("WindCombo");
+                    rm.request("MaceHelper", rot[0], rot[1], 85,
+                            RotationManager.MoveFixMode.FREE, 180.0f, 180.0f, true);
                 }
-                windCooldownTicks = 24;
                 return;
             }
         }
@@ -99,25 +111,86 @@ public class MaceHelperModule extends Module {
         double dist = OpticumeAuraModule.getDistanceToBox(mc.player.getEyePosition(), target.getBoundingBox());
         if (dist > range.getValue()) return;
 
-        int prevSlot = mc.player.getInventory().getSelectedSlot();
+        pendingSmashTarget = target;
+        pendingMaceSlot = maceSlot;
         if (silentRotate.isEnabled()) {
             Vec3 aim = target.position().add(0, target.getBbHeight() * 0.65, 0);
             float[] rot = RotationManager.getRotationsTo(mc.player.getEyePosition(), aim);
-            RotationManager.getInstance().requestImmediate("MaceHelper", rot[0], rot[1], 85,
-                    RotationManager.MoveFixMode.FREE, true);
+            pendingAimRot = rot;
+            RotationManager rm = RotationManager.getInstance();
+            rm.setActiveStyleLabel(mode.getMode());
+            rm.request("MaceHelper", rot[0], rot[1], 85,
+                    RotationManager.MoveFixMode.FREE, 180.0f, 180.0f, true);
         }
+    }
 
-        if (prevSlot != maceSlot) {
-            InventoryUtil.setCarriedSlot(mc, maceSlot);
+    @Override
+    public void onTick() {
+        try {
+            if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+
+            if (pendingWindCombo && pendingWindSlot != -1) {
+                if (!isRotationAligned(pendingAimRot)) return;
+                int prev = mc.player.getInventory().getSelectedSlot();
+                float oldYaw = mc.player.getYRot();
+                float oldPitch = mc.player.getXRot();
+                if (silentRotate.isEnabled()) {
+                    RotationManager rm = RotationManager.getInstance();
+                    mc.player.setYRot(rm.getServerYaw());
+                    mc.player.setXRot(rm.getServerPitch());
+                }
+                try {
+                    mc.player.jumpFromGround();
+                    InventoryUtil.setCarriedSlot(mc, pendingWindSlot);
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                    InventoryUtil.setCarriedSlot(mc, prev);
+                } finally {
+                    if (silentRotate.isEnabled()) {
+                        mc.player.setYRot(oldYaw);
+                        mc.player.setXRot(oldPitch);
+                    }
+                }
+                windCooldownTicks = 24;
+                return;
+            }
+
+            if (pendingSmashTarget != null && pendingSmashTarget.isAlive() && pendingMaceSlot != -1) {
+                double dist = OpticumeAuraModule.getDistanceToBox(mc.player.getEyePosition(), pendingSmashTarget.getBoundingBox());
+                if (dist > range.getValue() + 0.35 || !isRotationAligned(pendingAimRot)) return;
+
+                int prevSlot = mc.player.getInventory().getSelectedSlot();
+                if (prevSlot != pendingMaceSlot) {
+                    InventoryUtil.setCarriedSlot(mc, pendingMaceSlot);
+                }
+
+                mc.gameMode.attack(mc.player, pendingSmashTarget);
+                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+
+                if (swapBack.isEnabled() && prevSlot != pendingMaceSlot) {
+                    InventoryUtil.setCarriedSlot(mc, prevSlot);
+                }
+                cooldownTicks = mode.is("MaceAura") ? 5 : 10;
+            }
+        } finally {
+            pendingWindCombo = false;
+            pendingWindSlot = -1;
+            pendingSmashTarget = null;
+            pendingMaceSlot = -1;
+            pendingAimRot = null;
         }
+    }
 
-        mc.gameMode.attack(mc.player, target);
-        mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
-
-        if (swapBack.isEnabled() && prevSlot != maceSlot) {
-            InventoryUtil.setCarriedSlot(mc, prevSlot);
+    private boolean isRotationAligned(float[] targetRot) {
+        if (!silentRotate.isEnabled() || targetRot == null) {
+            return true;
         }
-        cooldownTicks = mode.is("MaceAura") ? 5 : 10;
+        RotationManager rm = RotationManager.getInstance();
+        if (!rm.isActive()) {
+            return false;
+        }
+        float dy = Math.abs(Mth.wrapDegrees(targetRot[0] - rm.getServerYaw()));
+        float dp = Math.abs(targetRot[1] - rm.getServerPitch());
+        return dy <= 4.5f && dp <= 4.5f;
     }
 
     private LivingEntity findTarget() {

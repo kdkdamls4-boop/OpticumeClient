@@ -519,8 +519,7 @@ public class BotSessionManager {
             array.add(obj);
         }
         try {
-            Files.createDirectories(storagePath().getParent());
-            Files.writeString(storagePath(), GSON.toJson(array), StandardCharsets.UTF_8);
+            dev.opticumeclient.client.util.AtomicFileWriter.writeUtf8(storagePath().toFile(), writer -> GSON.toJson(array, writer));
         } catch (Exception ignored) {
         }
     }

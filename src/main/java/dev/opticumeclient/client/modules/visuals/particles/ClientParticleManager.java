@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.modules.visuals.particles;
 
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 
@@ -117,7 +118,8 @@ public final class ClientParticleManager {
     }
 
     private void trim(int incoming) {
-        int overflow = entries.size() + pendingEntries.size() + incoming - limit;
+        int effectiveLimit = Math.max(256, Math.round(limit * AdaptiveVisualsController.getInstance().getParticleBudgetMultiplier()));
+        int overflow = entries.size() + pendingEntries.size() + incoming - effectiveLimit;
         while (overflow > 0) {
             Entry oldest = entries.pollFirst();
             if (oldest == null) oldest = pendingEntries.pollFirst();

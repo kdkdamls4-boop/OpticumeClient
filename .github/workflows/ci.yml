@@ -1,0 +1,53 @@
+name: OpticumeClient CI (MC 26.3 / Java 25)
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python linter (ruff)
+        run: python -m pip install --upgrade pip && pip install ruff
+
+      - name: Cache Minecraft 26.3 + Fabric dependencies and JDK 25
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/opticumeclient-mc26.3
+            ~/.local/jdks/jdk-25
+          key: opticume-mc26.3-jdk25-${{ hashFiles('setup_env_26.py', 'gradle.properties') }}
+          restore-keys: |
+            opticume-mc26.3-jdk25-
+
+      - name: Bootstrap JDK 25 & MC 26.3 / Fabric dependencies
+        run: python3 setup_env_26.py
+
+      - name: Lint Python build & test scripts
+        run: ruff check .
+
+      - name: Compile OpticumeClient (Java 25, Official Mappings)
+        run: python3 compile_check_26.py
+
+      - name: Package JAR (no launcher deploy)
+        run: python3 deploy_26.py --no-deploy --skip-compile
+
+      - name: Run Python repository & packaging suite
+        run: python3 test_suite_26.py --no-deploy
+
+      - name: Run standalone JDK 25 Java unit tests
+        run: python3 run_java_tests_26.py

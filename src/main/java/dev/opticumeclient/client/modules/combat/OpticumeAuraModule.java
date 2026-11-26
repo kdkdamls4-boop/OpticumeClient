@@ -498,6 +498,7 @@ public class OpticumeAuraModule extends Module {
         float maxPitch = Math.max(pitchSpeed.getFloatValue(), Math.abs(step[1]) + 2.0f);
         int holdTicks = (style == CombatRotationEngine.RotationStyle.SNAP) ? 1 : 2;
 
+        rm.setActiveStyleLabel(aimMode.getMode());
         rm.request(new RotationManager.RotationRequest(
                 "OpticumeAura",
                 reqYaw,

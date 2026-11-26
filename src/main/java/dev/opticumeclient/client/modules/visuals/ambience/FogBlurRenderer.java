@@ -11,6 +11,7 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.AmbienceModule;
 import dev.opticumeclient.client.modules.visuals.targetesp.PipelineBuilder;
 import net.minecraft.client.Minecraft;
@@ -74,7 +75,6 @@ public final class FogBlurRenderer {
 
     private final List<TextureTarget> mips = new ArrayList<>(KAWASE_LEVELS);
     private final List<GpuBuffer> passUbos = new ArrayList<>(KAWASE_LEVELS * 2);
-    private TextureTarget sceneCopy;
     private GpuBuffer compositeUbo;
 
     private FogBlurRenderer() {
@@ -85,7 +85,8 @@ public final class FogBlurRenderer {
     }
 
     public void render(AmbienceModule module, CameraRenderState camera) {
-        if (module == null || camera == null || !module.isFogBlurActive()) {
+        if (module == null || camera == null || !module.isFogBlurActive()
+                || !AdaptiveVisualsController.getInstance().allowFogBlur()) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -99,8 +100,8 @@ public final class FogBlurRenderer {
             return;
         }
 
-        sceneCopy = WorldRenderBridge.ensureColorTarget(sceneCopy, "opticume-fogblur-copy", main.width, main.height);
-        if (!WorldRenderBridge.copyMainColor(main, sceneCopy)) {
+        TextureTarget sceneCopy = WorldRenderBridge.getSharedSceneCopy(main);
+        if (sceneCopy == null || sceneCopy.getColorTextureView() == null) {
             return;
         }
 
@@ -157,6 +158,7 @@ public final class FogBlurRenderer {
                 pass.setUniform("BlurSampler", blurredView, linear);
                 pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
                 pass.draw(3, 1, 0, 0);
+                WorldRenderBridge.invalidateSharedSceneCopy();
             }
         } catch (Throwable ignored) {
         }
@@ -208,10 +210,6 @@ public final class FogBlurRenderer {
     }
 
     public void releaseGpuResources() {
-        if (sceneCopy != null) {
-            sceneCopy.destroyBuffers();
-            sceneCopy = null;
-        }
         for (TextureTarget mip : mips) {
             if (mip != null) {
                 mip.destroyBuffers();

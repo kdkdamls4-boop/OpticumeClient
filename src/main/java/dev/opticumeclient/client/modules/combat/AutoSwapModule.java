@@ -65,7 +65,7 @@ public class AutoSwapModule extends Module {
     @Override
     public void onEnable() {
         if (swapMode.is("Wheel")) {
-            if (mc.player != null) {
+            if (mc != null && mc.player != null) {
                 mc.setScreenAndShow(new AutoSwapWheelScreen(
                         this,
                         firstItemSetting.getMode(),
@@ -80,7 +80,7 @@ public class AutoSwapModule extends Module {
     }
 
     public void executeWheelSelection(String selection) {
-        if (mc.player == null || mc.gameMode == null) return;
+        if (mc == null || mc.player == null || mc.gameMode == null) return;
         if ("Head Swap".equals(selection)) {
             performHeadSwap();
             return;
@@ -98,7 +98,7 @@ public class AutoSwapModule extends Module {
     }
 
     private void performSwap() {
-        if (mc.player == null || mc.gameMode == null) return;
+        if (mc == null || mc.player == null || mc.gameMode == null) return;
 
         if ("Head Swap".equals(firstItemSetting.getMode()) || "Head Swap".equals(secondItemSetting.getMode())) {
             performHeadSwap();
