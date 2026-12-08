@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Persistent storage for client command prefix, keyboard macros, custom staff names,
@@ -47,6 +48,7 @@ public final class CommandDataStore {
     private final Set<String> staffNames = new LinkedHashSet<>();
     private final Map<String, WaypointEntry> waypoints = new LinkedHashMap<>();
     private final Set<String> blockEspIds = new LinkedHashSet<>();
+    private final AtomicLong blockEspVersion = new AtomicLong(0L);
 
     private CommandDataStore() {
     }
@@ -68,6 +70,18 @@ public final class CommandDataStore {
             storeFile = new File(dir, "commands.json");
         }
         load();
+    }
+
+    public synchronized void resetForTests() {
+        storeFile = null;
+        loaded = false;
+        loadFailed = false;
+        prefix = ".";
+        macros.clear();
+        staffNames.clear();
+        waypoints.clear();
+        blockEspIds.clear();
+        blockEspVersion.incrementAndGet();
     }
 
     public synchronized boolean isLoadFailed() {
@@ -243,7 +257,10 @@ public final class CommandDataStore {
         String norm = normalizeBlockId(id);
         if (norm.isEmpty()) return false;
         boolean added = blockEspIds.add(norm);
-        if (added) save();
+        if (added) {
+            blockEspVersion.incrementAndGet();
+            save();
+        }
         return added;
     }
 
@@ -253,7 +270,10 @@ public final class CommandDataStore {
         String norm = normalizeBlockId(id);
         if (norm.isEmpty()) return false;
         boolean removed = blockEspIds.remove(norm);
-        if (removed) save();
+        if (removed) {
+            blockEspVersion.incrementAndGet();
+            save();
+        }
         return removed;
     }
 
@@ -263,9 +283,14 @@ public final class CommandDataStore {
         int count = blockEspIds.size();
         if (count > 0) {
             blockEspIds.clear();
+            blockEspVersion.incrementAndGet();
             save();
         }
         return count;
+    }
+
+    public long getBlockEspVersion() {
+        return blockEspVersion.get();
     }
 
     public synchronized Set<String> getBlockEspIds() {
@@ -354,6 +379,7 @@ public final class CommandDataStore {
             waypoints.putAll(tmpWaypoints);
             blockEspIds.clear();
             blockEspIds.addAll(tmpBlockEsp);
+            blockEspVersion.incrementAndGet();
             loadFailed = false;
         } catch (Throwable t) {
             loadFailed = true;

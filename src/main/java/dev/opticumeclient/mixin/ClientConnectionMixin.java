@@ -5,8 +5,14 @@ import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.bots.BotSessionManager;
 import dev.opticumeclient.client.bots.IBotConnection;
 import dev.opticumeclient.client.modules.combat.BackTrackModule;
+import dev.opticumeclient.client.modules.combat.FakeLagModule;
 import dev.opticumeclient.client.modules.movement.AirStuckModule;
+import dev.opticumeclient.client.modules.movement.BlinkModule;
 import dev.opticumeclient.client.modules.movement.NoFallModule;
+import dev.opticumeclient.client.modules.other.AntiCheatDetectModule;
+import dev.opticumeclient.client.modules.other.FlagCheckModule;
+import dev.opticumeclient.client.modules.other.PacketLoggerModule;
+import dev.opticumeclient.client.modules.other.PingSpoofModule;
 import dev.opticumeclient.client.modules.visuals.FreeCamModule;
 import dev.opticumeclient.client.services.auth.BanTrackerStore;
 import dev.opticumeclient.client.services.network.ProxyManager;
@@ -20,7 +26,9 @@ import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import org.spongepowered.asm.mixin.Mixin;
@@ -36,7 +44,7 @@ import java.net.InetSocketAddress;
 
 @Environment(EnvType.CLIENT)
 @Mixin(Connection.class)
-public abstract class ClientConnectionMixin implements IBotConnection, ProxyManager.IProxyConnection {
+public abstract class ClientConnectionMixin implements IBotConnection, ProxyManager.IProxyConnection, FakeLagModule.DirectPacketSender {
     @Unique
     private BotSession opticume$botSession;
     @Unique
@@ -70,6 +78,16 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
         return t;
     }
 
+    @Override
+    public void opticume$sendDirect(Packet<?> packet) {
+        OPTICUME_BYPASS_SEND.set(true);
+        try {
+            this.send(packet, null, true);
+        } finally {
+            OPTICUME_BYPASS_SEND.set(false);
+        }
+    }
+
     @Inject(method = "connect", at = @At("HEAD"), order = 500)
     private static void opticume$bindProxyTunnel(InetSocketAddress target, EventLoopGroupHolder group, Connection connection, CallbackInfoReturnable<ChannelFuture> cir) {
         ProxyManager.PendingTunnel tunnel = ProxyManager.getInstance().prepareTunnel(target);
@@ -97,16 +115,48 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
             if (details != null && details.reason() != null) {
                 BanTrackerStore.getInstance().onDisconnectReason(details.reason().getString());
             }
+            FakeLagModule fakeLag = FakeLagModule.getInstance();
+            if (fakeLag != null) fakeLag.flushAll();
+            PingSpoofModule pingSpoof = PingSpoofModule.getInstance();
+            if (pingSpoof != null) pingSpoof.flushAll();
+            AntiCheatDetectModule acDetect = AntiCheatDetectModule.getInstance();
+            if (acDetect != null) acDetect.onServerReset();
+            FlagCheckModule flagCheck = FlagCheckModule.getInstance();
+            if (flagCheck != null) flagCheck.onWorldReset();
         }
     }
 
     @Inject(method = "genericsFtw", at = @At("HEAD"), cancellable = true)
     private static void opticume$onReceivePacket(Packet<?> packet, PacketListener listener, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.level == null) return;
-
         BotSessionManager bots = BotSessionManager.getInstance();
         if (bots.isBackground(bots.sessionOf(listener))) return;
+
+        if (packet instanceof ClientboundPingPacket pingPacket) {
+            AntiCheatDetectModule acDetect = AntiCheatDetectModule.getInstance();
+            if (acDetect != null) {
+                acDetect.onPingPacket(pingPacket.getId());
+            }
+        }
+
+        if (mc.player == null || mc.level == null) return;
+
+        PacketLoggerModule logger = PacketLoggerModule.getInstance();
+        if (logger != null && logger.isEnabled()) {
+            logger.logIncoming(packet);
+        }
+
+        if (packet instanceof ClientboundPlayerPositionPacket) {
+            FakeLagModule fl = FakeLagModule.getInstance();
+            if (fl != null && fl.isEnabled()) {
+                fl.onServerTeleport();
+            }
+        }
+
+        BlinkModule blink = BlinkModule.getInstance();
+        if (blink != null && blink.isEnabled()) {
+            blink.onReceivePacket(packet);
+        }
 
         if (packet instanceof ClientboundBundlePacket bundlePacket) {
             for (Packet<?> inner : bundlePacket.subPackets()) {
@@ -136,6 +186,30 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
         if (this.opticume$botSession != null && BotSessionManager.getInstance().isBackground(this.opticume$botSession)) {
             return;
         }
+
+        PacketLoggerModule logger = PacketLoggerModule.getInstance();
+        if (logger != null && logger.isEnabled()) {
+            logger.logOutgoing(packet);
+        }
+
+        PingSpoofModule pingSpoof = PingSpoofModule.getInstance();
+        if (pingSpoof != null && pingSpoof.onOutgoingPacket((Connection) (Object) this, packet)) {
+            ci.cancel();
+            return;
+        }
+
+        BlinkModule blink = BlinkModule.getInstance();
+        if (blink != null && blink.onOutgoingPacket((Connection) (Object) this, packet)) {
+            ci.cancel();
+            return;
+        }
+
+        FakeLagModule fakeLag = FakeLagModule.getInstance();
+        if (fakeLag != null && fakeLag.onOutgoingPacket((Connection) (Object) this, packet)) {
+            ci.cancel();
+            return;
+        }
+
         if (!(packet instanceof ServerboundMovePlayerPacket mp)) {
             return;
         }

@@ -29,6 +29,7 @@ public class PotsTimerModule extends Module {
 
     private final BooleanSetting showCircle = new BooleanSetting("3D Radius", "3D-круг текущего радиуса облака зелья", true);
     private final NumberSetting scale = new NumberSetting("Scale", "Масштаб 2D-таймера", 1.0, 0.6, 1.6, 0.05);
+    private final float[] projPoint = new float[3];
 
     public PotsTimerModule() {
         super("PotsTimer", "Таймер и 3D-радиус активных облаков зелий (AreaEffectCloud)", Category.VISUALS);
@@ -92,9 +93,11 @@ public class PotsTimerModule extends Module {
             int leftTicks = Math.max(0, total - cloud.tickCount);
             if (leftTicks <= 0) continue;
 
-            Vec3 pos = Render3DHelper.getLerpedPos(cloud, tickDelta).add(0.0, 0.9, 0.0);
-            float[] screen = Render3DHelper.worldToScreen(pos);
-            if (screen == null || screen[0] < 0 || screen[0] > sw || screen[1] < 0 || screen[1] > sh) continue;
+            double lx = Mth.lerp(tickDelta, cloud.xOld, cloud.getX());
+            double ly = Mth.lerp(tickDelta, cloud.yOld, cloud.getY()) + 0.9;
+            double lz = Mth.lerp(tickDelta, cloud.zOld, cloud.getZ());
+            if (!Render3DHelper.worldToScreen(lx, ly, lz, projPoint)
+                    || projPoint[0] < 0 || projPoint[0] > sw || projPoint[1] < 0 || projPoint[1] > sh) continue;
 
             int col = cloudColor(cloud);
             float frac = Mth.clamp(leftTicks / (float) Math.max(1, total), 0.0f, 1.0f);
@@ -102,8 +105,8 @@ public class PotsTimerModule extends Module {
             float tw = Render2DHelper.getTextWidth(label, 0.72f * sc);
             float pw = tw + 10.0f * sc;
             float ph = 13.0f * sc;
-            float px = screen[0] - pw * 0.5f;
-            float py = screen[1] - ph * 0.5f;
+            float px = projPoint[0] - pw * 0.5f;
+            float py = projPoint[1] - ph * 0.5f;
 
             Render2DHelper.drawRoundedRectFloat(context, px, py, pw, ph, 3.0f * sc, 0xCC0D0E16);
             Render2DHelper.drawRoundedOutlineFloat(context, px, py, pw, ph, 3.0f * sc, 0.7f, ColorUtils.withAlpha(col, 175));

@@ -106,11 +106,25 @@ public final class ProxyManager {
         }
         loaded = true;
         Minecraft mc = Minecraft.getInstance();
-        File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+        File gameDir = dev.opticumeclient.client.util.AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
         File dir = new File(gameDir, "opticumeclient");
         if (!dir.exists()) dir.mkdirs();
         storeFile = new File(dir, "proxies.json");
         load();
+    }
+
+    public synchronized void resetForTests() {
+        loaded = false;
+        loadFailed = false;
+        plaintextMigrationFailed = false;
+        loadError = "";
+        enabled = false;
+        activeProxy = null;
+        storeFile = null;
+        proxies.clear();
+        preservedEncryptedBlobs.clear();
+        missingSessionPasswords.clear();
+        SAME_THREAD_PROXY_ADDR.remove();
     }
 
     public synchronized boolean hasLoadFailure() {
@@ -494,11 +508,18 @@ public final class ProxyManager {
             System.err.println("[OpticumeClient] Failed to load proxies.json: " + this.loadError);
             return;
         }
+        boolean autoHealedEmptyEnabled = false;
         if (parsedEnabled && parsedList.isEmpty()) {
-            this.loadFailed = true;
-            this.loadError = "Proxy is enabled but proxies.json has no valid endpoints";
-            System.err.println("[OpticumeClient] Failed to load proxies.json: " + this.loadError);
-            return;
+            if (rawCount == 0 && activeIdx == -1) {
+                parsedEnabled = false;
+                autoHealedEmptyEnabled = true;
+                System.out.println("[OpticumeClient] Auto-disabled proxy in proxies.json because proxy list is empty");
+            } else {
+                this.loadFailed = true;
+                this.loadError = "Proxy is enabled but proxies.json has no valid endpoints";
+                System.err.println("[OpticumeClient] Failed to load proxies.json: " + this.loadError);
+                return;
+            }
         }
         this.loadFailed = false;
         this.loadError = "";
@@ -521,6 +542,9 @@ public final class ProxyManager {
             }
         } else {
             plaintextMigrationFailed = false;
+            if (autoHealedEmptyEnabled) {
+                save();
+            }
         }
     }
 

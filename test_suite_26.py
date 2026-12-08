@@ -112,12 +112,13 @@ def test_modules_registered():
     print("[3/8] Modules registered in ModuleManager & M9 subsystems...")
     path = f"{SRC}/dev/opticumeclient/client/modules/ModuleManager.java"
     assert os.path.exists(path), path
-    content = open(path, encoding="utf-8").read()
+    with open(path, encoding="utf-8") as f:
+        content = f.read()
     classes = set(re.findall(r"new\s+([A-Z][A-Za-z0-9_]*Module|[A-Z][A-Za-z0-9_]*Hud[A-Za-z0-9_]*)\s*\(", content))
     names = {os.path.basename(p)[:-5] for p in glob.glob(f"{SRC}/**/*.java", recursive=True)}
     missing = [c for c in classes if c not in names]
     assert not missing, f"registered but missing on disk: {missing}"
-    assert len(classes) >= 117, f"expected >= 117 modules, got {len(classes)}"
+    assert len(classes) >= 142, f"expected >= 142 modules, got {len(classes)}"
     required = (
         "OpticumeAuraModule", "TargetHudModule", "SprintModule", "NoSlowModule",
         "CrosshairModule", "CustomFontModule", "NoRenderModule", "FrameSyncModule",
@@ -156,6 +157,13 @@ def test_modules_registered():
         "MediaPlayerHud",
         "ProfilerHud",
         "RotationDebugHud",
+        "CriticalsModule", "FakeLagModule", "TickBaseModule", "SpearKillModule",
+        "TargetStrafeModule", "StrafeModule", "SnapTapModule", "ScaffoldModule", "BlinkModule",
+        "AutoRespawnModule", "FastUseModule", "NoRotateSetModule",
+        "AntiCheatDetectModule", "FlagCheckModule", "AutoDisableModule",
+        "AntiStaffModule", "PingSpoofModule", "PacketLoggerModule",
+        "BetterInventoryModule", "NoFovModule", "NoBobModule",
+        "PotionFXModule", "TotemEffectModule", "HitFXModule", "BetterChatModule",
     ):
         assert req_w3 in classes, f"Wave 3 module {req_w3} not registered"
     for removed_mod in (
@@ -196,7 +204,8 @@ def test_modules_registered():
         "VClipCommand", "HClipCommand", "FakePlayerCommand", "BlockEspCommand", "ProfilerCommand",
     ):
         assert os.path.exists(f"{SRC}/dev/opticumeclient/client/command/impl/{cmd_file}.java"), f"missing command {cmd_file}"
-    atmo_renderer = open(f"{SRC}/dev/opticumeclient/client/modules/visuals/atmosphere/AtmosphereRenderer.java", encoding="utf-8").read()
+    with open(f"{SRC}/dev/opticumeclient/client/modules/visuals/atmosphere/AtmosphereRenderer.java", encoding="utf-8") as f:
+        atmo_renderer = f.read()
     assert "UBO_SIZE = 368" in atmo_renderer, "AtmosphereRenderer must use 368-byte UBO"
     assert os.path.exists(f"{SRC}/dev/opticumeclient/client/modules/visuals/killeffect/DeathPiece.java")
     assert os.path.exists(f"{SRC}/dev/opticumeclient/client/modules/visuals/killeffect/DeathPoseFactory.java")
@@ -215,16 +224,19 @@ def test_modules_registered():
 def test_rebrand_and_no_legacy():
     print("[4/8] OpticumeClient rebrand, zero legacy GL & no hands_fullscreen...")
     for s in ("compile_check_26.py", "deploy_26.py"):
-        t = open(s, encoding="utf-8").read()
+        with open(s, encoding="utf-8") as f:
+            t = f.read()
         assert "tinyremapper" not in t.lower().replace("no tinyremapper", ""), f"{s} references tinyremapper"
         assert "mappings-1.21" not in t
-    assert "Fabric-Mapping-Namespace: official" in open("deploy_26.py", encoding="utf-8").read()
+    with open("deploy_26.py", encoding="utf-8") as f:
+        assert "Fabric-Mapping-Namespace: official" in f.read()
     assert not os.path.exists("src/main/java/dev/optimusprime"), "legacy dev/optimusprime package still exists"
     assert not os.path.exists("src/main/resources/assets/optimusprime"), "legacy assets/optimusprime still exists"
     assert not os.path.exists("src/main/resources/optimusprime.mixins.json"), "legacy optimusprime.mixins.json exists"
 
     for jf in glob.glob(f"{SRC}/**/*.java", recursive=True):
-        txt = open(jf, encoding="utf-8").read()
+        with open(jf, encoding="utf-8") as f:
+            txt = f.read()
         for legacy_gl in ("GL11", "glBegin", "glEnd", "GlStateManager"):
             assert legacy_gl not in txt, f"legacy OpenGL symbol {legacy_gl} found in {jf}"
         assert "hands_fullscreen" not in txt, f"hands_fullscreen found in {jf}"
@@ -232,7 +244,8 @@ def test_rebrand_and_no_legacy():
     for lang_file in ("en_us.json", "ru_ru.json"):
         lang_path = f"{RES}/assets/opticumeclient/lang/{lang_file}"
         assert os.path.exists(lang_path), f"missing lang file: {lang_path}"
-        lang_data = json.load(open(lang_path, encoding="utf-8"))
+        with open(lang_path, encoding="utf-8") as f:
+            lang_data = json.load(f)
         assert "key.opticumeclient.clickgui" in lang_data
         assert "OpticumeClient" in lang_data["key.opticumeclient.clickgui"]
         assert lang_data.get("category.opticumeclient") == "OpticumeClient"
@@ -255,7 +268,7 @@ def test_single_source_tree():
 
 def test_compilation():
     print("[6/8] Compiling src/ against Minecraft 26.3 (javac --release 25)...")
-    r = subprocess.run([sys.executable, "compile_check_26.py"], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "compile_check_26.py"], check=False, capture_output=True, text=True)
     if r.returncode != 0:
         print((r.stdout or r.stderr)[-1500:])
         return False
@@ -357,7 +370,7 @@ def run_all():
             if not t():
                 failed += 1
                 print(f"FAILED: {t.__name__}")
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001
             failed += 1
             print(f"FAILED: {t.__name__}: {e}")
     print(f"\n{len(tests) - failed}/{len(tests)} passed")

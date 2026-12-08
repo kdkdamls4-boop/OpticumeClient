@@ -50,6 +50,10 @@ public class ModuleManager {
         register(new AutoPotionModule());
         register(new TargetPearlModule());
         register(new BowAimBotModule());
+        register(new CriticalsModule());
+        register(new FakeLagModule());
+        register(new TickBaseModule());
+        register(new SpearKillModule());
 
         // Movement
         register(new SprintModule());
@@ -68,6 +72,11 @@ public class ModuleManager {
         register(new AirStuckModule());
         register(new SpeedModule());
         register(new SuperFireworkModule());
+        register(new TargetStrafeModule());
+        register(new StrafeModule());
+        register(new SnapTapModule());
+        register(new ScaffoldModule());
+        register(new BlinkModule());
 
         // Visuals & Animations
         register(new PlayerEspModule());
@@ -111,6 +120,13 @@ public class ModuleManager {
         register(new ItemPhysicsModule());
         register(new MotionBlurModule());
         register(new BetterTabModule());
+        register(new BetterInventoryModule());
+        register(new NoFovModule());
+        register(new NoBobModule());
+        register(new PotionFXModule());
+        register(new TotemEffectModule());
+        register(new HitFXModule());
+        register(new BetterChatModule());
 
         // Optimization
         register(new LowFireModule());
@@ -132,6 +148,15 @@ public class ModuleManager {
         register(new PanicModule());
         register(new CaptureBypassModule());
         register(new DiscordRpcModule());
+        register(new AutoRespawnModule());
+        register(new FastUseModule());
+        register(new NoRotateSetModule());
+        register(new AntiCheatDetectModule());
+        register(new FlagCheckModule());
+        register(new AutoDisableModule());
+        register(new AntiStaffModule());
+        register(new PingSpoofModule());
+        register(new PacketLoggerModule());
 
         // HUD
         InterfaceModule iface = new InterfaceModule();

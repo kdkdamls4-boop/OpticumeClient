@@ -9,14 +9,15 @@ import dev.opticumeclient.client.util.ChatUtils;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.SharedSuggestionProvider;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * {@code .config load/save/delete/auto <name> | export | import [name] | autoconfig ... | list}
+ * {@code .config load <name> [mod1,mod2] | save/delete/auto <name> | export | import [name] | autoconfig ... | list}
  */
 public final class ConfigCommand extends ClientCommand {
     public ConfigCommand() {
-        super("config", "Управление конфигами (.config load/save/delete/auto/export/import/autoconfig | list)", "cfg");
+        super("config", "Управление конфигами (.config load <name> [mod1,mod2]/save/delete/auto/export/import/autoconfig | list)", "cfg");
     }
 
     @Override
@@ -31,12 +32,49 @@ public final class ConfigCommand extends ClientCommand {
         }));
 
         builder.then(literal("load").then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
-            String name = StringArgumentType.getString(ctx, "name").trim();
+            String raw = StringArgumentType.getString(ctx, "name").trim();
             ConfigManager cm = ConfigManager.getInstance();
-            if (cm.loadConfig(name)) {
-                ChatUtils.sendClientMessage("Конфиг §a" + cm.getActiveConfigName() + " §fзагружен.");
+            if (cm.configExists(raw)) {
+                if (cm.loadConfig(raw)) {
+                    ChatUtils.sendClientMessage("Конфиг §a" + cm.getActiveConfigName() + " §fзагружен.");
+                } else {
+                    ChatUtils.sendError("Не удалось загрузить конфиг \"" + raw + "\".");
+                }
+                return SINGLE_SUCCESS;
+            }
+
+            // Partial module import: ".config load <configName> <mod1,mod2,...>"
+            String matchedCfg = null;
+            String remainder = null;
+            for (int pos = raw.lastIndexOf(' '); pos > 0; pos = raw.lastIndexOf(' ', pos - 1)) {
+                String candidate = raw.substring(0, pos).trim();
+                if (cm.configExists(candidate)) {
+                    matchedCfg = candidate;
+                    remainder = raw.substring(pos + 1).trim();
+                    break;
+                }
+            }
+            if (matchedCfg != null && remainder != null && !remainder.isBlank()) {
+                List<String> requested = new ArrayList<>();
+                for (String token : remainder.split("[,\\s]+")) {
+                    if (!token.isBlank()) {
+                        requested.add(token.trim());
+                    }
+                }
+                ConfigManager.PartialLoadResult res = cm.loadConfigModules(matchedCfg, requested);
+                if (!res.configFound()) {
+                    ChatUtils.sendError("Не удалось прочитать конфиг \"" + matchedCfg + "\".");
+                } else {
+                    if (!res.loadedModules().isEmpty()) {
+                        ChatUtils.sendClientMessage("Из конфига §b" + res.configName() + " §fзагружены модули: §a"
+                                + String.join("§7, §a", res.loadedModules()));
+                    }
+                    if (!res.missingModules().isEmpty()) {
+                        ChatUtils.sendError("Не найдены в конфиге или клиенте: " + String.join(", ", res.missingModules()));
+                    }
+                }
             } else {
-                ChatUtils.sendError("Не удалось загрузить конфиг \"" + name + "\".");
+                ChatUtils.sendError("Конфиг \"" + raw + "\" не найден.");
             }
             return SINGLE_SUCCESS;
         })));
@@ -148,7 +186,12 @@ public final class ConfigCommand extends ClientCommand {
                                 ChatUtils.sendError("Правило \"" + pattern + "\" не найдено.");
                             }
                             return SINGLE_SUCCESS;
-                        }))));
+                        })))
+                .then(literal("reset").executes(ctx -> {
+                    ServerAutoConfigManager.getInstance().resetDefaultRules();
+                    ChatUtils.sendClientMessage("Встроенные правила Auto-Config обновлены (пользовательские сохранены).");
+                    return SINGLE_SUCCESS;
+                })));
     }
 
     private static int importFromClipboard(String preferredName) {

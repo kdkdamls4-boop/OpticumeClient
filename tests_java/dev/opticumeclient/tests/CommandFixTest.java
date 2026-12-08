@@ -1,5 +1,6 @@
 package dev.opticumeclient.tests;
 
+import dev.opticumeclient.client.command.CommandDataStore;
 import dev.opticumeclient.client.command.CommandFix;
 
 public final class CommandFixTest {
@@ -40,6 +41,34 @@ public final class CommandFixTest {
             TestSupport.assertTrue(CommandFix.matchesSearch("обс", "capturebypass"), "synonym обс -> capturebypass");
 
             TestSupport.assertFalse(CommandFix.matchesSearch("zzzznotfound", "opticumeaura"), "mismatch returns false");
+        });
+
+        TestSupport.test("CommandDataStore increments blockEspVersion monotonically on mutations only", () -> {
+            TestSupport.withTempGameDir(gameDir -> {
+                CommandDataStore store = CommandDataStore.getInstance();
+                long v0 = store.getBlockEspVersion();
+                TestSupport.assertTrue(store.addBlockEspId("diamond_ore"), "add diamond_ore succeeds");
+                long v1 = store.getBlockEspVersion();
+                TestSupport.assertTrue(v1 > v0, "version incremented after add");
+
+                TestSupport.assertFalse(store.addBlockEspId("minecraft:diamond_ore"), "duplicate normalized id ignored");
+                TestSupport.assertEquals(v1, store.getBlockEspVersion(), "version unchanged on duplicate add");
+
+                TestSupport.assertFalse(store.removeBlockEspId("emerald_ore"), "removing missing id returns false");
+                TestSupport.assertEquals(v1, store.getBlockEspVersion(), "version unchanged on missing remove");
+
+                TestSupport.assertTrue(store.removeBlockEspId("diamond_ore"), "remove diamond_ore succeeds");
+                long v2 = store.getBlockEspVersion();
+                TestSupport.assertTrue(v2 > v1, "version incremented after remove");
+
+                TestSupport.assertEquals(0, store.clearBlockEspIds(), "clear empty returns 0");
+                TestSupport.assertEquals(v2, store.getBlockEspVersion(), "version unchanged on empty clear");
+
+                TestSupport.assertTrue(store.addBlockEspId("ancient_debris"), "add ancient_debris succeeds");
+                long v3 = store.getBlockEspVersion();
+                TestSupport.assertEquals(1, store.clearBlockEspIds(), "clear non-empty removes 1");
+                TestSupport.assertTrue(store.getBlockEspVersion() > v3, "version incremented after clear");
+            });
         });
     }
 }

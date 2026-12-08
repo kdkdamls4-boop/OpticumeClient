@@ -11,19 +11,38 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
 /**
  * Desire-inspired Themes manager page inside ClickGUI:
- * - Left panel: Preset & Custom theme gradient cards with active glow & checkmark
- * - Right panel: Live element color editor with inline HSB + Alpha picker, Delete, and Create Custom Copy
+ * - Left top panel: ClickGUI Style switcher (System / Opticume) + Liquid Glass presets &amp; 2x2 sliders
+ * - Left grid: Preset &amp; Custom theme gradient cards with active glow &amp; checkmark
+ * - Right panel: Scrollable live element color editor with inline HSB + Alpha picker, Delete, and Create Custom Copy
  */
 public final class ThemesPage {
+    private static final float STYLE_BOX_H_SYSTEM = 28.0f;
+    private static final float STYLE_BOX_H_OPTICUME = 88.0f;
+    private static final float STYLE_BOX_GAP = 6.0f;
+
+    private static final class CachedHex {
+        int lastArgb;
+        String hex;
+    }
+
     private float gridScroll = 0.0f;
     private float gridTargetScroll = 0.0f;
     private float gridMaxScroll = 0.0f;
+
+    private float editorScroll = 0.0f;
+    private float editorTargetScroll = 0.0f;
+    private float editorMaxScroll = 0.0f;
+    private float lastEditorX = 0.0f;
+    private float lastEditorW = 0.0f;
+    private float lastListY = 0.0f;
+    private float lastListBottom = 0.0f;
 
     private StringBuilder newName = new StringBuilder();
     private boolean typingName = false;
@@ -31,15 +50,63 @@ public final class ThemesPage {
     private int dragMode = 0; // 1=SV, 2=Hue, 3=Alpha
     private float pickerX, pickerY, pickerW, pickerSvH;
 
-    private final Map<Theme, float[]> cardAnims = new HashMap<>();
+    // Liquid Glass slider drag state & cached formatted strings
+    private int draggingGlassIdx = -1; // 0=Intensity, 1=Refraction, 2=Fresnel, 3=Blur
+    private float glassSliderX = 0.0f;
+    private float glassSliderW = 1.0f;
+    private final int[] lastGlassBits = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+    private final String[] cachedGlassStrs = {"1.00", "0.012", "0.28", "1.00"};
+    private final float[] styleSegBoundsBuf = new float[4];
+
+    private final Map<Theme, float[]> cardAnims = new IdentityHashMap<>();
+    private final Map<String, CachedHex> hexCache = new HashMap<>();
 
     public void unfocus() {
         typingName = false;
         dragMode = 0;
+        draggingGlassIdx = -1;
     }
 
     public boolean isTyping() {
         return typingName;
+    }
+
+    static void computeStyleSegmentBounds(float sx, float sw, float[] out4) {
+        float pad = 6.0f;
+        boolean compact = sw < 170.0f;
+        float sysW = compact ? 46.0f : 54.0f;
+        float optW = compact ? 52.0f : 60.0f;
+        float btnGap = compact ? 3.0f : 4.0f;
+        float optX = sx + sw - pad - optW;
+        float sysX = optX - btnGap - sysW;
+        out4[0] = sysX;
+        out4[1] = sysW;
+        out4[2] = optX;
+        out4[3] = optW;
+    }
+
+    private String getGlassValueText(int idx, float val) {
+        int bits = Float.floatToIntBits(val);
+        if (lastGlassBits[idx] != bits || cachedGlassStrs[idx] == null) {
+            lastGlassBits[idx] = bits;
+            cachedGlassStrs[idx] = String.format(Locale.US, idx == 1 ? "%.3f" : "%.2f", val);
+        }
+        return cachedGlassStrs[idx];
+    }
+
+    private String getElementHex(String key, int argb) {
+        int rgb = argb & 0xFFFFFF;
+        CachedHex entry = hexCache.get(key);
+        if (entry == null) {
+            entry = new CachedHex();
+            entry.lastArgb = rgb;
+            entry.hex = String.format(Locale.US, "#%06X", rgb);
+            hexCache.put(key, entry);
+        } else if (entry.lastArgb != rgb || entry.hex == null) {
+            entry.lastArgb = rgb;
+            entry.hex = String.format(Locale.US, "#%06X", rgb);
+        }
+        return entry.hex;
     }
 
     public void render(GuiGraphicsExtractor context, float dt, float x, float y, float w, float h,
@@ -58,14 +125,21 @@ public final class ThemesPage {
         float gridGap = 10.0f;
         float gridW = iw - editorW - gridGap;
 
+        boolean opticume = SystemTheme.isOpticumeStyle();
+        float styleBoxH = opticume ? STYLE_BOX_H_OPTICUME : STYLE_BOX_H_SYSTEM;
+        float styleBoxW = Math.max(80.0f, gridW - 6.0f);
+        renderStyleAndGlassControls(context, tm, ix, iy, styleBoxW, styleBoxH, opticume, mouseX, mouseY, alpha);
+
+        float gridY = iy + styleBoxH + STYLE_BOX_GAP;
+        float availAfterStyle = Math.max(40.0f, ih - styleBoxH - STYLE_BOX_GAP);
         int deletedCount = tm.getDeletedPresetCount();
         float restoreH = 22.0f;
         float restoreGap = 6.0f;
-        float gridH = deletedCount > 0 ? Math.max(40.0f, ih - restoreH - restoreGap) : ih;
+        float gridH = deletedCount > 0 ? Math.max(34.0f, availAfterStyle - restoreH - restoreGap) : availAfterStyle;
 
-        renderThemeGrid(context, dt, themes, current, ix, iy, gridW, gridH, mouseX, mouseY, alpha);
+        renderThemeGrid(context, dt, themes, current, ix, gridY, gridW, gridH, mouseX, mouseY, alpha);
         if (deletedCount > 0) {
-            float ry = iy + gridH + restoreGap;
+            float ry = gridY + gridH + restoreGap;
             float rw = gridW - 6.0f;
             boolean rHov = isInside(mouseX, mouseY, ix, ry, rw, restoreH);
             int btnBg = rHov ? SystemTheme.elevated() : SystemTheme.surface();
@@ -78,7 +152,146 @@ public final class ThemesPage {
             Render2DHelper.drawCenteredText(context, restoreLabel, ix + rw * 0.5f, ry + 7.0f,
                     SystemTheme.fade(rHov ? SystemTheme.foreground() : SystemTheme.mutedFg(), alpha), false);
         }
-        renderThemeEditor(context, tm, current, ix + gridW + gridGap, iy, editorW, ih, mouseX, mouseY, alpha);
+        renderThemeEditor(context, dt, tm, current, ix + gridW + gridGap, iy, editorW, ih, mouseX, mouseY, alpha);
+    }
+
+    private void renderStyleAndGlassControls(GuiGraphicsExtractor context, ThemeManager tm,
+                                             float sx, float sy, float sw, float sh,
+                                             boolean opticume, int mouseX, int mouseY, float alpha) {
+        Render2DHelper.drawRoundedRectFloat(context, sx, sy, sw, sh, 7.0f,
+                SystemTheme.fade(SystemTheme.bg(), alpha * (opticume ? 0.80f : 0.94f)));
+        Render2DHelper.drawRoundedOutlineFloat(context, sx, sy, sw, sh, 7.0f, 0.9f,
+                SystemTheme.fade(SystemTheme.border(), alpha));
+
+        float pad = 6.0f;
+        float rowY = sy + 4.0f;
+        float rowH = 20.0f;
+        int accent = tm.getAccentColor(0);
+
+        computeStyleSegmentBounds(sx, sw, styleSegBoundsBuf);
+        float sysX = styleSegBoundsBuf[0];
+        float sysW = styleSegBoundsBuf[1];
+        float optX = styleSegBoundsBuf[2];
+        float optW = styleSegBoundsBuf[3];
+        boolean compact = sw < 170.0f;
+        float labelScale = compact ? 0.68f : 0.75f;
+        float segTextScale = compact ? 0.63f : 0.69f;
+
+        float styleTextW = Render2DHelper.getTextWidth("Style", labelScale);
+        if (sysX >= sx + pad + styleTextW + 4.0f) {
+            Render2DHelper.drawScaledText(context, "Style", sx + pad, rowY + (compact ? 7.0f : 6.5f),
+                    SystemTheme.fade(SystemTheme.foreground(), alpha), labelScale, false);
+        }
+
+        drawStyleSegment(context, sysX, rowY + 1.0f, sysW, rowH - 2.0f, "System", !opticume,
+                SystemTheme.primary(), segTextScale, mouseX, mouseY, alpha);
+        drawStyleSegment(context, optX, rowY + 1.0f, optW, rowH - 2.0f, "Opticume", opticume,
+                accent, segTextScale, mouseX, mouseY, alpha);
+
+        if (!opticume) {
+            return;
+        }
+
+        // Row 2: Glass Preset Chips (Frosted / Crystal / Clear)
+        float presetY = rowY + rowH + 4.0f;
+        float presetH = 16.0f;
+        float innerW = sw - pad * 2.0f;
+        float chipGap = 4.0f;
+        float chipW = (innerW - chipGap * 2.0f) / 3.0f;
+
+        drawPresetChip(context, sx + pad, presetY, chipW, presetH, "Frosted",
+                isGlassPresetNear(1.10f, 0.012f, 0.28f, 1.15f), accent, mouseX, mouseY, alpha);
+        drawPresetChip(context, sx + pad + chipW + chipGap, presetY, chipW, presetH, "Crystal",
+                isGlassPresetNear(1.25f, 0.024f, 0.55f, 0.85f), accent, mouseX, mouseY, alpha);
+        drawPresetChip(context, sx + pad + (chipW + chipGap) * 2.0f, presetY, chipW, presetH, "Clear",
+                isGlassPresetNear(0.65f, 0.005f, 0.14f, 0.45f), accent, mouseX, mouseY, alpha);
+
+        // Row 3-4: 2x2 Liquid Glass sliders
+        float gridTop = presetY + presetH + 4.0f;
+        float colGap = 8.0f;
+        float cellW = (innerW - colGap) * 0.5f;
+        float cellH = 18.0f;
+        float rowGap = 3.0f;
+
+        float gInt = SystemTheme.getGlassIntensity();
+        float gRef = SystemTheme.getGlassRefraction();
+        float gFre = SystemTheme.getGlassFresnel();
+        float gBlu = SystemTheme.getGlassBlur();
+
+        drawGlassSlider(context, sx + pad, gridTop, cellW, cellH,
+                "Intensity", gInt, 0.0f, 1.5f, getGlassValueText(0, gInt), accent, mouseX, mouseY, alpha);
+        drawGlassSlider(context, sx + pad + cellW + colGap, gridTop, cellW, cellH,
+                "Refraction", gRef, 0.0f, 0.04f, getGlassValueText(1, gRef), accent, mouseX, mouseY, alpha);
+        drawGlassSlider(context, sx + pad, gridTop + cellH + rowGap, cellW, cellH,
+                "Fresnel", gFre, 0.0f, 1.0f, getGlassValueText(2, gFre), accent, mouseX, mouseY, alpha);
+        drawGlassSlider(context, sx + pad + cellW + colGap, gridTop + cellH + rowGap, cellW, cellH,
+                "Blur", gBlu, 0.0f, 1.5f, getGlassValueText(3, gBlu), accent, mouseX, mouseY, alpha);
+    }
+
+    private static void drawStyleSegment(GuiGraphicsExtractor context, float x, float y, float w, float h,
+                                         String label, boolean active, int accent, float textScale,
+                                         int mouseX, int mouseY, float alpha) {
+        boolean hov = isInside(mouseX, mouseY, x, y, w, h);
+        int bg = active ? accent : (hov ? SystemTheme.elevated() : SystemTheme.surface());
+        int outline = active ? accent : SystemTheme.border();
+        Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.5f,
+                ColorUtils.withAlphaFactor(bg, alpha * (active ? 0.92f : 0.96f)));
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.5f, 0.9f,
+                ColorUtils.withAlphaFactor(outline, alpha));
+        int textCol = active ? computeContrastText(accent) : SystemTheme.foreground();
+        float tw = Render2DHelper.getTextWidth(label, textScale);
+        Render2DHelper.drawScaledText(context, label, x + (w - tw) * 0.5f, y + 5.5f,
+                ColorUtils.withAlphaFactor(textCol, alpha), textScale, false);
+    }
+
+    private static void drawPresetChip(GuiGraphicsExtractor context, float x, float y, float w, float h,
+                                       String label, boolean active, int accent, int mouseX, int mouseY, float alpha) {
+        boolean hov = isInside(mouseX, mouseY, x, y, w, h);
+        int bg = active ? ColorUtils.withAlpha(accent, 42) : (hov ? SystemTheme.elevated() : SystemTheme.surface());
+        int border = active ? accent : SystemTheme.border();
+        Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0f, ColorUtils.withAlphaFactor(bg, alpha));
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.85f, ColorUtils.withAlphaFactor(border, alpha));
+        int col = active ? accent : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
+        float tw = Render2DHelper.getTextWidth(label, 0.66f);
+        Render2DHelper.drawScaledText(context, label, x + (w - tw) * 0.5f, y + 4.5f,
+                ColorUtils.withAlphaFactor(col, alpha), 0.66f, false);
+    }
+
+    private static void drawGlassSlider(GuiGraphicsExtractor context, float x, float y, float w, float h,
+                                        String label, float val, float min, float max, String valText,
+                                        int accent, int mouseX, int mouseY, float alpha) {
+        boolean hov = isInside(mouseX, mouseY, x, y, w, h);
+        Render2DHelper.drawScaledText(context, label, x, y + 1.0f,
+                SystemTheme.fade(hov ? SystemTheme.foreground() : SystemTheme.mutedFg(), alpha), 0.64f, false);
+        float vw = Render2DHelper.getTextWidth(valText, 0.62f);
+        Render2DHelper.drawScaledText(context, valText, x + w - vw, y + 1.0f,
+                SystemTheme.fade(SystemTheme.foreground(), alpha), 0.62f, false);
+
+        float trackY = y + 12.0f;
+        float trackH = 3.0f;
+        float ratio = Mth.clamp((val - min) / Math.max(1e-5f, max - min), 0.0f, 1.0f);
+        Render2DHelper.drawRoundedRectFloat(context, x, trackY, w, trackH, 1.5f,
+                SystemTheme.fade(SystemTheme.elevated(), alpha));
+        float fillW = Math.max(3.0f, w * ratio);
+        Render2DHelper.drawRoundedRectFloat(context, x, trackY, fillW, trackH, 1.5f,
+                ColorUtils.withAlphaFactor(accent, alpha));
+        float knobX = Mth.clamp(x + w * ratio, x + 2.5f, x + w - 2.5f);
+        Render2DHelper.drawCircle(context, knobX, trackY + trackH * 0.5f, hov ? 3.0f : 2.4f,
+                ColorUtils.rgba(255, 255, 255, Math.round(245.0f * alpha)));
+    }
+
+    private static boolean isGlassPresetNear(float i, float r, float f, float b) {
+        return Math.abs(SystemTheme.getGlassIntensity() - i) < 0.03f
+                && Math.abs(SystemTheme.getGlassRefraction() - r) < 0.0015f
+                && Math.abs(SystemTheme.getGlassFresnel() - f) < 0.03f
+                && Math.abs(SystemTheme.getGlassBlur() - b) < 0.03f;
+    }
+
+    private static int computeContrastText(int argb) {
+        float r = ((argb >>> 16) & 0xFF) / 255.0f;
+        float g = ((argb >>> 8) & 0xFF) / 255.0f;
+        float b = (argb & 0xFF) / 255.0f;
+        return (0.2126f * r + 0.7152f * g + 0.0722f * b) > 0.58f ? 0xFF0A0A0A : 0xFFFAFAFA;
     }
 
     private void renderThemeGrid(GuiGraphicsExtractor context, float dt, List<Theme> themes, Theme current,
@@ -93,68 +306,74 @@ public final class ThemesPage {
         int rows = (themes.size() + cols - 1) / cols;
         float totalH = rows * (tileH + gap) - gap;
         gridMaxScroll = Math.max(0.0f, totalH - gh);
-        gridTargetScroll = Mth.clamp(gridTargetScroll, 0.0f, gridMaxScroll);
-        gridScroll += (gridTargetScroll - gridScroll) * (1.0f - (float) Math.exp(-16.0f * dt));
+        gridTargetScroll = SmoothScrollUtil.clampTarget(gridTargetScroll, gridMaxScroll);
+        gridScroll = SmoothScrollUtil.step(gridScroll, gridTargetScroll, gridMaxScroll, dt);
 
         context.enableScissor(Math.round(gx - 2), Math.round(gy - 2), Math.round(gx + availW + 2), Math.round(gy + gh + 2));
-        boolean allowHover = mouseX >= gx && mouseX <= gx + availW && mouseY >= gy && mouseY <= gy + gh;
+        try {
+            boolean allowHover = mouseX >= gx && mouseX <= gx + availW && mouseY >= gy && mouseY <= gy + gh;
 
-        for (int i = 0; i < themes.size(); i++) {
-            Theme t = themes.get(i);
-            float tx = gx + (i % cols) * (tileW + gap);
-            float ty = gy + (i / cols) * (tileH + gap) - gridScroll;
-            if (ty + tileH < gy || ty > gy + gh) continue;
+            for (int i = 0; i < themes.size(); i++) {
+                Theme t = themes.get(i);
+                float tx = gx + (i % cols) * (tileW + gap);
+                float ty = gy + (i / cols) * (tileH + gap) - gridScroll;
+                if (ty + tileH < gy || ty > gy + gh) continue;
 
-            boolean active = (t == current);
-            boolean hov = allowHover && isInside(mouseX, mouseY, tx, ty, tileW, tileH);
-            float[] anim = cardAnims.computeIfAbsent(t, k -> new float[]{0.0f, active ? 1.0f : 0.0f});
-            float rate = 1.0f - (float) Math.exp(-16.0f * dt);
-            anim[0] += ((hov ? 1.0f : 0.0f) - anim[0]) * rate;
-            anim[1] += ((active ? 1.0f : 0.0f) - anim[1]) * rate;
+                boolean active = (t == current);
+                boolean hov = allowHover && isInside(mouseX, mouseY, tx, ty, tileW, tileH);
+                float[] anim = cardAnims.get(t);
+                if (anim == null) {
+                    anim = new float[]{0.0f, active ? 1.0f : 0.0f};
+                    cardAnims.put(t, anim);
+                }
+                float rate = 1.0f - (float) Math.exp(-16.0f * dt);
+                anim[0] += ((hov ? 1.0f : 0.0f) - anim[0]) * rate;
+                anim[1] += ((active ? 1.0f : 0.0f) - anim[1]) * rate;
 
-            float rad = 7.0f;
-            int c1 = ColorUtils.withAlpha(t.getPrimaryColor(), 255);
-            int c2 = ColorUtils.withAlpha(t.getSecondaryColor(), 255);
-            int mid = ColorUtils.interpolateColor(c1, c2, 0.5f);
+                float rad = 7.0f;
+                int c1 = ColorUtils.withAlpha(t.getPrimaryColor(), 255);
+                int c2 = ColorUtils.withAlpha(t.getSecondaryColor(), 255);
+                int mid = ColorUtils.interpolateColor(c1, c2, 0.5f);
 
-            Render2DHelper.drawGradientRoundedRectFloat(context, tx, ty, tileW, tileH, rad,
-                    ColorUtils.withAlphaFactor(c1, alpha),
-                    ColorUtils.withAlphaFactor(mid, alpha),
-                    ColorUtils.withAlphaFactor(c2, alpha),
-                    ColorUtils.withAlphaFactor(mid, alpha));
-            // Dark readability scrim across bottom
-            Render2DHelper.drawGradientRoundedRectFloat(context, tx, ty, tileW, tileH, rad,
-                    ColorUtils.rgba(8, 9, 14, Math.round(25 * alpha)),
-                    ColorUtils.rgba(8, 9, 14, Math.round(180 * alpha)),
-                    ColorUtils.rgba(8, 9, 14, Math.round(180 * alpha)),
-                    ColorUtils.rgba(8, 9, 14, Math.round(25 * alpha)));
+                Render2DHelper.drawGradientRoundedRectFloat(context, tx, ty, tileW, tileH, rad,
+                        ColorUtils.withAlphaFactor(c1, alpha),
+                        ColorUtils.withAlphaFactor(mid, alpha),
+                        ColorUtils.withAlphaFactor(c2, alpha),
+                        ColorUtils.withAlphaFactor(mid, alpha));
+                Render2DHelper.drawGradientRoundedRectFloat(context, tx, ty, tileW, tileH, rad,
+                        ColorUtils.rgba(8, 9, 14, Math.round(25 * alpha)),
+                        ColorUtils.rgba(8, 9, 14, Math.round(180 * alpha)),
+                        ColorUtils.rgba(8, 9, 14, Math.round(180 * alpha)),
+                        ColorUtils.rgba(8, 9, 14, Math.round(25 * alpha)));
 
-            if (anim[0] > 0.01f) {
-                Render2DHelper.drawRoundedRectFloat(context, tx, ty, tileW, tileH, rad,
-                        ColorUtils.rgba(255, 255, 255, Math.round(26 * anim[0] * alpha)));
+                if (anim[0] > 0.01f) {
+                    Render2DHelper.drawRoundedRectFloat(context, tx, ty, tileW, tileH, rad,
+                            ColorUtils.rgba(255, 255, 255, Math.round(26 * anim[0] * alpha)));
+                }
+
+                if (anim[1] > 0.01f) {
+                    Render2DHelper.drawRoundedOutlineFloat(context, tx, ty, tileW, tileH, rad, 1.35f,
+                            ColorUtils.rgba(255, 255, 255, Math.round(230 * anim[1] * alpha)));
+                    float bs = 11.0f;
+                    float bx = tx + tileW - bs - 5.0f;
+                    float by = ty + 5.0f;
+                    Render2DHelper.drawRoundedRectFloat(context, bx, by, bs, bs, bs * 0.5f,
+                            ColorUtils.rgba(255, 255, 255, Math.round(235 * anim[1] * alpha)));
+                    Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_CHECK,
+                            bx + 2.2f, by + 2.2f, bs - 4.4f, bs - 4.4f,
+                            ColorUtils.rgba(16, 18, 24, Math.round(255 * anim[1] * alpha)));
+                }
+
+                String badge = t.isPreset() ? "Preset" : "Custom";
+                Render2DHelper.drawScaledText(context, badge, tx + 6.0f, ty + 5.0f,
+                        ColorUtils.rgba(255, 255, 255, Math.round(180 * alpha)), 0.60f, false);
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(t.getName(), 0.78f, tileW - 12.0f),
+                        tx + 6.0f, ty + tileH - 13.0f,
+                        ColorUtils.rgba(255, 255, 255, Math.round(248 * alpha)), 0.78f, false);
             }
-
-            if (anim[1] > 0.01f) {
-                Render2DHelper.drawRoundedOutlineFloat(context, tx, ty, tileW, tileH, rad, 1.35f,
-                        ColorUtils.rgba(255, 255, 255, Math.round(230 * anim[1] * alpha)));
-                float bs = 11.0f;
-                float bx = tx + tileW - bs - 5.0f;
-                float by = ty + 5.0f;
-                Render2DHelper.drawRoundedRectFloat(context, bx, by, bs, bs, bs * 0.5f,
-                        ColorUtils.rgba(255, 255, 255, Math.round(235 * anim[1] * alpha)));
-                Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_CHECK,
-                        bx + 2.2f, by + 2.2f, bs - 4.4f, bs - 4.4f,
-                        ColorUtils.rgba(16, 18, 24, Math.round(255 * anim[1] * alpha)));
-            }
-
-            String badge = t.isPreset() ? "Preset" : "Custom";
-            Render2DHelper.drawScaledText(context, badge, tx + 6.0f, ty + 5.0f,
-                    ColorUtils.rgba(255, 255, 255, Math.round(180 * alpha)), 0.60f, false);
-            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(t.getName(), 0.78f, tileW - 12.0f),
-                    tx + 6.0f, ty + tileH - 13.0f,
-                    ColorUtils.rgba(255, 255, 255, Math.round(248 * alpha)), 0.78f, false);
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (gridMaxScroll > 1.0f) {
             float trackH = gh;
@@ -165,7 +384,7 @@ public final class ThemesPage {
         }
     }
 
-    private void renderThemeEditor(GuiGraphicsExtractor context, ThemeManager tm, Theme current,
+    private void renderThemeEditor(GuiGraphicsExtractor context, float dt, ThemeManager tm, Theme current,
                                    float ex, float ey, float ew, float eh, int mouseX, int mouseY, float alpha) {
         Render2DHelper.drawRoundedRectFloat(context, ex, ey, ew, eh, 8.0f,
                 SystemTheme.fade(SystemTheme.bg(), alpha * 0.92f));
@@ -207,50 +426,82 @@ public final class ThemesPage {
         float btnW = 50.0f;
         float fieldW = iw - btnW - 5.0f;
 
-        // Element list area
+        // Element list area with smooth vertical scroll
         float listY = ey + 40.0f;
         float listBottom = clipBarY - 5.0f;
-        context.enableScissor(Math.round(ix - 2), Math.round(listY - 1), Math.round(ix + iw + 2), Math.round(listBottom));
-        float ry = listY;
+        float listH = Math.max(16.0f, listBottom - listY);
         float rowH = 18.0f;
         float rowGap = 3.5f;
-        float rowAlpha = alpha * (preset ? 0.55f : 1.0f);
 
-        for (Map.Entry<String, Integer> entry : current.getElements().entrySet()) {
-            String key = entry.getKey();
-            int col = entry.getValue();
-            boolean hov = !preset && isInside(mouseX, mouseY, ix, ry, iw, rowH) && mouseY < listBottom;
-            boolean isOpen = !preset && key.equals(openColorKey);
-
-            int rowBg = hov || isOpen ? SystemTheme.elevated() : SystemTheme.surface();
-            Render2DHelper.drawRoundedRectFloat(context, ix, ry, iw, rowH, 5.0f, SystemTheme.fade(rowBg, alpha));
-            if (isOpen) {
-                Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, iw, rowH, 5.0f, 1.0f,
-                        ColorUtils.withAlphaFactor(tm.getAccentColor(0), alpha));
-            }
-            Render2DHelper.drawScaledText(context, key, ix + 7.0f, ry + 6.0f,
-                    SystemTheme.fade(SystemTheme.foreground(), rowAlpha), 0.72f, false);
-
-            float swSize = 11.0f;
-            float swX = ix + iw - 6.0f - swSize;
-            float swY = ry + (rowH - swSize) * 0.5f;
-            String hex = String.format(Locale.US, "#%06X", col & 0xFFFFFF);
-            float hexW = Render2DHelper.getTextWidth(hex, 0.65f);
-            Render2DHelper.drawScaledText(context, hex, swX - hexW - 5.0f, ry + 6.5f,
-                    SystemTheme.fade(SystemTheme.mutedFg(), rowAlpha), 0.65f, false);
-            Render2DHelper.drawRoundedRectFloat(context, swX, swY, swSize, swSize, 3.0f,
-                    ColorUtils.withAlpha(col, Math.round(255 * rowAlpha)));
-            Render2DHelper.drawRoundedOutlineFloat(context, swX, swY, swSize, swSize, 3.0f, 0.8f,
-                    ColorUtils.rgba(255, 255, 255, Math.round(48 * rowAlpha)));
-
-            ry += rowH + rowGap;
-
-            if (isOpen) {
-                ry = renderInlineElementPicker(context, tm, current, key, col, ix, ry, iw, alpha);
-                ry += 4.0f;
-            }
+        Map<String, Integer> elements = current.getElements();
+        float totalListH = Math.max(0.0f, elements.size() * (rowH + rowGap) - rowGap);
+        if (!preset && openColorKey != null && elements.containsKey(openColorKey)) {
+            totalListH += 72.0f;
         }
-        context.disableScissor();
+        editorMaxScroll = Math.max(0.0f, totalListH - listH);
+        editorTargetScroll = SmoothScrollUtil.clampTarget(editorTargetScroll, editorMaxScroll);
+        editorScroll = SmoothScrollUtil.step(editorScroll, editorTargetScroll, editorMaxScroll, dt);
+
+        lastEditorX = ex;
+        lastEditorW = ew;
+        lastListY = listY;
+        lastListBottom = listBottom;
+
+        float rowW = editorMaxScroll > 1.0f ? iw - 5.0f : iw;
+
+        context.enableScissor(Math.round(ix - 2), Math.round(listY - 1), Math.round(ix + iw + 2), Math.round(listBottom));
+        try {
+            float ry = listY - editorScroll;
+            float rowAlpha = alpha * (preset ? 0.55f : 1.0f);
+
+            for (Map.Entry<String, Integer> entry : elements.entrySet()) {
+                String key = entry.getKey();
+                int col = entry.getValue();
+                boolean hov = !preset && isInside(mouseX, mouseY, ix, ry, rowW, rowH)
+                        && mouseY >= listY && mouseY < listBottom;
+                boolean isOpen = !preset && key.equals(openColorKey);
+
+                if (ry + rowH >= listY - 2.0f && ry <= listBottom + 2.0f) {
+                    int rowBg = hov || isOpen ? SystemTheme.elevated() : SystemTheme.surface();
+                    Render2DHelper.drawRoundedRectFloat(context, ix, ry, rowW, rowH, 5.0f, SystemTheme.fade(rowBg, alpha));
+                    if (isOpen) {
+                        Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, rowW, rowH, 5.0f, 1.0f,
+                                ColorUtils.withAlphaFactor(tm.getAccentColor(0), alpha));
+                    }
+                    Render2DHelper.drawScaledText(context, key, ix + 7.0f, ry + 6.0f,
+                            SystemTheme.fade(SystemTheme.foreground(), rowAlpha), 0.72f, false);
+
+                    float swSize = 11.0f;
+                    float swX = ix + rowW - 6.0f - swSize;
+                    float swY = ry + (rowH - swSize) * 0.5f;
+                    String hex = getElementHex(key, col);
+                    float hexW = Render2DHelper.getTextWidth(hex, 0.65f);
+                    Render2DHelper.drawScaledText(context, hex, swX - hexW - 5.0f, ry + 6.5f,
+                            SystemTheme.fade(SystemTheme.mutedFg(), rowAlpha), 0.65f, false);
+                    Render2DHelper.drawRoundedRectFloat(context, swX, swY, swSize, swSize, 3.0f,
+                            ColorUtils.withAlpha(col, Math.round(255 * rowAlpha)));
+                    Render2DHelper.drawRoundedOutlineFloat(context, swX, swY, swSize, swSize, 3.0f, 0.8f,
+                            ColorUtils.rgba(255, 255, 255, Math.round(48 * rowAlpha)));
+                }
+
+                ry += rowH + rowGap;
+
+                if (isOpen) {
+                    ry = renderInlineElementPicker(context, tm, current, key, col, ix, ry, rowW, alpha);
+                    ry += 4.0f;
+                }
+            }
+        } finally {
+            context.disableScissor();
+        }
+
+        if (editorMaxScroll > 1.0f) {
+            float viewFrac = listH / (listH + editorMaxScroll);
+            float thumbH = Math.max(16.0f, listH * viewFrac);
+            float thumbY = listY + (editorScroll / editorMaxScroll) * (listH - thumbH);
+            Render2DHelper.drawRoundedRectFloat(context, ix + iw - 2.5f, thumbY, 2.0f, thumbH, 1.0f,
+                    SystemTheme.fade(SystemTheme.border(), alpha));
+        }
 
         // Clipboard Copy / Paste Code row
         float clipBtnW = (iw - 5.0f) * 0.5f;
@@ -375,19 +626,34 @@ public final class ThemesPage {
         float gridGap = 10.0f;
         float gridW = iw - editorW - gridGap;
 
+        boolean opticume = SystemTheme.isOpticumeStyle();
+        float styleBoxH = opticume ? STYLE_BOX_H_OPTICUME : STYLE_BOX_H_SYSTEM;
+        float styleBoxW = Math.max(80.0f, gridW - 6.0f);
+
+        if (isInside(mx, my, ix, iy, styleBoxW, styleBoxH)) {
+            typingName = false;
+            if (handleStylePanelClick(mx, my, ix, iy, styleBoxW, opticume, host)) {
+                return true;
+            }
+        }
+
+        float gridY = iy + styleBoxH + STYLE_BOX_GAP;
+        float availAfterStyle = Math.max(40.0f, ih - styleBoxH - STYLE_BOX_GAP);
         int deletedCount = tm.getDeletedPresetCount();
         float restoreH = 22.0f;
         float restoreGap = 6.0f;
-        float gridH = deletedCount > 0 ? Math.max(40.0f, ih - restoreH - restoreGap) : ih;
+        float gridH = deletedCount > 0 ? Math.max(34.0f, availAfterStyle - restoreH - restoreGap) : availAfterStyle;
 
-        if (deletedCount > 0 && isInside(mx, my, ix, iy + gridH + restoreGap, gridW - 6.0f, restoreH)) {
+        if (deletedCount > 0 && isInside(mx, my, ix, gridY + gridH + restoreGap, gridW - 6.0f, restoreH)) {
             int restored = tm.restoreBuiltinPresets();
             openColorKey = null;
+            editorScroll = 0.0f;
+            editorTargetScroll = 0.0f;
             host.showToast(restored > 0 ? ("Restored built-in themes: " + restored) : "All built-in themes already present");
             return true;
         }
 
-        if (isInside(mx, my, ix, iy, gridW, gridH)) {
+        if (isInside(mx, my, ix, gridY, gridW, gridH)) {
             typingName = false;
             int cols = gridW >= 275.0f ? 3 : 2;
             float gap = 6.5f;
@@ -396,11 +662,13 @@ public final class ThemesPage {
             float tileH = 44.0f;
             for (int i = 0; i < themes.size(); i++) {
                 float tx = ix + (i % cols) * (tileW + gap);
-                float ty = iy + (i / cols) * (tileH + gap) - gridScroll;
+                float ty = gridY + (i / cols) * (tileH + gap) - gridScroll;
                 if (isInside(mx, my, tx, ty, tileW, tileH)) {
                     Theme chosen = themes.get(i);
                     tm.setCurrentTheme(chosen);
                     openColorKey = null;
+                    editorScroll = 0.0f;
+                    editorTargetScroll = 0.0f;
                     host.showToast("Theme: " + chosen.getName());
                     return true;
                 }
@@ -421,6 +689,8 @@ public final class ThemesPage {
             if (tm.deleteTheme(current)) {
                 cardAnims.remove(current);
                 openColorKey = null;
+                editorScroll = 0.0f;
+                editorTargetScroll = 0.0f;
                 host.showToast("Deleted: " + deleted);
             } else {
                 host.showToast("Cannot delete the last theme");
@@ -463,6 +733,8 @@ public final class ThemesPage {
             try {
                 Theme imported = tm.importThemeCode(clip);
                 openColorKey = null;
+                editorScroll = 0.0f;
+                editorTargetScroll = 0.0f;
                 gridTargetScroll = Float.MAX_VALUE;
                 host.showToast("Imported theme: " + imported.getName());
             } catch (IllegalArgumentException e) {
@@ -471,8 +743,11 @@ public final class ThemesPage {
             return true;
         }
 
-        // Check active inline picker drag
-        if (!preset && openColorKey != null) {
+        float listY = iy + 40.0f;
+        float listBottom = clipBarY - 5.0f;
+
+        // Check active inline picker drag inside visible scissor area
+        if (!preset && openColorKey != null && my >= listY && my < listBottom) {
             float hueY = pickerY + pickerSvH + 4.0f;
             float alphaY = hueY + 8.0f + 4.0f;
             if (isInside(mx, my, pickerX, pickerY, pickerW, pickerSvH)) {
@@ -492,14 +767,13 @@ public final class ThemesPage {
             }
         }
 
-        float listY = iy + 40.0f;
-        float listBottom = clipBarY - 5.0f;
-        float ry = listY;
+        float ry = listY - editorScroll;
         float rowH = 18.0f;
         float rowGap = 3.5f;
+        float rowW = editorMaxScroll > 1.0f ? eiw - 5.0f : eiw;
         for (Map.Entry<String, Integer> entry : current.getElements().entrySet()) {
             String key = entry.getKey();
-            if (isInside(mx, my, eix, ry, eiw, rowH) && my < listBottom) {
+            if (isInside(mx, my, eix, ry, rowW, rowH) && my >= listY && my < listBottom) {
                 if (preset) {
                     host.showToast("Create a custom copy to edit colors");
                 } else {
@@ -515,13 +789,114 @@ public final class ThemesPage {
         return true;
     }
 
+    private boolean handleStylePanelClick(double mx, double my, float sx, float sy, float sw,
+                                          boolean opticume, ClickGuiScreen host) {
+        float pad = 6.0f;
+        float rowY = sy + 4.0f;
+        float rowH = 20.0f;
+        computeStyleSegmentBounds(sx, sw, styleSegBoundsBuf);
+        float sysX = styleSegBoundsBuf[0];
+        float sysW = styleSegBoundsBuf[1];
+        float optX = styleSegBoundsBuf[2];
+        float optW = styleSegBoundsBuf[3];
+
+        if (isInside(mx, my, sysX, rowY + 1.0f, sysW, rowH - 2.0f)) {
+            SystemTheme.setStyle(ClickGuiStyle.SYSTEM);
+            host.showToast("Style: System");
+            return true;
+        }
+        if (isInside(mx, my, optX, rowY + 1.0f, optW, rowH - 2.0f)) {
+            SystemTheme.setStyle(ClickGuiStyle.OPTICUME);
+            host.showToast("Style: Opticume");
+            return true;
+        }
+
+        if (!opticume) {
+            return false;
+        }
+
+        float presetY = rowY + rowH + 4.0f;
+        float presetH = 16.0f;
+        float innerW = sw - pad * 2.0f;
+        float chipGap = 4.0f;
+        float chipW = (innerW - chipGap * 2.0f) / 3.0f;
+        if (isInside(mx, my, sx + pad, presetY, chipW, presetH)) {
+            SystemTheme.applyGlassPreset(1.10f, 0.012f, 0.28f, 1.15f);
+            host.showToast("Glass: Frosted");
+            return true;
+        }
+        if (isInside(mx, my, sx + pad + chipW + chipGap, presetY, chipW, presetH)) {
+            SystemTheme.applyGlassPreset(1.25f, 0.024f, 0.55f, 0.85f);
+            host.showToast("Glass: Crystal");
+            return true;
+        }
+        if (isInside(mx, my, sx + pad + (chipW + chipGap) * 2.0f, presetY, chipW, presetH)) {
+            SystemTheme.applyGlassPreset(0.65f, 0.005f, 0.14f, 0.45f);
+            host.showToast("Glass: Clear");
+            return true;
+        }
+
+        float gridTop = presetY + presetH + 4.0f;
+        float colGap = 8.0f;
+        float cellW = (innerW - colGap) * 0.5f;
+        float cellH = 18.0f;
+        float rowGap = 3.0f;
+        float leftX = sx + pad;
+        float rightColX = sx + pad + cellW + colGap;
+
+        if (isInside(mx, my, leftX, gridTop, cellW, cellH)) {
+            startGlassSliderDrag(0, leftX, cellW, mx);
+            return true;
+        }
+        if (isInside(mx, my, rightColX, gridTop, cellW, cellH)) {
+            startGlassSliderDrag(1, rightColX, cellW, mx);
+            return true;
+        }
+        if (isInside(mx, my, leftX, gridTop + cellH + rowGap, cellW, cellH)) {
+            startGlassSliderDrag(2, leftX, cellW, mx);
+            return true;
+        }
+        if (isInside(mx, my, rightColX, gridTop + cellH + rowGap, cellW, cellH)) {
+            startGlassSliderDrag(3, rightColX, cellW, mx);
+            return true;
+        }
+        return false;
+    }
+
+    private void startGlassSliderDrag(int idx, float sliderX, float sliderW, double mx) {
+        this.draggingGlassIdx = idx;
+        this.glassSliderX = sliderX;
+        this.glassSliderW = Math.max(1.0f, sliderW);
+        updateGlassSliderDrag(mx);
+    }
+
+    private void updateGlassSliderDrag(double mx) {
+        float t = Mth.clamp((float) ((mx - glassSliderX) / glassSliderW), 0.0f, 1.0f);
+        switch (draggingGlassIdx) {
+            case 0 -> SystemTheme.setGlassIntensity(t * 1.5f, false);
+            case 1 -> SystemTheme.setGlassRefraction(t * 0.04f, false);
+            case 2 -> SystemTheme.setGlassFresnel(t * 1.0f, false);
+            case 3 -> SystemTheme.setGlassBlur(t * 1.5f, false);
+            default -> {
+            }
+        }
+    }
+
     public boolean mouseDragged(double mx, double my) {
+        if (draggingGlassIdx >= 0) {
+            updateGlassSliderDrag(mx);
+            return true;
+        }
         if (dragMode == 0 || openColorKey == null) return false;
         updateDrag(mx, my);
         return true;
     }
 
     public void mouseReleased() {
+        if (draggingGlassIdx >= 0) {
+            SystemTheme.saveGlassSettings();
+            draggingGlassIdx = -1;
+        }
         if (dragMode != 0) {
             Theme current = ThemeManager.getInstance().getCurrentTheme();
             ThemeManager.getInstance().saveCustomTheme(current);
@@ -560,13 +935,26 @@ public final class ThemesPage {
         newName.setLength(0);
         typingName = false;
         openColorKey = null;
+        editorScroll = 0.0f;
+        editorTargetScroll = 0.0f;
         gridTargetScroll = Float.MAX_VALUE;
         host.showToast("Created: " + created.getName());
     }
 
     public boolean mouseScrolled(double verticalAmount) {
-        gridTargetScroll = Mth.clamp(gridTargetScroll - (float) (verticalAmount * 28.0f), 0.0f, gridMaxScroll);
+        gridTargetScroll = SmoothScrollUtil.clampTarget(gridTargetScroll - (float) (verticalAmount * 28.0f), gridMaxScroll);
         return true;
+    }
+
+    public boolean mouseScrolled(double mx, double my, double verticalAmount) {
+        if (editorMaxScroll > 0.0f && lastEditorW > 0.0f
+                && mx >= lastEditorX && mx <= lastEditorX + lastEditorW
+                && my >= lastListY && my <= lastListBottom) {
+            editorTargetScroll = SmoothScrollUtil.clampTarget(
+                    editorTargetScroll - (float) (verticalAmount * 24.0f), editorMaxScroll);
+            return true;
+        }
+        return mouseScrolled(verticalAmount);
     }
 
     public boolean keyPressed(int key, ClickGuiScreen host) {

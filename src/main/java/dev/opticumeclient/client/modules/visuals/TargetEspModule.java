@@ -12,6 +12,7 @@ import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
+import dev.opticumeclient.client.setting.GroupSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.world.entity.Entity;
@@ -198,31 +199,22 @@ public class TargetEspModule extends Module {
         INSTANCE = this;
 
         addSetting(mode);
-        addSetting(ringType);
-        addSetting(squareType);
-        addSetting(ghostType);
-        addSetting(crystalType);
-        addSetting(pentagramType);
-        addSetting(lightningType);
-        addSetting(cardCount);
-        addSetting(cardSpeed);
-        addSetting(cardsThroughWalls);
-        addSetting(jellyThroughWalls);
-        addSetting(jellyParticleSize);
-        addSetting(jellyLayers);
-        addSetting(crystalsThroughWalls);
-        addSetting(lightningThroughWalls);
-        addSetting(lighting);
-        addSetting(ringSpeed);
-        addSetting(souls);
-        addSetting(redOnHit);
-        addSetting(themeColor);
-        addSetting(color);
-        addSetting(gradientColor);
-        addSetting(ghostGlow);
-        addSetting(ghostThroughWalls);
-        addSetting(distortion);
-        addSetting(distortionStrength);
+        addSetting(new GroupSetting(
+                "Параметры режима",
+                "Варианты и параметры выбранного стиля TargetESP",
+                false,
+                ringType, squareType, ghostType, crystalType, pentagramType, lightningType,
+                cardCount, cardSpeed, cardsThroughWalls,
+                jellyThroughWalls, jellyParticleSize, jellyLayers,
+                crystalsThroughWalls, lightningThroughWalls, ringSpeed, souls,
+                ghostGlow, ghostThroughWalls
+        ));
+        addSetting(new GroupSetting(
+                "Цвета и эффекты",
+                "Вспышка при ударе, тема, палитра, освещение и экранное искажение",
+                false,
+                redOnHit, lighting, themeColor, color, gradientColor, distortion, distortionStrength
+        ));
 
         setEnabled(true);
     }

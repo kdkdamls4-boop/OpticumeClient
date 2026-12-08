@@ -36,6 +36,7 @@ public class DamageTintModule extends Module {
 
     private final List<TintPopup> tints = new ArrayList<>();
     private final Random random = new Random();
+    private final float[] projPoint = new float[3];
     private float lastTotal = -1.0f;
 
     public DamageTintModule() {
@@ -123,8 +124,7 @@ public class DamageTintModule extends Module {
         float lineHeight = 9.0f * fontScale;
 
         for (TintPopup tint : tints) {
-            float[] projected = Render3DHelper.worldToScreen(new Vec3(tint.x(tickDelta), tint.y(tickDelta), tint.z(tickDelta)));
-            if (projected == null) continue;
+            if (!Render3DHelper.worldToScreen(tint.x(tickDelta), tint.y(tickDelta), tint.z(tickDelta), projPoint)) continue;
 
             float life = 1.0f - tint.age / (float) tint.maxAge;
             float fade = life < 0.25f ? life / 0.25f : 1.0f;
@@ -134,8 +134,8 @@ public class DamageTintModule extends Module {
             String text = (tint.heal ? "+" : "-") + format(tint.amount);
             int baseColor = tint.heal ? HEAL_COLOR : DAMAGE_COLOR;
             float width = Render2DHelper.getTextWidth(text, fontScale);
-            float x = projected[0] - width * 0.5f;
-            float y = projected[1] - lineHeight * 0.5f;
+            float x = projPoint[0] - width * 0.5f;
+            float y = projPoint[1] - lineHeight * 0.5f;
 
             drawGlow(context, x, y, width, lineHeight, baseColor, fade);
             Render2DHelper.drawScaledText(context, text, x, y, ColorUtils.withAlpha(baseColor, alpha), fontScale, true);

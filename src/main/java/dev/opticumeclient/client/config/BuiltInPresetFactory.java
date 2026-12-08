@@ -20,7 +20,8 @@ import java.util.List;
  */
 public final class BuiltInPresetFactory {
     public static final List<String> BUILTIN_ORDER = Arrays.asList(
-            "Default", "ReallyWorld", "Dexland", "FunTime", "HolyWorld", "MaxFPS"
+            "Default", "ReallyWorld", "Dexland", "FunTime", "HolyWorld",
+            "SpookyTime", "Grim", "Polar", "Matrix", "Hypixel", "MaxFPS"
     );
 
     private BuiltInPresetFactory() {
@@ -75,6 +76,26 @@ public final class BuiltInPresetFactory {
             ThemeManager.getInstance().setThemeByName("Expensive Purple");
             configureServerPreset("HolyWorld");
         });
+        ensureBuiltInPreset(manager, "SpookyTime", baseline, () -> {
+            ThemeManager.getInstance().setThemeByName("Celestial Neon");
+            configureSpookyTimePreset();
+        });
+        ensureBuiltInPreset(manager, "Grim", baseline, () -> {
+            ThemeManager.getInstance().setThemeByName("Wexside Ice");
+            configureGrimPreset();
+        });
+        ensureBuiltInPreset(manager, "Polar", baseline, () -> {
+            ThemeManager.getInstance().setThemeByName("Delta Cyber");
+            configurePolarPreset();
+        });
+        ensureBuiltInPreset(manager, "Matrix", baseline, () -> {
+            ThemeManager.getInstance().setThemeByName("DeadCode Matrix");
+            configureMatrixPreset();
+        });
+        ensureBuiltInPreset(manager, "Hypixel", baseline, () -> {
+            ThemeManager.getInstance().setThemeByName("Golden Hour");
+            configureHypixelPreset();
+        });
         ensureBuiltInPreset(manager, "MaxFPS", baseline, () -> {
             ThemeManager.getInstance().setThemeByName("Vape Ghost");
             configureMaxFpsPreset();
@@ -97,8 +118,11 @@ public final class BuiltInPresetFactory {
     private static void upgradeOutdatedBuiltInPreset(ConfigManager manager, String presetName, JsonObject baseline) {
         File f = manager.getConfigFileInternal(presetName);
         if (!f.exists()) return;
-        try (Reader reader = Files.newBufferedReader(f.toPath(), StandardCharsets.UTF_8)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+        try {
+            JsonObject root;
+            try (Reader reader = Files.newBufferedReader(f.toPath(), StandardCharsets.UTF_8)) {
+                root = JsonParser.parseReader(reader).getAsJsonObject();
+            }
             String ver = (root != null && root.has("version") && root.get("version").isJsonPrimitive())
                     ? root.get("version").getAsString().trim() : "";
             if (!ConfigManager.CONFIG_FORMAT_VERSION.equals(ver)
@@ -113,25 +137,112 @@ public final class BuiltInPresetFactory {
     }
 
     private static void configureServerPreset(String auraPresetName) {
+        enableOptimizationModules();
+        configureSprint(true);
+        configureModule("NoSlow", true, noSlow -> ConfigSerializer.setModeSetting(noSlow, "Mode", "Grim Safe"));
+        configureAuraPreset(auraPresetName, false);
+    }
+
+    private static void configureSpookyTimePreset() {
+        enableOptimizationModules();
+        configureSprint(true);
+        enableModule("NoJumpDelay");
+        enableModule("NoPush");
+        enableModule("AutoTool");
+        enableModule("AntiBot");
+        configureModule("NoSlow", true, noSlow -> ConfigSerializer.setModeSetting(noSlow, "Mode", "FunTime"));
+        configureModule("GuiMove", false, guiMove -> ConfigSerializer.setModeSetting(guiMove, "Bypass Mode", "Grim / FunTime"));
+        configureAuraPreset("SpookyTime", false);
+    }
+
+    private static void configureGrimPreset() {
+        enableOptimizationModules();
+        configureSprint(true);
+        enableModule("NoPush");
+        enableModule("AutoTool");
+        enableModule("AntiBot");
+        configureModule("NoSlow", true, noSlow -> ConfigSerializer.setModeSetting(noSlow, "Mode", "Grim Safe"));
+        configureModule("GuiMove", false, guiMove -> ConfigSerializer.setModeSetting(guiMove, "Bypass Mode", "Grim / FunTime"));
+        configureModule("Velocity", false, vel -> ConfigSerializer.setModeSetting(vel, "Mode", "Grim Skip"));
+        configureAuraPreset("Grim 1.21", false);
+    }
+
+    private static void configurePolarPreset() {
+        enableOptimizationModules();
+        configureSprint(true);
+        enableModule("NoJumpDelay");
+        enableModule("AntiBot");
+        configureModule("NoSlow", false, noSlow -> ConfigSerializer.setModeSetting(noSlow, "Mode", "Grim Safe"));
+        configureModule("Velocity", false, vel -> {
+            ConfigSerializer.setModeSetting(vel, "Mode", "Percentage");
+            ConfigSerializer.setNumberSetting(vel, "Horizontal", 85.0);
+            ConfigSerializer.setNumberSetting(vel, "Vertical", 100.0);
+        });
+        configureModule("BackTrack", false, bt -> ConfigSerializer.setNumberSetting(bt, "DelayMs", 80.0));
+        configureAuraPreset("Polar", false);
+    }
+
+    private static void configureMatrixPreset() {
+        enableOptimizationModules();
+        configureSprint(true);
+        enableModule("NoJumpDelay");
+        enableModule("NoPush");
+        enableModule("AntiBot");
+        configureModule("NoSlow", true, noSlow -> ConfigSerializer.setModeSetting(noSlow, "Mode", "Matrix"));
+        configureModule("Velocity", false, vel -> {
+            ConfigSerializer.setModeSetting(vel, "Mode", "Percentage");
+            ConfigSerializer.setNumberSetting(vel, "Horizontal", 40.0);
+            ConfigSerializer.setNumberSetting(vel, "Vertical", 100.0);
+        });
+        configureAuraPreset("Matrix", false);
+    }
+
+    private static void configureHypixelPreset() {
+        enableOptimizationModules();
+        configureSprint(true);
+        enableModule("NoJumpDelay");
+        enableModule("AutoTool");
+        enableModule("AntiBot");
+        configureModule("NoSlow", true, noSlow -> ConfigSerializer.setModeSetting(noSlow, "Mode", "Grim Safe"));
+        configureModule("Velocity", false, vel -> {
+            ConfigSerializer.setModeSetting(vel, "Mode", "Percentage");
+            ConfigSerializer.setNumberSetting(vel, "Horizontal", 0.0);
+            ConfigSerializer.setNumberSetting(vel, "Vertical", 100.0);
+        });
+        configureModule("BackTrack", false, bt -> ConfigSerializer.setNumberSetting(bt, "DelayMs", 100.0));
+        configureAuraPreset("Hypixel", false);
+    }
+
+    private static void enableOptimizationModules() {
         ModuleManager mm = ModuleManager.getInstance();
         for (Module m : mm.getModules()) {
             if (m.getCategory() == Category.OPTIMIZATION) {
                 m.setEnabled(true);
             }
         }
-        Module sprint = ConfigSerializer.findModule(mm, "Sprint");
-        if (sprint != null) {
-            sprint.setEnabled(true);
-            ConfigSerializer.setBoolSetting(sprint, "StopOnEat", true);
+    }
+
+    private static void configureSprint(boolean stopOnEat) {
+        configureModule("Sprint", true, sprint -> ConfigSerializer.setBoolSetting(sprint, "StopOnEat", stopOnEat));
+    }
+
+    private static void enableModule(String name) {
+        configureModule(name, true, null);
+    }
+
+    private static void configureModule(String name, boolean enabled, java.util.function.Consumer<Module> configurator) {
+        Module m = ConfigSerializer.findModule(ModuleManager.getInstance(), name);
+        if (m == null) return;
+        m.setEnabled(enabled);
+        if (configurator != null) {
+            configurator.accept(m);
         }
-        Module noSlow = ConfigSerializer.findModule(mm, "NoSlow");
-        if (noSlow != null) {
-            noSlow.setEnabled(true);
-            ConfigSerializer.setModeSetting(noSlow, "Mode", "Grim Safe");
-        }
-        Module aura = ConfigSerializer.findModule(mm, "OpticumeAura");
+    }
+
+    private static void configureAuraPreset(String auraPresetName, boolean enabled) {
+        Module aura = ConfigSerializer.findModule(ModuleManager.getInstance(), "OpticumeAura");
         if (aura instanceof OpticumeAuraModule opticumeAura) {
-            opticumeAura.setEnabled(false);
+            opticumeAura.setEnabled(enabled);
             ConfigSerializer.setModeSetting(opticumeAura, "Preset", auraPresetName);
             opticumeAura.applyPreset(auraPresetName);
         }

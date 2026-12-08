@@ -12,8 +12,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3; 
 import org.joml.Matrix3x2fStack;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.Arrays;
+import java.util.Comparator;
 
 /**
  * RenderPearl / Vulkan-safe 3D projection and 2D-batched rendering engine for OpticumeClient (Minecraft 26.3).
@@ -23,14 +23,44 @@ import java.util.List;
  */
 public class Render3DHelper {
 
-    private record Line2D(float x1, float y1, float x2, float y2, float thickness, int color, boolean glow) {}
-    private record Sprite2D(float screenX, float screenY, float pixelSize, Identifier texture, int color, float rotationDeg, boolean glowHalo) {}
+    private static final int MAX_LINES = 4096;
+    private static final int MAX_SPRITES = 2048;
 
-    private static final List<Line2D> QUEUED_LINES = new ArrayList<>(4096);
-    private static final List<Sprite2D> QUEUED_SPRITES = new ArrayList<>(2048);
+    private static final class LineSlot {
+        float x1, y1, x2, y2, thickness;
+        int color;
+        boolean glow;
+    }
+
+    private static final class SpriteSlot {
+        float screenX, screenY, pixelSize;
+        Identifier texture;
+        int color;
+        float rotationDeg;
+        boolean glowHalo;
+    }
+
+    private static final LineSlot[] LINE_POOL = new LineSlot[MAX_LINES];
+    private static final SpriteSlot[] SPRITE_POOL = new SpriteSlot[MAX_SPRITES];
+    private static int lineCount = 0;
+    private static int spriteCount = 0;
+
+    private static final Comparator<SpriteSlot> SPRITE_TEXTURE_COMPARATOR = (a, b) -> {
+        if (a.texture == b.texture) return 0;
+        if (a.texture == null) return -1;
+        if (b.texture == null) return 1;
+        int hDiff = Integer.compare(a.texture.hashCode(), b.texture.hashCode());
+        return hDiff != 0 ? hDiff : a.texture.compareTo(b.texture);
+    };
 
     private static final org.joml.Matrix4f CACHED_VIEW_PROJ = new org.joml.Matrix4f();
     private static final org.joml.Vector4f CLIP_COORD = new org.joml.Vector4f();
+    private static final float[] SCRATCH_PROJ = new float[3];
+    private static final float[] LINE_P1 = new float[3];
+    private static final float[] LINE_P2 = new float[3];
+    private static final float[] BOX_CORNERS_SX = new float[8];
+    private static final float[] BOX_CORNERS_SY = new float[8];
+    private static final boolean[] BOX_CORNERS_OK = new boolean[8];
 
     private static double cachedCamX, cachedCamY, cachedCamZ;
     private static int cachedSw, cachedSh;
@@ -90,37 +120,72 @@ public class Render3DHelper {
     }
 
     /**
-     * Projects a 3D world position to 2D screen coordinates [screenX, screenY, depthDistance].
-     * Uses Camera.getViewRotationProjectionMatrix for accurate dynamic FOV and pitch projection.
-     * Returns null if behind camera near plane.
+     * Zero-allocation projection of world coordinates into {@code out3} = [screenX, screenY, depthDistance].
+     * Returns false if behind camera near plane or far outside viewport.
      */
-    public static float[] worldToScreen(Vec3 worldPos) {
+    public static boolean worldToScreen(double worldX, double worldY, double worldZ, float[] out3) {
+        if (out3 == null || out3.length < 3) return false;
         if (!matrixValid) {
             updateFrameCache();
         }
-        if (!matrixValid) return null;
+        if (!matrixValid) return false;
 
-        float relX = (float) (worldPos.x - cachedCamX);
-        float relY = (float) (worldPos.y - cachedCamY);
-        float relZ = (float) (worldPos.z - cachedCamZ);
+        float relX = (float) (worldX - cachedCamX);
+        float relY = (float) (worldY - cachedCamY);
+        float relZ = (float) (worldZ - cachedCamZ);
 
         CLIP_COORD.set(relX, relY, relZ, 1.0f);
         CACHED_VIEW_PROJ.transform(CLIP_COORD);
 
         if (CLIP_COORD.w <= 0.05f) {
-            return null;
+            return false;
         }
 
         float ndcX = CLIP_COORD.x / CLIP_COORD.w;
         float ndcY = CLIP_COORD.y / CLIP_COORD.w;
 
         if (ndcX < -3.5f || ndcX > 3.5f || ndcY < -3.5f || ndcY > 3.5f) {
-            return null;
+            return false;
         }
 
-        float sx = (ndcX + 1.0f) * 0.5f * cachedSw;
-        float sy = (1.0f - ndcY) * 0.5f * cachedSh;
-        return new float[]{sx, sy, CLIP_COORD.w};
+        out3[0] = (ndcX + 1.0f) * 0.5f * cachedSw;
+        out3[1] = (1.0f - ndcY) * 0.5f * cachedSh;
+        out3[2] = CLIP_COORD.w;
+        return true;
+    }
+
+    public static boolean worldToScreen(Vec3 worldPos, float[] out3) {
+        if (worldPos == null) return false;
+        return worldToScreen(worldPos.x, worldPos.y, worldPos.z, out3);
+    }
+
+    /**
+     * Projects a 3D world position to 2D screen coordinates [screenX, screenY, depthDistance].
+     * Uses Camera.getViewRotationProjectionMatrix for accurate dynamic FOV and pitch projection.
+     * Returns null if behind camera near plane.
+     */
+    public static float[] worldToScreen(Vec3 worldPos) {
+        if (!worldToScreen(worldPos, SCRATCH_PROJ)) {
+            return null;
+        }
+        return new float[]{SCRATCH_PROJ[0], SCRATCH_PROJ[1], SCRATCH_PROJ[2]};
+    }
+
+    public static void queueLine2D(float x1, float y1, float x2, float y2, float thickness, int color, boolean glow) {
+        if (lineCount >= MAX_LINES) return;
+        LineSlot slot = LINE_POOL[lineCount];
+        if (slot == null) {
+            slot = new LineSlot();
+            LINE_POOL[lineCount] = slot;
+        }
+        slot.x1 = x1;
+        slot.y1 = y1;
+        slot.x2 = x2;
+        slot.y2 = y2;
+        slot.thickness = thickness;
+        slot.color = color;
+        slot.glow = glow;
+        lineCount++;
     }
 
     public static void queueLine3D(Vec3 start, Vec3 end, int color) {
@@ -128,11 +193,14 @@ public class Render3DHelper {
     }
 
     public static void queueLine3D(Vec3 start, Vec3 end, float thickness, int color, boolean glow) {
-        if (QUEUED_LINES.size() >= 4096) return;
-        float[] p1 = worldToScreen(start);
-        float[] p2 = worldToScreen(end);
-        if (p1 != null && p2 != null) {
-            QUEUED_LINES.add(new Line2D(p1[0], p1[1], p2[0], p2[1], thickness, color, glow));
+        if (start == null || end == null) return;
+        queueLine3D(start.x, start.y, start.z, end.x, end.y, end.z, thickness, color, glow);
+    }
+
+    public static void queueLine3D(double x1, double y1, double z1, double x2, double y2, double z2, float thickness, int color, boolean glow) {
+        if (lineCount >= MAX_LINES) return;
+        if (worldToScreen(x1, y1, z1, LINE_P1) && worldToScreen(x2, y2, z2, LINE_P2)) {
+            queueLine2D(LINE_P1[0], LINE_P1[1], LINE_P2[0], LINE_P2[1], thickness, color, glow);
         }
     }
 
@@ -140,16 +208,27 @@ public class Render3DHelper {
      * Queues a camera-facing textured 3D billboard sprite (firefly, star, heart, snowflake, capture mark, hitbubble).
      */
     public static void queueBillboardSprite(Vec3 worldPos, float worldScale, Identifier texture, int color, float rotationDeg, boolean glowHalo) {
-        if (QUEUED_SPRITES.size() >= 2048) return;
-        float[] proj = worldToScreen(worldPos);
-        if (proj == null) return;
+        if (worldPos == null || spriteCount >= MAX_SPRITES) return;
+        if (!worldToScreen(worldPos.x, worldPos.y, worldPos.z, SCRATCH_PROJ)) return;
 
         int sh = cachedSh > 0 ? cachedSh : (Minecraft.getInstance().getWindow() != null ? Minecraft.getInstance().getWindow().getGuiScaledHeight() : 1080);
-        float dist = Math.max(0.35f, proj[2]);
+        float dist = Math.max(0.35f, SCRATCH_PROJ[2]);
         float pixelSize = (worldScale * sh * 0.65f) / dist;
         if (pixelSize < 1.5f || pixelSize > sh * 1.4f) return;
 
-        QUEUED_SPRITES.add(new Sprite2D(proj[0], proj[1], pixelSize, texture, color, rotationDeg, glowHalo));
+        SpriteSlot slot = SPRITE_POOL[spriteCount];
+        if (slot == null) {
+            slot = new SpriteSlot();
+            SPRITE_POOL[spriteCount] = slot;
+        }
+        slot.screenX = SCRATCH_PROJ[0];
+        slot.screenY = SCRATCH_PROJ[1];
+        slot.pixelSize = pixelSize;
+        slot.texture = texture;
+        slot.color = color;
+        slot.rotationDeg = rotationDeg;
+        slot.glowHalo = glowHalo;
+        spriteCount++;
     }
 
     public static void drawBox(PoseStack matrices, AABB box, int color) {
@@ -167,84 +246,108 @@ public class Render3DHelper {
     }
 
     public static void drawBoxColor(AABB box, int color, float thickness, boolean glow) {
-        Vec3 v000 = new Vec3(box.minX, box.minY, box.minZ);
-        Vec3 v100 = new Vec3(box.maxX, box.minY, box.minZ);
-        Vec3 v101 = new Vec3(box.maxX, box.minY, box.maxZ);
-        Vec3 v001 = new Vec3(box.minX, box.minY, box.maxZ);
+        if (box == null || lineCount >= MAX_LINES) return;
+        for (int i = 0; i < 8; i++) {
+            double cx = (i & 1) == 0 ? box.minX : box.maxX;
+            double cy = (i & 2) == 0 ? box.minY : box.maxY;
+            double cz = (i & 4) == 0 ? box.minZ : box.maxZ;
+            boolean ok = worldToScreen(cx, cy, cz, SCRATCH_PROJ);
+            BOX_CORNERS_OK[i] = ok;
+            if (ok) {
+                BOX_CORNERS_SX[i] = SCRATCH_PROJ[0];
+                BOX_CORNERS_SY[i] = SCRATCH_PROJ[1];
+            }
+        }
+        queueBoxEdge(0, 1, thickness, color, glow);
+        queueBoxEdge(1, 5, thickness, color, glow);
+        queueBoxEdge(5, 4, thickness, color, glow);
+        queueBoxEdge(4, 0, thickness, color, glow);
 
-        Vec3 v010 = new Vec3(box.minX, box.maxY, box.minZ);
-        Vec3 v110 = new Vec3(box.maxX, box.maxY, box.minZ);
-        Vec3 v111 = new Vec3(box.maxX, box.maxY, box.maxZ);
-        Vec3 v011 = new Vec3(box.minX, box.maxY, box.maxZ);
+        queueBoxEdge(2, 3, thickness, color, glow);
+        queueBoxEdge(3, 7, thickness, color, glow);
+        queueBoxEdge(7, 6, thickness, color, glow);
+        queueBoxEdge(6, 2, thickness, color, glow);
 
-        queueLine3D(v000, v100, thickness, color, glow);
-        queueLine3D(v100, v101, thickness, color, glow);
-        queueLine3D(v101, v001, thickness, color, glow);
-        queueLine3D(v001, v000, thickness, color, glow);
+        queueBoxEdge(0, 2, thickness, color, glow);
+        queueBoxEdge(1, 3, thickness, color, glow);
+        queueBoxEdge(5, 7, thickness, color, glow);
+        queueBoxEdge(4, 6, thickness, color, glow);
+    }
 
-        queueLine3D(v010, v110, thickness, color, glow);
-        queueLine3D(v110, v111, thickness, color, glow);
-        queueLine3D(v111, v011, thickness, color, glow);
-        queueLine3D(v011, v010, thickness, color, glow);
+    private static void queueBoxEdge(int a, int b, float thickness, int color, boolean glow) {
+        if (BOX_CORNERS_OK[a] && BOX_CORNERS_OK[b]) {
+            queueLine2D(BOX_CORNERS_SX[a], BOX_CORNERS_SY[a], BOX_CORNERS_SX[b], BOX_CORNERS_SY[b], thickness, color, glow);
+        }
+    }
 
-        queueLine3D(v000, v010, thickness, color, glow);
-        queueLine3D(v100, v110, thickness, color, glow);
-        queueLine3D(v101, v111, thickness, color, glow);
-        queueLine3D(v001, v011, thickness, color, glow);
+    /**
+     * Zero-allocation projection of an AABB into {@code outRect} = [minX, minY, maxX, maxY].
+     */
+    public static boolean projectBox2D(double minXWorld, double minYWorld, double minZWorld,
+                                       double maxXWorld, double maxYWorld, double maxZWorld,
+                                       float[] outRect) {
+        if (outRect == null || outRect.length < 4) return false;
+        float minX = Float.MAX_VALUE;
+        float minY = Float.MAX_VALUE;
+        float maxX = -Float.MAX_VALUE;
+        float maxY = -Float.MAX_VALUE;
+        int valid = 0;
+        for (int i = 0; i < 8; i++) {
+            double cx = (i & 1) == 0 ? minXWorld : maxXWorld;
+            double cy = (i & 2) == 0 ? minYWorld : maxYWorld;
+            double cz = (i & 4) == 0 ? minZWorld : maxZWorld;
+            if (worldToScreen(cx, cy, cz, SCRATCH_PROJ)) {
+                valid++;
+                float sx = SCRATCH_PROJ[0];
+                float sy = SCRATCH_PROJ[1];
+                if (sx < minX) minX = sx;
+                if (sy < minY) minY = sy;
+                if (sx > maxX) maxX = sx;
+                if (sy > maxY) maxY = sy;
+            }
+        }
+        if (valid < 2 || maxX <= minX || maxY <= minY) return false;
+        outRect[0] = minX;
+        outRect[1] = minY;
+        outRect[2] = maxX;
+        outRect[3] = maxY;
+        return true;
+    }
+
+    public static boolean projectBox2D(AABB box, float[] outRect) {
+        if (box == null) return false;
+        return projectBox2D(box.minX, box.minY, box.minZ, box.maxX, box.maxY, box.maxZ, outRect);
     }
 
     /**
      * Projects all 8 corners of a 3D Box into a 2D bounding rectangle [minX, minY, maxX, maxY].
      */
     public static float[] projectBox2D(AABB box) {
-        Vec3[] corners = new Vec3[]{
-                new Vec3(box.minX, box.minY, box.minZ),
-                new Vec3(box.maxX, box.minY, box.minZ),
-                new Vec3(box.maxX, box.minY, box.maxZ),
-                new Vec3(box.minX, box.minY, box.maxZ),
-                new Vec3(box.minX, box.maxY, box.minZ),
-                new Vec3(box.maxX, box.maxY, box.minZ),
-                new Vec3(box.maxX, box.maxY, box.maxZ),
-                new Vec3(box.minX, box.maxY, box.maxZ)
-        };
-        float minX = Float.MAX_VALUE;
-        float minY = Float.MAX_VALUE;
-        float maxX = -Float.MAX_VALUE;
-        float maxY = -Float.MAX_VALUE;
-        int valid = 0;
-        for (Vec3 c : corners) {
-            float[] p = worldToScreen(c);
-            if (p != null) {
-                valid++;
-                if (p[0] < minX) minX = p[0];
-                if (p[1] < minY) minY = p[1];
-                if (p[0] > maxX) maxX = p[0];
-                if (p[1] > maxY) maxY = p[1];
-            }
-        }
-        if (valid < 2 || maxX <= minX || maxY <= minY) return null;
-        return new float[]{minX, minY, maxX, maxY};
+        float[] out = new float[4];
+        return projectBox2D(box, out) ? out : null;
     }
 
     public static void drawTargetRing(Vec3 pos, double radius, int color, float rotationAngle) {
+        if (pos == null) return;
         int segments = 32;
-        Vec3 prev = null;
         double rotRad = Math.toRadians(rotationAngle);
+        double prevX = 0.0, prevY = 0.0, prevZ = 0.0;
         for (int i = 0; i <= segments; i++) {
             double angle = rotRad + i * Math.PI * 2.0 / segments;
-            Vec3 curr = new Vec3(
-                    pos.x + Math.cos(angle) * radius,
-                    pos.y + 0.05,
-                    pos.z + Math.sin(angle) * radius
-            );
-            if (prev != null) {
-                queueLine3D(prev, curr, 2.0f, color, true);
+            double currX = pos.x + Math.cos(angle) * radius;
+            double currY = pos.y + 0.05;
+            double currZ = pos.z + Math.sin(angle) * radius;
+            if (i > 0) {
+                queueLine3D(prevX, prevY, prevZ, currX, currY, currZ, 2.0f, color, true);
             }
-            prev = curr;
+            prevX = currX;
+            prevY = currY;
+            prevZ = currZ;
         }
     }
 
     public static void drawTargetRing(PoseStack matrices, Vec3 pos, float radius, float r, float g, float b, float a) {
+        if (pos == null) return;
         int color = ColorUtils.rgba(
                 (int) (Math.max(0f, Math.min(1f, r)) * 255),
                 (int) (Math.max(0f, Math.min(1f, g)) * 255),
@@ -252,34 +355,36 @@ public class Render3DHelper {
                 (int) (Math.max(0f, Math.min(1f, a)) * 255)
         );
         int segments = 32;
-        Vec3 prev = null;
+        double prevX = 0.0, prevY = 0.0, prevZ = 0.0;
         for (int i = 0; i <= segments; i++) {
             double angle = i * Math.PI * 2.0 / segments;
-            Vec3 curr = new Vec3(
-                    pos.x + Math.cos(angle) * radius,
-                    pos.y + 0.05,
-                    pos.z + Math.sin(angle) * radius
-            );
-            if (prev != null) {
-                queueLine3D(prev, curr, 2.0f, color, true);
+            double currX = pos.x + Math.cos(angle) * radius;
+            double currY = pos.y + 0.05;
+            double currZ = pos.z + Math.sin(angle) * radius;
+            if (i > 0) {
+                queueLine3D(prevX, prevY, prevZ, currX, currY, currZ, 2.0f, color, true);
             }
-            prev = curr;
+            prevX = currX;
+            prevY = currY;
+            prevZ = currZ;
         }
     }
 
     public static void flush2D(GuiGraphicsExtractor context) {
         TextureAssets.ensureInitialized();
 
-        if (!QUEUED_LINES.isEmpty()) {
-            for (Line2D line : QUEUED_LINES) {
+        if (lineCount > 0) {
+            for (int i = 0; i < lineCount; i++) {
+                LineSlot line = LINE_POOL[i];
                 drawSmoothLine(context, line.x1, line.y1, line.x2, line.y2, line.thickness, line.color, line.glow);
             }
-            QUEUED_LINES.clear();
+            lineCount = 0;
         }
 
-        if (!QUEUED_SPRITES.isEmpty()) {
+        if (spriteCount > 0) {
             // Step 1: Draw all glowHalos in ONE batch (TextureAssets.GLOW_RADIAL bound once)
-            for (Sprite2D s : QUEUED_SPRITES) {
+            for (int i = 0; i < spriteCount; i++) {
+                SpriteSlot s = SPRITE_POOL[i];
                 if (s.glowHalo) {
                     int size = Math.max(2, Math.round(s.pixelSize));
                     int glowSize = Math.round(size * 1.85f);
@@ -289,18 +394,15 @@ public class Render3DHelper {
                 }
             }
 
-            // Step 2: Sort QUEUED_SPRITES by texture identifier so identical textures are drawn consecutively (zero String allocs)
-            QUEUED_SPRITES.sort((a, b) -> {
-                if (a.texture == b.texture) return 0;
-                if (a.texture == null) return -1;
-                if (b.texture == null) return 1;
-                int hDiff = Integer.compare(a.texture.hashCode(), b.texture.hashCode());
-                return hDiff != 0 ? hDiff : a.texture.compareTo(b.texture);
-            });
+            // Step 2: Sort SPRITE_POOL[0..spriteCount) by texture identifier (zero allocations)
+            if (spriteCount > 1) {
+                Arrays.sort(SPRITE_POOL, 0, spriteCount, SPRITE_TEXTURE_COMPARATOR);
+            }
 
             // Step 3: Draw main sprites consecutively by texture batch
             Matrix3x2fStack matrices = context.pose();
-            for (Sprite2D s : QUEUED_SPRITES) {
+            for (int i = 0; i < spriteCount; i++) {
+                SpriteSlot s = SPRITE_POOL[i];
                 int size = Math.max(2, Math.round(s.pixelSize));
                 float half = size * 0.5f;
 
@@ -317,7 +419,7 @@ public class Render3DHelper {
                     Render2DHelper.drawTexture(context, s.texture, s.screenX - half, s.screenY - half, size, size, s.color);
                 }
             }
-            QUEUED_SPRITES.clear();
+            spriteCount = 0;
         }
         matrixValid = false;
     }

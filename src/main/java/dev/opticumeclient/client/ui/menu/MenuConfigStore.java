@@ -54,6 +54,8 @@ public final class MenuConfigStore {
             storeFile = null;
             cachedGameDirPath = null;
         }
+        dev.opticumeclient.client.modules.hud.InterfaceModule.invalidateCacheIfLoaded();
+        dev.opticumeclient.client.gui.SystemTheme.resetForTests();
     }
 
     private static JsonObject loadInternal() {
@@ -89,6 +91,23 @@ public final class MenuConfigStore {
             if (obj.has(key) && obj.get(key).isJsonPrimitive()) {
                 try {
                     return obj.get(key).getAsBoolean();
+                } catch (Throwable ignored) {
+                }
+            }
+            return def;
+        }
+    }
+
+    public static float getFloat(String key, float def) {
+        synchronized (LOCK) {
+            JsonObject obj = loadInternal();
+            if (obj.has(key) && obj.get(key).isJsonPrimitive()) {
+                try {
+                    var prim = obj.getAsJsonPrimitive(key);
+                    float val = prim.isNumber() ? prim.getAsFloat() : Float.parseFloat(prim.getAsString().trim());
+                    if (Float.isFinite(val)) {
+                        return val;
+                    }
                 } catch (Throwable ignored) {
                 }
             }

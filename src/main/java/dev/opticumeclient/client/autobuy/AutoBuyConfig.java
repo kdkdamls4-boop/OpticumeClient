@@ -2,6 +2,7 @@ package dev.opticumeclient.client.autobuy;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import dev.opticumeclient.client.util.AtomicFileWriter;
 import net.minecraft.client.Minecraft;
 
 import java.io.File;
@@ -10,17 +11,19 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicLong;
 
 public class AutoBuyConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
-    public static AutoBuyConfig INSTANCE = new AutoBuyConfig();
-    private static boolean loadedOnce = false;
+    public static volatile AutoBuyConfig INSTANCE = new AutoBuyConfig();
+    private static volatile boolean loadedOnce = false;
+    private static final AtomicLong REVISION = new AtomicLong(0L);
 
     static {
         try {
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 try {
-                    save();
+                    saveIfLoaded();
                 } catch (Throwable ignored) {
                 }
             }, "Opticume-AutoBuyConfig-ShutdownHook"));
@@ -72,66 +75,91 @@ public class AutoBuyConfig {
         return INSTANCE;
     }
 
-    public static synchronized void ensureLoaded() {
+    public static void ensureLoaded() {
         if (loadedOnce) return;
-        loadedOnce = true;
-        if (ItemDatabase.LIST.isEmpty()) {
-            ItemDatabase.reload();
+        synchronized (AutoBuyConfig.class) {
+            if (loadedOnce) return;
+            if (ItemDatabase.LIST.isEmpty()) {
+                ItemDatabase.reload();
+            }
+            load();
+            loadedOnce = true;
         }
-        load();
+    }
+
+    public static long getRevision() {
+        return REVISION.get();
+    }
+
+    public static void markDirty() {
+        REVISION.incrementAndGet();
     }
 
     public void addSpent(long amount) {
         if (amount > 0L) {
-            this.totalSpent += amount;
-            this.totalBoughtCount++;
-            save();
+            synchronized (AutoBuyConfig.class) {
+                this.totalSpent += amount;
+                this.totalBoughtCount++;
+                save();
+            }
         }
     }
 
     public void addEarned(long amount) {
         if (amount > 0L) {
-            this.totalEarned += amount;
-            this.totalSoldCount++;
-            save();
+            synchronized (AutoBuyConfig.class) {
+                this.totalEarned += amount;
+                this.totalSoldCount++;
+                save();
+            }
         }
     }
 
     public void resetStats() {
-        this.totalSpent = 0L;
-        this.totalEarned = 0L;
-        this.totalBoughtCount = 0;
-        this.totalSoldCount = 0;
-        save();
+        synchronized (AutoBuyConfig.class) {
+            this.totalSpent = 0L;
+            this.totalEarned = 0L;
+            this.totalBoughtCount = 0;
+            this.totalSoldCount = 0;
+            save();
+        }
     }
 
     public ItemEntry find(String itemId) {
         if (itemId == null) return null;
-        for (ItemEntry e : this.entries) {
-            if (e != null && e.enabled && e.maxUnitPrice > 0L && e.matches(itemId)) {
-                return e;
+        synchronized (AutoBuyConfig.class) {
+            if (this.entries == null) return null;
+            for (ItemEntry e : this.entries) {
+                if (e != null && e.enabled && e.maxUnitPrice > 0L && e.matches(itemId)) {
+                    return e;
+                }
             }
+            return null;
         }
-        return null;
     }
 
     public boolean ignored(String nick) {
-        if (nick == null || nick.isBlank() || this.banList == null || this.banList.isEmpty()) {
+        if (nick == null || nick.isBlank()) {
             return false;
         }
         String cleanNick = cleanNickForCheck(nick);
         if (cleanNick.isEmpty()) return false;
 
-        for (String s : this.banList) {
-            if (s == null || s.isBlank()) continue;
-            String cleanBanned = cleanNickForCheck(s);
-            if (cleanBanned.isEmpty()) continue;
+        synchronized (AutoBuyConfig.class) {
+            if (this.banList == null || this.banList.isEmpty()) {
+                return false;
+            }
+            for (String s : this.banList) {
+                if (s == null || s.isBlank()) continue;
+                String cleanBanned = cleanNickForCheck(s);
+                if (cleanBanned.isEmpty()) continue;
 
-            if (cleanBanned.equalsIgnoreCase(cleanNick)) return true;
-            if (containsWord(cleanNick.toLowerCase(Locale.ROOT), cleanBanned.toLowerCase(Locale.ROOT))) return true;
-            if (cleanNick.replace(" ", "").equalsIgnoreCase(cleanBanned.replace(" ", ""))) return true;
+                if (cleanBanned.equalsIgnoreCase(cleanNick)) return true;
+                if (containsWord(cleanNick.toLowerCase(Locale.ROOT), cleanBanned.toLowerCase(Locale.ROOT))) return true;
+                if (cleanNick.replace(" ", "").equalsIgnoreCase(cleanBanned.replace(" ", ""))) return true;
+            }
+            return false;
         }
-        return false;
     }
 
     public static String cleanNickForCheck(String s) {
@@ -162,9 +190,14 @@ public class AutoBuyConfig {
     public void addBan(String nick) {
         if (nick != null) {
             String clean = cleanNickForCheck(nick);
-            if (!clean.isEmpty() && !this.ignored(clean)) {
-                this.banList.add(clean);
-                save();
+            if (!clean.isEmpty()) {
+                synchronized (AutoBuyConfig.class) {
+                    if (this.banList == null) this.banList = new ArrayList<>();
+                    if (!this.ignored(clean)) {
+                        this.banList.add(clean);
+                        save();
+                    }
+                }
             }
         }
     }
@@ -172,46 +205,68 @@ public class AutoBuyConfig {
     public void removeBan(String nick) {
         if (nick == null) return;
         String clean = cleanNickForCheck(nick);
-        this.banList.removeIf(s -> s != null
-                && (s.equalsIgnoreCase(nick.trim()) || cleanNickForCheck(s).equalsIgnoreCase(clean)));
-        save();
-    }
-
-    public void addHistory(PurchaseRecord record) {
-        if (record != null) {
-            this.history.add(0, record);
-            while (this.history.size() > Math.max(1, this.historyMaxSize)) {
-                this.history.remove(this.history.size() - 1);
+        synchronized (AutoBuyConfig.class) {
+            if (this.banList != null) {
+                this.banList.removeIf(s -> s != null
+                        && (s.equalsIgnoreCase(nick.trim()) || cleanNickForCheck(s).equalsIgnoreCase(clean)));
             }
             save();
         }
     }
 
+    public void clearBans() {
+        synchronized (AutoBuyConfig.class) {
+            if (this.banList != null) {
+                this.banList.clear();
+            }
+            save();
+        }
+    }
+
+    public void addHistory(PurchaseRecord record) {
+        if (record != null) {
+            synchronized (AutoBuyConfig.class) {
+                if (this.history == null) this.history = new ArrayList<>();
+                this.history.add(0, record);
+                while (this.history.size() > Math.max(1, this.historyMaxSize)) {
+                    this.history.remove(this.history.size() - 1);
+                }
+                save();
+            }
+        }
+    }
+
     public void clampDelayCurve() {
-        this.delayPoint0 = clamp01(this.delayPoint0);
-        this.delayPoint1 = clamp01(this.delayPoint1);
-        this.delayPoint2 = clamp01(this.delayPoint2);
-        this.delayPoint3 = clamp01(this.delayPoint3);
+        synchronized (AutoBuyConfig.class) {
+            this.delayPoint0 = clamp01(this.delayPoint0);
+            this.delayPoint1 = clamp01(this.delayPoint1);
+            this.delayPoint2 = clamp01(this.delayPoint2);
+            this.delayPoint3 = clamp01(this.delayPoint3);
+        }
     }
 
     public float getDelayPoint(int index) {
-        return switch (index) {
-            case 0 -> this.delayPoint0;
-            case 1 -> this.delayPoint1;
-            case 2 -> this.delayPoint2;
-            default -> this.delayPoint3;
-        };
+        synchronized (AutoBuyConfig.class) {
+            return switch (index) {
+                case 0 -> this.delayPoint0;
+                case 1 -> this.delayPoint1;
+                case 2 -> this.delayPoint2;
+                default -> this.delayPoint3;
+            };
+        }
     }
 
     public float sampleDelayCurve(float progress) {
-        this.clampDelayCurve();
-        float p = clamp01(progress);
-        float scaled = p * 3.0F;
-        int idx = Math.min(2, (int) Math.floor(scaled));
-        float frac = scaled - idx;
-        float p0 = this.getDelayPoint(idx);
-        float p1 = this.getDelayPoint(idx + 1);
-        return p0 + (p1 - p0) * frac;
+        synchronized (AutoBuyConfig.class) {
+            this.clampDelayCurve();
+            float p = clamp01(progress);
+            float scaled = p * 3.0F;
+            int idx = Math.min(2, (int) Math.floor(scaled));
+            float frac = scaled - idx;
+            float p0 = this.getDelayPoint(idx);
+            float p1 = this.getDelayPoint(idx + 1);
+            return p0 + (p1 - p0) * frac;
+        }
     }
 
     public int delayMsForStage(float progress, int fastMs, int slowMs) {
@@ -220,22 +275,29 @@ public class AutoBuyConfig {
 
     private static Path getConfigFile() {
         Minecraft mc = Minecraft.getInstance();
-        File gameDir = dev.opticumeclient.client.util.AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
+        File gameDir = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
         return new File(new File(gameDir, "opticumeclient"), "autobuy.json").toPath();
     }
 
-    public static void save() {
+    public static synchronized void save() {
         try {
             Path path = getConfigFile();
-            Files.createDirectories(path.getParent());
-            Files.writeString(path, GSON.toJson(INSTANCE));
+            String json = GSON.toJson(INSTANCE);
+            AtomicFileWriter.writeUtf8(path.toFile(), writer -> writer.write(json));
         } catch (Exception e) {
             System.err.println("[AutoBuy] save failed: " + e.getMessage());
+        } finally {
+            REVISION.incrementAndGet();
         }
     }
 
-    public static void load() {
-        loadedOnce = true;
+    public static synchronized void saveIfLoaded() {
+        if (loadedOnce) {
+            save();
+        }
+    }
+
+    public static synchronized void load() {
         if (ItemDatabase.LIST.isEmpty()) {
             ItemDatabase.reload();
         }
@@ -269,61 +331,73 @@ public class AutoBuyConfig {
 
         INSTANCE.reconcileWithDatabase();
         save();
+        loadedOnce = true;
+    }
+
+    public static synchronized void resetForTests() {
+        INSTANCE = new AutoBuyConfig();
+        loadedOnce = false;
+        REVISION.set(0L);
     }
 
     public void reconcileWithDatabase() {
-        if (this.entries != null) {
-            this.entries.removeIf(e -> e == null || "SP".equalsIgnoreCase(e.server));
-        }
+        synchronized (AutoBuyConfig.class) {
+            if (this.entries != null) {
+                this.entries.removeIf(e -> e == null || "SP".equalsIgnoreCase(e.server));
+            } else {
+                this.entries = new ArrayList<>();
+            }
 
-        List<ItemEntry> deduplicated = new ArrayList<>();
-        for (ItemEntry existing : this.entries) {
-            if (existing == null) continue;
-            String eNorm = TextNormalizer.normalize(existing.displayName);
-            ItemEntry dup = null;
-            for (ItemEntry c : deduplicated) {
-                if (!eNorm.isEmpty() && TextNormalizer.normalize(c.displayName).equals(eNorm)) {
-                    dup = c;
-                    break;
+            List<ItemEntry> deduplicated = new ArrayList<>();
+            for (ItemEntry existing : this.entries) {
+                if (existing == null) continue;
+                String eNorm = TextNormalizer.normalize(existing.displayName);
+                ItemEntry dup = null;
+                for (ItemEntry c : deduplicated) {
+                    if (!eNorm.isEmpty() && TextNormalizer.normalize(c.displayName).equals(eNorm)) {
+                        dup = c;
+                        break;
+                    }
+                }
+                if (dup != null) {
+                    if (existing.enabled) dup.enabled = true;
+                    if (existing.maxUnitPrice > dup.maxUnitPrice) dup.maxUnitPrice = existing.maxUnitPrice;
+                    if (existing.minDurabilityPercent > dup.minDurabilityPercent) dup.minDurabilityPercent = existing.minDurabilityPercent;
+                } else {
+                    deduplicated.add(existing);
                 }
             }
-            if (dup != null) {
-                if (existing.enabled) dup.enabled = true;
-                if (existing.maxUnitPrice > dup.maxUnitPrice) dup.maxUnitPrice = existing.maxUnitPrice;
-                if (existing.minDurabilityPercent > dup.minDurabilityPercent) dup.minDurabilityPercent = existing.minDurabilityPercent;
-            } else {
-                deduplicated.add(existing);
-            }
-        }
-        this.entries = deduplicated;
+            this.entries = deduplicated;
 
-        for (ItemEntry dbEntry : ItemDatabase.LIST) {
-            ItemEntry existing = this.findMatchingEntry(dbEntry);
-            if (existing == null) {
-                ItemEntry newEntry = new ItemEntry();
-                newEntry.server = "HW";
-                newEntry.itemId = dbEntry.itemId;
-                newEntry.displayName = dbEntry.displayName;
-                newEntry.searchQuery = dbEntry.searchQuery;
-                newEntry.loreKeyword = dbEntry.loreKeyword;
-                newEntry.requireCustom = dbEntry.requireCustom;
-                newEntry.matchAnySword = dbEntry.matchAnySword;
-                newEntry.isArmor = dbEntry.isArmor;
-                newEntry.markers = new ArrayList<>(dbEntry.markers);
-                newEntry.enabled = false;
-                newEntry.maxUnitPrice = 0L;
-                this.entries.add(newEntry);
-            } else {
-                existing.server = "HW";
-                existing.itemId = dbEntry.itemId;
-                existing.displayName = dbEntry.displayName;
-                existing.searchQuery = dbEntry.searchQuery;
-                existing.loreKeyword = dbEntry.loreKeyword;
-                existing.requireCustom = dbEntry.requireCustom;
-                existing.matchAnySword = dbEntry.matchAnySword;
-                existing.isArmor = dbEntry.isArmor;
-                existing.markers = new ArrayList<>(dbEntry.markers);
+            for (ItemEntry dbEntry : ItemDatabase.LIST) {
+                ItemEntry existing = this.findMatchingEntry(dbEntry);
+                if (existing == null) {
+                    ItemEntry newEntry = new ItemEntry();
+                    newEntry.server = "HW";
+                    newEntry.itemId = dbEntry.itemId;
+                    newEntry.displayName = dbEntry.displayName;
+                    newEntry.searchQuery = dbEntry.searchQuery;
+                    newEntry.loreKeyword = dbEntry.loreKeyword;
+                    newEntry.requireCustom = dbEntry.requireCustom;
+                    newEntry.matchAnySword = dbEntry.matchAnySword;
+                    newEntry.isArmor = dbEntry.isArmor;
+                    newEntry.markers = new ArrayList<>(dbEntry.markers);
+                    newEntry.enabled = false;
+                    newEntry.maxUnitPrice = 0L;
+                    this.entries.add(newEntry);
+                } else {
+                    existing.server = "HW";
+                    existing.itemId = dbEntry.itemId;
+                    existing.displayName = dbEntry.displayName;
+                    existing.searchQuery = dbEntry.searchQuery;
+                    existing.loreKeyword = dbEntry.loreKeyword;
+                    existing.requireCustom = dbEntry.requireCustom;
+                    existing.matchAnySword = dbEntry.matchAnySword;
+                    existing.isArmor = dbEntry.isArmor;
+                    existing.markers = new ArrayList<>(dbEntry.markers);
+                }
             }
+            REVISION.incrementAndGet();
         }
     }
 

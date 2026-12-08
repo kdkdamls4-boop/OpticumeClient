@@ -2,6 +2,7 @@ package dev.opticumeclient.mixin;
 
 import dev.opticumeclient.client.bots.BotContext;
 import dev.opticumeclient.client.bots.BotSessionManager;
+import dev.opticumeclient.client.modules.other.FastUseModule;
 import dev.opticumeclient.client.modules.visuals.GlowEspModule;
 import dev.opticumeclient.client.modules.visuals.ambience.AmbienceSaturationProgram;
 import dev.opticumeclient.client.modules.visuals.ambience.FogBlurRenderer;
@@ -18,6 +19,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -27,9 +29,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Minecraft.class)
 public abstract class MinecraftMixin {
 
+    @Shadow
+    private int rightClickDelay;
+
     @Inject(method = "tick", at = @At("HEAD"))
     private void opticume$tickBotSessions(CallbackInfo ci) {
         BotSessionManager.getInstance().tick();
+        FastUseModule fastUse = FastUseModule.getInstance();
+        if (fastUse != null && fastUse.shouldRemoveRightClickDelay()) {
+            int limit = fastUse.getRightClickDelayLimit();
+            if (this.rightClickDelay > limit) {
+                this.rightClickDelay = limit;
+            }
+        }
     }
 
     @Inject(

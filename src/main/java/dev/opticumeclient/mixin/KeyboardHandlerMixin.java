@@ -1,6 +1,7 @@
 package dev.opticumeclient.mixin;
 
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.movement.SnapTapModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.KeyboardHandler;
@@ -24,6 +25,10 @@ public abstract class KeyboardHandlerMixin {
     @Inject(method = "keyPress", at = @At("HEAD"))
     private void opticume$onKeyPress(long window, int action, KeyEvent keyEvent, CallbackInfo ci) {
         if (keyEvent != null && this.minecraft != null && this.minecraft.gui != null && this.minecraft.gui.screen() == null) {
+            SnapTapModule snapTap = SnapTapModule.getInstance();
+            if (snapTap != null && snapTap.isEnabled()) {
+                snapTap.recordKeyState(keyEvent.key(), action);
+            }
             if (action == 1) {
                 ModuleManager.getInstance().onKeyPressed(keyEvent.key());
                 dev.opticumeclient.client.command.CommandDataStore.getInstance().onKeyPress(keyEvent.key());

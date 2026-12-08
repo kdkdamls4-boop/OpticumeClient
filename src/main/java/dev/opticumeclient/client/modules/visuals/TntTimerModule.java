@@ -28,6 +28,7 @@ public class TntTimerModule extends Module {
 
     private final BooleanSetting showRadius = new BooleanSetting("Show Radius", "Отображать 3D-радиус взрыва (4.5м)", true);
     private final NumberSetting scale = new NumberSetting("Scale", "Масштаб 2D-таймера", 1.0, 0.6, 1.6, 0.05);
+    private final float[] projPoint = new float[3];
 
     public TntTimerModule() {
         super("TntTimer", "Обратный отсчёт до взрыва TNT и радиус поражения", Category.VISUALS);
@@ -89,9 +90,11 @@ public class TntTimerModule extends Module {
             int fuse = fuseTicksOf(entity);
             if (fuse < 0) continue;
 
-            Vec3 pos = Render3DHelper.getLerpedPos(entity, tickDelta).add(0.0, 1.25, 0.0);
-            float[] screen = Render3DHelper.worldToScreen(pos);
-            if (screen == null || screen[0] < 0 || screen[0] > sw || screen[1] < 0 || screen[1] > sh) continue;
+            double lx = Mth.lerp(tickDelta, entity.xOld, entity.getX());
+            double ly = Mth.lerp(tickDelta, entity.yOld, entity.getY()) + 1.25;
+            double lz = Mth.lerp(tickDelta, entity.zOld, entity.getZ());
+            if (!Render3DHelper.worldToScreen(lx, ly, lz, projPoint)
+                    || projPoint[0] < 0 || projPoint[0] > sw || projPoint[1] < 0 || projPoint[1] > sh) continue;
 
             float sec = fuse / 20.0f;
             float frac = Mth.clamp(fuse / 80.0f, 0.0f, 1.0f);
@@ -101,8 +104,8 @@ public class TntTimerModule extends Module {
             float tw = Render2DHelper.getTextWidth(label, 0.78f * sc);
             float pw = tw + 10.0f * sc;
             float ph = 14.0f * sc;
-            float px = screen[0] - pw * 0.5f;
-            float py = screen[1] - ph * 0.5f;
+            float px = projPoint[0] - pw * 0.5f;
+            float py = projPoint[1] - ph * 0.5f;
 
             Render2DHelper.drawRoundedRectFloat(context, px, py, pw, ph, 3.0f * sc, 0xCC0D0E16);
             Render2DHelper.drawRoundedOutlineFloat(context, px, py, pw, ph, 3.0f * sc, 0.8f, ColorUtils.withAlpha(col, 190));

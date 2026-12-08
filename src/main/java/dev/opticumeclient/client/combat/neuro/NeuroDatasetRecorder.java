@@ -39,6 +39,8 @@ public final class NeuroDatasetRecorder {
         return t;
     });
 
+    private static final long DATASET_CACHE_TTL_MS = 2500L;
+
     private boolean recording = false;
     private final List<Sample> buffer = new ArrayList<>();
     private float prevYaw = Float.NaN;
@@ -47,6 +49,10 @@ public final class NeuroDatasetRecorder {
     private int pendingSaveCount = 0;
     private File neuroDir;
     private File datasetFile;
+    private String cachedGameDirPath;
+    private List<String> cachedDatasetNames = List.of();
+    private long cachedDatasetScanMs = 0L;
+    private boolean datasetCacheDirty = true;
 
     private NeuroDatasetRecorder() {
     }
@@ -55,11 +61,32 @@ public final class NeuroDatasetRecorder {
         return INSTANCE;
     }
 
+    public synchronized void resetForTests() {
+        recording = false;
+        pendingObs = null;
+        pendingSaveCount = 0;
+        flushIoExecutor();
+        buffer.clear();
+        prevYaw = Float.NaN;
+        prevPitch = Float.NaN;
+        neuroDir = null;
+        datasetFile = null;
+        cachedGameDirPath = null;
+        cachedDatasetNames = List.of();
+        cachedDatasetScanMs = 0L;
+        datasetCacheDirty = true;
+    }
+
     public synchronized File getNeuroDirectory() {
-        if (neuroDir == null) {
-            Minecraft mc = Minecraft.getInstance();
-            File gameDir = (mc != null && mc.gameDirectory != null) ? mc.gameDirectory : new File(".");
+        Minecraft mc = Minecraft.getInstance();
+        File gameDir = AtomicFileWriter.resolveGameDir(mc != null ? mc.gameDirectory : null);
+        String resolvedPath = gameDir.getAbsolutePath();
+        if (neuroDir == null || !resolvedPath.equals(cachedGameDirPath)) {
+            cachedGameDirPath = resolvedPath;
             neuroDir = new File(gameDir, "opticumeclient/neuro");
+            datasetFile = null;
+            buffer.clear();
+            datasetCacheDirty = true;
         }
         if (!neuroDir.exists()) {
             neuroDir.mkdirs();
@@ -115,8 +142,16 @@ public final class NeuroDatasetRecorder {
         return datasetFile != null ? datasetFile.getName() : "dataset.csv";
     }
 
+    public synchronized void invalidateDatasetCache() {
+        datasetCacheDirty = true;
+    }
+
     public synchronized List<String> listDatasets() {
         ensureFile();
+        long now = System.currentTimeMillis();
+        if (!datasetCacheDirty && (now - cachedDatasetScanMs) < DATASET_CACHE_TTL_MS) {
+            return cachedDatasetNames;
+        }
         File dir = getNeuroDirectory();
         List<String> names = new ArrayList<>();
         File[] files = dir.listFiles((d, name) -> name.toLowerCase(Locale.ROOT).endsWith(".csv"));
@@ -128,7 +163,10 @@ public final class NeuroDatasetRecorder {
             }
         }
         Collections.sort(names, String.CASE_INSENSITIVE_ORDER);
-        return names;
+        cachedDatasetNames = Collections.unmodifiableList(names);
+        cachedDatasetScanMs = now;
+        datasetCacheDirty = false;
+        return cachedDatasetNames;
     }
 
     public synchronized boolean selectDataset(String name) {
@@ -173,6 +211,7 @@ public final class NeuroDatasetRecorder {
         }
         datasetFile = target;
         buffer.clear();
+        datasetCacheDirty = true;
         return true;
     }
 
@@ -197,6 +236,7 @@ public final class NeuroDatasetRecorder {
         } catch (Throwable t) {
             return false;
         }
+        datasetCacheDirty = true;
         if (deletingActive) {
             List<String> remaining = listDatasets();
             if (!remaining.isEmpty()) {
@@ -245,11 +285,13 @@ public final class NeuroDatasetRecorder {
         buffer.clear();
         pendingObs = null;
         pendingSaveCount = 0;
+        datasetCacheDirty = true;
         File target = datasetFile;
         SAVE_EXECUTOR.execute(() -> {
             if (target != null && target.exists()) {
                 target.delete();
             }
+            invalidateDatasetCache();
         });
     }
 

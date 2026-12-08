@@ -18,6 +18,7 @@ import net.minecraft.util.Mth;
 public class PlayerEspModule extends Module {
     private final ModeSetting mode = new ModeSetting("Mode", "Стиль боксов ESP", "Corner 2D", "Corner 2D", "2D Box", "3D Box");
     private final BooleanSetting healthBar = new BooleanSetting("HealthBar", "Вертикальная градиентная полоска HP слева", true);
+    private final float[] projRect = new float[4];
 
     public PlayerEspModule() {
         super("PlayerESP", "2D/3D боксы ESP и вертикальная полоска HP", Category.VISUALS);
@@ -58,13 +59,12 @@ public class PlayerEspModule extends Module {
             if (player == mc.player || !player.isAlive()) continue;
 
             AABB lerpedBox = Render3DHelper.getLerpedBox(player, tickDelta).inflate(0.05);
-            float[] rect = Render3DHelper.projectBox2D(lerpedBox);
-            if (rect == null) continue;
+            if (!Render3DHelper.projectBox2D(lerpedBox, projRect)) continue;
 
-            float minX = rect[0];
-            float minY = rect[1];
-            float maxX = rect[2];
-            float maxY = rect[3];
+            float minX = projRect[0];
+            float minY = projRect[1];
+            float maxX = projRect[2];
+            float maxY = projRect[3];
             float bw = maxX - minX;
             float bh = maxY - minY;
             if (bw < 3.0f || bh < 5.0f) continue;

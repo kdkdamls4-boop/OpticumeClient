@@ -3,7 +3,7 @@
 
 layout(location = 0) in vec2 fragCoord;
 layout(location = 1) in vec4 vertColor;
-layout(location = 2) in vec3 rectParams;
+layout(location = 2) flat in vec3 rectParams;
 
 layout(location = 0) out vec4 fragColor;
 

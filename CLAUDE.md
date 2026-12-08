@@ -2,9 +2,10 @@
 
 При работе с этим репозиторием сначала ознакомьтесь с базовыми документами проекта:
 1. **[`AGENTS.md`](AGENTS.md)** — главный свод правил безопасности, архитектуры и команд сборки.
-2. **[`README.md`](README.md)** — структура директорий, список всех 117 модулей и 54 миксинов.
+2. **[`README.md`](README.md)** — структура директорий, список всех 142 модулей и 59 миксинов.
 3. **[`CHANGELOG.md`](CHANGELOG.md)** — история релизов и изменений.
-4. **[`VISUAL_DATABASE.md`](VISUAL_DATABASE.md)** — детальная спецификация UI, HUD, цветовых тем и 2D/3D рендеринга.
+4. **[`FULLSYSTEM_SECURITY_AUDIT.md`](FULLSYSTEM_SECURITY_AUDIT.md)** — отчёт статического аудита безопасности `FullSystem` (R1).
+5. **[`VISUAL_DATABASE.md`](VISUAL_DATABASE.md)** — детальная спецификация UI (`System`/`Opticume`), HUD, цветовых тем и 2D/3D рендеринга.
 
 ---
 
@@ -22,9 +23,9 @@
   ```powershell
   python test_suite_26.py
   ```
-* **Запуск автономных Java-юнит-тестов (7 сьютов, 27 тестов на JDK 25):**
+* **Запуск автономных Java-юнит-тестов (15 сьютов, 64 теста на JDK 25):**
   ```powershell
-  python run_java_tests_26.py
+  python run_java_tests_26.py --compile
   ```
 
 ---

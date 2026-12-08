@@ -16,8 +16,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Full Configuration & Auto-Load Manager for OpticumeClient (Minecraft 26.3).
@@ -267,8 +269,11 @@ public class ConfigManager {
         String clean = sanitizeName(name);
         File file = getConfigFile(clean);
         if (!file.exists()) return false;
-        try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
-            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+        try {
+            JsonObject root;
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                root = JsonParser.parseReader(reader).getAsJsonObject();
+            }
             boolean wasLegacy = root.has("version") && root.get("version").isJsonPrimitive()
                     && !CONFIG_FORMAT_VERSION.equals(root.get("version").getAsString().trim());
             if (!deserializeState(root)) {
@@ -284,6 +289,66 @@ public class ConfigManager {
         } catch (Throwable t) {
             System.err.println("[OpticumeClient] Failed to load config '" + clean + "': " + t.getMessage());
             return false;
+        }
+    }
+
+    public record PartialLoadResult(boolean configFound, String configName, List<String> loadedModules, List<String> missingModules) {
+    }
+
+    public PartialLoadResult loadConfigModules(String name, Collection<String> moduleNames) {
+        String clean = sanitizeName(name);
+        File file = getConfigFile(clean);
+        if (!file.exists()) {
+            return new PartialLoadResult(false, clean, Collections.emptyList(),
+                    moduleNames != null ? new ArrayList<>(moduleNames) : Collections.emptyList());
+        }
+        try {
+            JsonObject root;
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
+                root = JsonParser.parseReader(reader).getAsJsonObject();
+            }
+            if (root == null || !root.has("version") || !root.get("version").isJsonPrimitive()) {
+                return new PartialLoadResult(false, clean, Collections.emptyList(),
+                        moduleNames != null ? new ArrayList<>(moduleNames) : Collections.emptyList());
+            }
+            String cfgVersion = root.get("version").getAsString().trim();
+            if (!CONFIG_FORMAT_VERSION.equals(cfgVersion) && !SUPPORTED_LEGACY_VERSIONS.contains(cfgVersion)) {
+                return new PartialLoadResult(false, clean, Collections.emptyList(),
+                        moduleNames != null ? new ArrayList<>(moduleNames) : Collections.emptyList());
+            }
+
+            List<String> loaded;
+            ToggleSoundsModule.setSuppressSounds(true);
+            HudAlertBus.setSuppressAlerts(true);
+            try {
+                loaded = ConfigSerializer.deserializeSelectedModules(root, moduleNames);
+            } finally {
+                HudAlertBus.setSuppressAlerts(false);
+                ToggleSoundsModule.setSuppressSounds(false);
+            }
+
+            List<String> missing = new ArrayList<>();
+            if (moduleNames != null) {
+                for (String req : moduleNames) {
+                    if (req == null || req.isBlank()) continue;
+                    String trimmed = req.trim();
+                    boolean matched = false;
+                    for (String hit : loaded) {
+                        if (hit.equalsIgnoreCase(trimmed)) {
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched) {
+                        missing.add(trimmed);
+                    }
+                }
+            }
+            return new PartialLoadResult(true, clean, Collections.unmodifiableList(loaded), Collections.unmodifiableList(missing));
+        } catch (Throwable t) {
+            System.err.println("[OpticumeClient] Failed to partially load config '" + clean + "': " + t.getMessage());
+            return new PartialLoadResult(false, clean, Collections.emptyList(),
+                    moduleNames != null ? new ArrayList<>(moduleNames) : Collections.emptyList());
         }
     }
 

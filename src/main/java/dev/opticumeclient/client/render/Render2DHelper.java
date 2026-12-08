@@ -1,7 +1,9 @@
 package dev.opticumeclient.client.render;
 
 import dev.opticumeclient.client.modules.visuals.CustomFontModule;
+import dev.opticumeclient.client.render.font.MsdfFontFace;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
+import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -12,9 +14,80 @@ import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2fStack;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 public class Render2DHelper {
+    private static final int MAX_VANILLA_WIDTH_CACHE = 2048;
+    private static final int MAX_TRIM_CACHE = 1024;
+    private static final int MAX_CACHE_TEXT_LEN = 160;
+    private static final Object2IntOpenHashMap<String> VANILLA_WIDTH_CACHE = new Object2IntOpenHashMap<>(256);
+    private static volatile Font cachedVanillaFont;
+    private static volatile boolean cachedUnicodeFlag;
+    private static final TrimCacheKey TRIM_PROBE = new TrimCacheKey();
+    private static final Map<TrimCacheKey, String> TRIM_CACHE = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<TrimCacheKey, String> eldest) {
+            return size() > MAX_TRIM_CACHE;
+        }
+    };
+
+    static {
+        VANILLA_WIDTH_CACHE.defaultReturnValue(-1);
+    }
+
+    private static final class TrimCacheKey {
+        String style;
+        int scaleBits;
+        int maxWidthBits;
+        int fontIdentity;
+        boolean unicode;
+        String text;
+        int hash;
+
+        TrimCacheKey() {
+        }
+
+        TrimCacheKey(String style, int scaleBits, int maxWidthBits, int fontIdentity, boolean unicode, String text) {
+            set(style, scaleBits, maxWidthBits, fontIdentity, unicode, text);
+        }
+
+        void set(String style, int scaleBits, int maxWidthBits, int fontIdentity, boolean unicode, String text) {
+            this.style = style;
+            this.scaleBits = scaleBits;
+            this.maxWidthBits = maxWidthBits;
+            this.fontIdentity = fontIdentity;
+            this.unicode = unicode;
+            this.text = text;
+            int h = style != null ? style.hashCode() : 0;
+            h = 31 * h + scaleBits;
+            h = 31 * h + maxWidthBits;
+            h = 31 * h + fontIdentity;
+            h = 31 * h + (unicode ? 1231 : 1237);
+            h = 31 * h + (text != null ? text.hashCode() : 0);
+            this.hash = h;
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            if (this == obj) return true;
+            if (!(obj instanceof TrimCacheKey o)) return false;
+            return this.hash == o.hash
+                    && this.scaleBits == o.scaleBits
+                    && this.maxWidthBits == o.maxWidthBits
+                    && this.fontIdentity == o.fontIdentity
+                    && this.unicode == o.unicode
+                    && Objects.equals(this.style, o.style)
+                    && Objects.equals(this.text, o.text);
+        }
+    }
 
     public static void drawRect(GuiGraphicsExtractor context, float x, float y, float width, float height, int color) {
         if (width <= 0 || height <= 0) return;
@@ -256,7 +329,19 @@ public class Render2DHelper {
             float x, float y, float w, float h, float radius,
             int tintArgb, float overallAlpha
     ) {
-        if (BlurredRectRenderState.trySubmit(context, x, y, w, h, radius, tintArgb, overallAlpha)) {
+        drawBlurredRoundedRect(context, x, y, w, h, radius, tintArgb, overallAlpha, 0.010f, 5.0f, 0.24f, 1.0f);
+    }
+
+    public static void drawBlurredRoundedRect(
+            GuiGraphicsExtractor context,
+            float x, float y, float w, float h, float radius,
+            int tintArgb, float overallAlpha,
+            float distortStrength, float fresnelPower, float fresnelIntensity, float glassIntensity
+    ) {
+        if (BlurredRectRenderState.trySubmit(
+                context, x, y, w, h, radius, tintArgb, overallAlpha,
+                distortStrength, fresnelPower, fresnelIntensity, glassIntensity
+        )) {
             return;
         }
         int baseA = (tintArgb >>> 24) & 0xFF;
@@ -290,6 +375,53 @@ public class Render2DHelper {
             return;
         }
         drawRoundedOutline(context, x, y, w, h, radius, thickness, color);
+    }
+
+    public static void drawGradientRoundedOutlineFloat(
+            GuiGraphicsExtractor context,
+            float x, float y, float w, float h, float radius, float thickness,
+            int colTL, int colBL, int colBR, int colTR
+    ) {
+        if (RoundedRectRenderState.submitOutlineGradient(context, x, y, w, h, radius, thickness, colTL, colBL, colBR, colTR)) {
+            return;
+        }
+        drawRoundedOutline(context, x, y, w, h, radius, thickness, ColorUtils.interpolateColor(colTL, colBL, 0.65f));
+    }
+
+    /**
+     * Draws four L-shaped corner brackets around a rectangle using RenderPearl SDF rounded rects (zero legacy GL).
+     */
+    public static void drawCornerBrackets(
+            GuiGraphicsExtractor context,
+            float x, float y, float w, float h,
+            float armLength, float thickness, float inset, int color
+    ) {
+        if (context == null || w <= 0.0f || h <= 0.0f) return;
+        int alpha = (color >>> 24) & 0xFF;
+        if (alpha == 0) return;
+
+        float ix = x + inset;
+        float iy = y + inset;
+        float iw = w - inset * 2.0f;
+        float ih = h - inset * 2.0f;
+        if (iw <= 2.0f || ih <= 2.0f) return;
+
+        float arm = Math.max(1.0f, Math.min(armLength, Math.min(iw, ih) * 0.35f));
+        float t = Math.max(0.5f, thickness);
+        float r = Math.min(t * 0.5f, 1.0f);
+
+        // Top-Left
+        drawRoundedRectFloat(context, ix, iy, arm, t, r, color);
+        drawRoundedRectFloat(context, ix, iy, t, arm, r, color);
+        // Top-Right
+        drawRoundedRectFloat(context, ix + iw - arm, iy, arm, t, r, color);
+        drawRoundedRectFloat(context, ix + iw - t, iy, t, arm, r, color);
+        // Bottom-Left
+        drawRoundedRectFloat(context, ix, iy + ih - t, arm, t, r, color);
+        drawRoundedRectFloat(context, ix, iy + ih - arm, t, arm, r, color);
+        // Bottom-Right
+        drawRoundedRectFloat(context, ix + iw - arm, iy + ih - t, arm, t, r, color);
+        drawRoundedRectFloat(context, ix + iw - t, iy + ih - arm, t, arm, r, color);
     }
 
     /**
@@ -545,11 +677,82 @@ public class Render2DHelper {
         Minecraft mc = Minecraft.getInstance();
         Font tr = mc != null ? mc.font : null;
         if (tr == null) return 0.0f;
-        return tr.width(text) * effectiveScale;
+        boolean unicode = mc.options != null && mc.options.forceUnicodeFont().get();
+        if (text.length() <= MAX_CACHE_TEXT_LEN) {
+            synchronized (VANILLA_WIDTH_CACHE) {
+                if (tr != cachedVanillaFont || unicode != cachedUnicodeFlag) {
+                    VANILLA_WIDTH_CACHE.clear();
+                    cachedVanillaFont = tr;
+                    cachedUnicodeFlag = unicode;
+                }
+                int cached = VANILLA_WIDTH_CACHE.getInt(text);
+                if (cached >= 0) {
+                    return cached * effectiveScale;
+                }
+            }
+        }
+        int measured = tr.width(text);
+        if (text.length() <= MAX_CACHE_TEXT_LEN) {
+            synchronized (VANILLA_WIDTH_CACHE) {
+                if (tr != cachedVanillaFont || unicode != cachedUnicodeFlag) {
+                    VANILLA_WIDTH_CACHE.clear();
+                    cachedVanillaFont = tr;
+                    cachedUnicodeFlag = unicode;
+                }
+                if (VANILLA_WIDTH_CACHE.size() >= MAX_VANILLA_WIDTH_CACHE) {
+                    VANILLA_WIDTH_CACHE.clear();
+                }
+                VANILLA_WIDTH_CACHE.put(text, measured);
+            }
+        }
+        return measured * effectiveScale;
     }
 
     public static String trimToWidth(String text, float scale, float maxWidth) {
         if (text == null || text.isEmpty()) return "";
+        CustomFontModule customFont = CustomFontModule.getInstance();
+        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        float effectiveScale = scale * fontScale;
+        String style = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+
+        Minecraft mc = Minecraft.getInstance();
+        Font tr = mc != null ? mc.font : null;
+        boolean unicode = mc != null && mc.options != null && mc.options.forceUnicodeFont().get();
+        int fontId = System.identityHashCode(tr);
+        int scaleBits = Float.floatToIntBits(effectiveScale);
+        int maxWBits = Float.floatToIntBits(maxWidth);
+
+        if (text.length() <= MAX_CACHE_TEXT_LEN) {
+            synchronized (TRIM_CACHE) {
+                TRIM_PROBE.set(style, scaleBits, maxWBits, fontId, unicode, text);
+                String cached = TRIM_CACHE.get(TRIM_PROBE);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+        }
+
+        String result;
+        if (OpticumeFonts.isCustomStyle(style)) {
+            MsdfFontFace face = OpticumeFonts.getFace(style);
+            if (face != null && face.supportsText(text)) {
+                result = face.trimToWidth(text, OpticumeFonts.BASE_EM_PX * Math.max(0.1f, effectiveScale), maxWidth);
+            } else {
+                result = trimFallbackBinary(text, scale, maxWidth);
+            }
+        } else {
+            result = trimFallbackBinary(text, scale, maxWidth);
+        }
+
+        if (text.length() <= MAX_CACHE_TEXT_LEN) {
+            synchronized (TRIM_CACHE) {
+                TRIM_CACHE.put(new TrimCacheKey(style, scaleBits, maxWBits, fontId, unicode, text), result);
+            }
+        }
+        return result;
+    }
+
+    private static String trimFallbackBinary(String text, float scale, float maxWidth) {
         if (getTextWidth(text, scale) <= maxWidth) return text;
         final String dots = "..";
         float budget = maxWidth - getTextWidth(dots, scale);
@@ -563,6 +766,9 @@ public class Render2DHelper {
             } else {
                 hi = mid - 1;
             }
+        }
+        if (lo > 0 && text.charAt(lo - 1) == '\u00A7') {
+            lo--;
         }
         return lo <= 0 ? dots : text.substring(0, lo) + dots;
     }

@@ -14,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -59,6 +60,11 @@ public class AssistModule extends Module {
     private final List<AssistItem> items = new ArrayList<>();
 
     private final Set<Integer> waitingRelease = new HashSet<>();
+    private final List<BoundSummary> cachedSummariesBacking = new ArrayList<>();
+    private final List<BoundSummary> cachedSummariesView = Collections.unmodifiableList(cachedSummariesBacking);
+    private int lastSummaryTick = Integer.MIN_VALUE;
+    private Group lastSummaryMode = null;
+    private long lastSummaryMs = 0L;
     private AssistItem holding;
     private long lastHoldUse;
 
@@ -103,9 +109,19 @@ public class AssistModule extends Module {
     }
 
     public List<BoundSummary> getBoundSummaries() {
-        List<BoundSummary> out = new ArrayList<>();
-        if (mc == null || mc.player == null) return out;
-        for (AssistItem item : items) {
+        if (mc == null || mc.player == null) return List.of();
+        int curTick = mc.player.tickCount;
+        Group curMode = activeMode();
+        long now = System.currentTimeMillis();
+        if (curTick == lastSummaryTick && curMode == lastSummaryMode && (now - lastSummaryMs) < 100L) {
+            return cachedSummariesView;
+        }
+        lastSummaryTick = curTick;
+        lastSummaryMode = curMode;
+        lastSummaryMs = now;
+        cachedSummariesBacking.clear();
+        for (int idx = 0; idx < items.size(); idx++) {
+            AssistItem item = items.get(idx);
             if (!inMode(item.group()) || !item.bind().isBound()) continue;
             int count = 0;
             ItemStack sample = ItemStack.EMPTY;
@@ -118,9 +134,9 @@ public class AssistModule extends Module {
             }
             float cd = sample.isEmpty() ? 0.0f
                     : mc.player.getCooldowns().getCooldownPercent(sample, 0.0f);
-            out.add(new BoundSummary(item.name(), item.bind().getBindLabel(), count, cd, sample));
+            cachedSummariesBacking.add(new BoundSummary(item.name(), item.bind().getBindLabel(), count, cd, sample));
         }
-        return out;
+        return cachedSummariesView;
     }
 
     public static AssistModule getInstance() {

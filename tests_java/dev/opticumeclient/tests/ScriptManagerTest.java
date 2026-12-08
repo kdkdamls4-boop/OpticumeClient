@@ -82,65 +82,67 @@ public final class ScriptManagerTest {
         });
 
         TestSupport.test("evaluateTrigger filters chat modes, self/enemy pops, target substring, hp, and modules", () -> {
-            ModuleManager mm = ModuleManager.getInstance();
-            Module sprint = mm.getModule(SprintModule.class);
-            TestSupport.assertNotNull(sprint, "Sprint registered");
-            boolean origSprint = sprint.isEnabled();
-            try {
-                ParseResult res = ScriptManager.parseRulesWithErrors("""
-                        on_chat regex "^Win: \\\\d+" -> notify win
-                        on_totem_pop if enemy -> notify pop
-                        on_totem_pop if self -> notify selfpop
-                        on_kill if target Alex -> notify kill
-                        on_hurt if hp < 12 -> notify low
-                        on_hurt if on Sprint -> notify sprinting
-                        """);
-                TestSupport.assertEquals(0, res.errors().size(), "valid conditions");
+            TestSupport.withTempGameDir(gameDir -> {
+                ModuleManager mm = ModuleManager.getInstance();
+                Module sprint = mm.getModule(SprintModule.class);
+                TestSupport.assertNotNull(sprint, "Sprint registered");
+                boolean origSprint = sprint.isEnabled();
+                try {
+                    ParseResult res = ScriptManager.parseRulesWithErrors("""
+                            on_chat regex "^Win: \\\\d+" -> notify win
+                            on_totem_pop if enemy -> notify pop
+                            on_totem_pop if self -> notify selfpop
+                            on_kill if target Alex -> notify kill
+                            on_hurt if hp < 12 -> notify low
+                            on_hurt if on Sprint -> notify sprinting
+                            """);
+                    TestSupport.assertEquals(0, res.errors().size(), "valid conditions");
 
-                ScriptRule chatRule = res.rules().get(0);
-                TestSupport.assertTrue(ScriptManager.evaluateTrigger(
-                        chatRule, TriggerType.ON_CHAT, new EventContext("", "Win: 42", "", false, 20f), null),
-                        "regex matches Win: 42");
-                TestSupport.assertFalse(ScriptManager.evaluateTrigger(
-                        chatRule, TriggerType.ON_CHAT, new EventContext("", "Lose: 42", "", false, 20f), null),
-                        "regex rejects Lose: 42");
+                    ScriptRule chatRule = res.rules().get(0);
+                    TestSupport.assertTrue(ScriptManager.evaluateTrigger(
+                            chatRule, TriggerType.ON_CHAT, new EventContext("", "Win: 42", "", false, 20f), null),
+                            "regex matches Win: 42");
+                    TestSupport.assertFalse(ScriptManager.evaluateTrigger(
+                            chatRule, TriggerType.ON_CHAT, new EventContext("", "Lose: 42", "", false, 20f), null),
+                            "regex rejects Lose: 42");
 
-                ScriptRule enemyPop = res.rules().get(1);
-                ScriptRule selfPop = res.rules().get(2);
-                TestSupport.assertTrue(ScriptManager.evaluateTrigger(
-                        enemyPop, TriggerType.ON_TOTEM_POP, new EventContext("Enemy1", "", "", false, 20f), null),
-                        "enemy pop matches enemy");
-                TestSupport.assertFalse(ScriptManager.evaluateTrigger(
-                        enemyPop, TriggerType.ON_TOTEM_POP, new EventContext("Me", "", "", true, 20f), null),
-                        "self pop does not match enemy");
-                TestSupport.assertTrue(ScriptManager.evaluateTrigger(
-                        selfPop, TriggerType.ON_TOTEM_POP, new EventContext("Me", "", "", true, 20f), null),
-                        "self pop matches self");
+                    ScriptRule enemyPop = res.rules().get(1);
+                    ScriptRule selfPop = res.rules().get(2);
+                    TestSupport.assertTrue(ScriptManager.evaluateTrigger(
+                            enemyPop, TriggerType.ON_TOTEM_POP, new EventContext("Enemy1", "", "", false, 20f), null),
+                            "enemy pop matches enemy");
+                    TestSupport.assertFalse(ScriptManager.evaluateTrigger(
+                            enemyPop, TriggerType.ON_TOTEM_POP, new EventContext("Me", "", "", true, 20f), null),
+                            "self pop does not match enemy");
+                    TestSupport.assertTrue(ScriptManager.evaluateTrigger(
+                            selfPop, TriggerType.ON_TOTEM_POP, new EventContext("Me", "", "", true, 20f), null),
+                            "self pop matches self");
 
-                ScriptRule killAlex = res.rules().get(3);
-                TestSupport.assertTrue(ScriptManager.evaluateTrigger(
-                        killAlex, TriggerType.ON_KILL, new EventContext("alex_pvp", "", "", false, 20f), null),
-                        "target substring case-insensitive match");
+                    ScriptRule killAlex = res.rules().get(3);
+                    TestSupport.assertTrue(ScriptManager.evaluateTrigger(
+                            killAlex, TriggerType.ON_KILL, new EventContext("alex_pvp", "", "", false, 20f), null),
+                            "target substring case-insensitive match");
 
-                ScriptRule hpLow = res.rules().get(4);
-                TestSupport.assertTrue(ScriptManager.evaluateTrigger(
-                        hpLow, TriggerType.ON_HURT, new EventContext("", "", "fall", false, 8.5f), null),
-                        "hp 8.5 < 12");
-                TestSupport.assertFalse(ScriptManager.evaluateTrigger(
-                        hpLow, TriggerType.ON_HURT, new EventContext("", "", "fall", false, 16.0f), null),
-                        "hp 16.0 !< 12");
+                    ScriptRule hpLow = res.rules().get(4);
+                    TestSupport.assertTrue(ScriptManager.evaluateTrigger(
+                            hpLow, TriggerType.ON_HURT, new EventContext("", "", "fall", false, 8.5f), null),
+                            "hp 8.5 < 12");
+                    TestSupport.assertFalse(ScriptManager.evaluateTrigger(
+                            hpLow, TriggerType.ON_HURT, new EventContext("", "", "fall", false, 16.0f), null),
+                            "hp 16.0 !< 12");
 
-                sprint.setEnabled(true);
-                TestSupport.assertTrue(ScriptManager.evaluateTrigger(
-                        res.rules().get(5), TriggerType.ON_HURT, EventContext.EMPTY, null),
-                        "on Sprint true when Sprint enabled");
-                sprint.setEnabled(false);
-                TestSupport.assertFalse(ScriptManager.evaluateTrigger(
-                        res.rules().get(5), TriggerType.ON_HURT, EventContext.EMPTY, null),
-                        "on Sprint false when Sprint disabled");
-            } finally {
-                sprint.setEnabled(origSprint);
-            }
+                    sprint.setEnabled(true);
+                    TestSupport.assertTrue(ScriptManager.evaluateTrigger(
+                            res.rules().get(5), TriggerType.ON_HURT, EventContext.EMPTY, null),
+                            "on Sprint true when Sprint enabled");
+                    sprint.setEnabled(false);
+                    TestSupport.assertFalse(ScriptManager.evaluateTrigger(
+                            res.rules().get(5), TriggerType.ON_HURT, EventContext.EMPTY, null),
+                            "on Sprint false when Sprint disabled");
+                } finally {
+                    sprint.setEnabled(origSprint);
+                }
+            });
         });
 
         TestSupport.test("runtime .oc 2.0 dispatch, cooldowns, module actions, persistence, and Panic block", () -> {

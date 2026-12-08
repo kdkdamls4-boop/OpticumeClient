@@ -9,17 +9,21 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
 
 /**
- * Ported from Skycore (InterpolateF5Module) + Circular Front-F5 Orbit:
+ * Ported from Skycore (InterpolateF5Module) + Circular Front-F5 Orbit + Spring 3D mode:
  * - Smooth third-person (F5) camera zoom-out transition & configurable camera distance
  * - Circular 180-degree orbit animation around the player when switching to Front F5 (Left or Right side)
- * - Camera Stabilization (smooth inertial camera rotation) & smooth jump/sneak vertical offset
+ * - Camera Stabilization (smooth inertial camera rotation) & FirstPerson Smooth option
+ * - Spring 3D spatial camera lag following player movement
  * - NoCameraClip (camera passes through walls)
  */
 public class InterpolateF5Module extends Module {
     private static InterpolateF5Module instance;
 
+    private final ModeSetting cameraMode;
+    private final NumberSetting springPosSmooth;
     private final NumberSetting distanceSetting;
     private final NumberSetting switchSmoothSetting;
     private final BooleanSetting frontOrbitSetting;
@@ -28,6 +32,7 @@ public class InterpolateF5Module extends Module {
     private final BooleanSetting verticalSmoothSetting;
     private final BooleanSetting stabilizationSetting;
     private final NumberSetting stabilizationSpeedSetting;
+    private final BooleanSetting firstPersonSmoothSetting;
     private final BooleanSetting noClipSetting;
 
     private float prevDistance;
@@ -40,14 +45,28 @@ public class InterpolateF5Module extends Module {
     private float currentYaw;
     private float prevPitch;
     private float currentPitch;
+    private double prevCamX, prevCamY, prevCamZ;
+    private double currCamX, currCamY, currCamZ;
+    private boolean springPosValid = false;
     private boolean wasThirdPerson;
     private boolean switchAnimating;
     private boolean needsInit = true;
 
     public InterpolateF5Module() {
-        super("InterpolateF5", "Плавный F5, круговой облёт камеры перед лицом (слева/справа) и стабилизация камеры", Category.VISUALS);
+        super("InterpolateF5", "Плавный F5, круговой облёт, Spring 3D слежение и стабилизация камеры", Category.VISUALS);
         instance = this;
 
+        this.cameraMode = addSetting(new ModeSetting(
+                "Mode",
+                "Режим сглаживания камеры (Classic или Spring 3D)",
+                "Classic",
+                "Classic", "Spring 3D"
+        ));
+        this.springPosSmooth = addSetting((NumberSetting) new NumberSetting(
+                "Position Smooth",
+                "Плавность 3D-следования камеры за игроком",
+                0.22f, 0.04f, 0.75f, 0.01f
+        ).visibleWhen(() -> cameraMode.is("Spring 3D")));
         this.distanceSetting = addSetting(new NumberSetting(
                 "Distance",
                 "Дистанция камеры от 3-го лица",
@@ -88,7 +107,13 @@ public class InterpolateF5Module extends Module {
                 "Stabilization Speed",
                 "Скорость доводки стабилизации камеры",
                 0.28f, 0.05f, 0.85f, 0.01f
-        ).visibleWhen(stabilizationSetting::isEnabled));
+        ));
+        this.firstPersonSmoothSetting = addSetting(new BooleanSetting(
+                "FirstPerson Smooth",
+                "Плавная кинематографичная стабилизация поворота от 1-го лица",
+                false
+        ));
+        this.stabilizationSpeedSetting.visibleWhen(() -> stabilizationSetting.isEnabled() || firstPersonSmoothSetting.isEnabled());
         this.noClipSetting = addSetting(new BooleanSetting(
                 "No Camera Clip",
                 "Позволяет камере от 3-го лица проходить сквозь стены и блоки",
@@ -117,6 +142,7 @@ public class InterpolateF5Module extends Module {
     @Override
     public void onDisable() {
         this.needsInit = true;
+        this.springPosValid = false;
         this.wasThirdPerson = false;
         this.switchAnimating = false;
         this.currentDistance = 0.0f;
@@ -138,14 +164,26 @@ public class InterpolateF5Module extends Module {
             }
             if (!thirdPerson && this.wasThirdPerson) {
                 this.needsInit = true;
+                this.springPosValid = false;
                 this.switchAnimating = false;
             }
             this.wasThirdPerson = thirdPerson;
             if (thirdPerson) {
                 this.updateCamera(mc.player, cameraType.isMirrored());
+            } else if (firstPersonSmoothSetting.isEnabled()) {
+                if (this.needsInit) {
+                    this.initCamera(false, false);
+                } else {
+                    this.prevYaw = this.currentYaw;
+                    this.prevPitch = this.currentPitch;
+                    float rotSpeed = stabilizationSpeedSetting.getFloatValue();
+                    this.currentYaw += Mth.wrapDegrees(mc.player.getYRot() - this.currentYaw) * rotSpeed;
+                    this.currentPitch = Mth.clamp(this.currentPitch + (mc.player.getXRot() - this.currentPitch) * rotSpeed, -90.0f, 90.0f);
+                }
             }
         } else {
             this.needsInit = true;
+            this.springPosValid = false;
             this.wasThirdPerson = false;
         }
     }
@@ -173,6 +211,14 @@ public class InterpolateF5Module extends Module {
         this.currentOrbitAngle = startOrbit;
         this.prevHeightOffset = 0.0f;
         this.heightOffset = 0.0f;
+        Vec3 eye = player.getEyePosition();
+        this.prevCamX = eye.x;
+        this.prevCamY = eye.y;
+        this.prevCamZ = eye.z;
+        this.currCamX = eye.x;
+        this.currCamY = eye.y;
+        this.currCamZ = eye.z;
+        this.springPosValid = true;
         this.switchAnimating = animateSwitch;
         this.needsInit = false;
     }
@@ -223,6 +269,25 @@ public class InterpolateF5Module extends Module {
             }
         }
         this.heightOffset += (targetHeight - this.heightOffset) * 0.15f;
+
+        Vec3 targetEye = player.getEyePosition();
+        if (!springPosValid || targetEye.distanceToSqr(currCamX, currCamY, currCamZ) > 36.0) {
+            this.prevCamX = targetEye.x;
+            this.prevCamY = targetEye.y;
+            this.prevCamZ = targetEye.z;
+            this.currCamX = targetEye.x;
+            this.currCamY = targetEye.y;
+            this.currCamZ = targetEye.z;
+            this.springPosValid = true;
+        } else {
+            this.prevCamX = this.currCamX;
+            this.prevCamY = this.currCamY;
+            this.prevCamZ = this.currCamZ;
+            double posAlpha = springPosSmooth.getValue();
+            this.currCamX += (targetEye.x - this.currCamX) * posAlpha;
+            this.currCamY += (targetEye.y - this.currCamY) * posAlpha;
+            this.currCamZ += (targetEye.z - this.currCamZ) * posAlpha;
+        }
     }
 
     private void ensureInitialized() {
@@ -277,5 +342,30 @@ public class InterpolateF5Module extends Module {
 
     public boolean isNoClip() {
         return isEnabled() && noClipSetting.isEnabled();
+    }
+
+    public boolean isSpring3DMode() {
+        return isEnabled() && cameraMode.is("Spring 3D") && springPosValid;
+    }
+
+    public Vec3 getInterpolatedSpringPos(Vec3 targetPos, float partialTick) {
+        if (!springPosValid) return targetPos;
+        float t = Mth.clamp(partialTick, 0.0f, 1.0f);
+        double ix = Mth.lerp(t, prevCamX, currCamX);
+        double iy = Mth.lerp(t, prevCamY, currCamY);
+        double iz = Mth.lerp(t, prevCamZ, currCamZ);
+        if (targetPos != null && targetPos.distanceToSqr(ix, iy, iz) > 36.0) {
+            return targetPos;
+        }
+        return new Vec3(ix, iy, iz);
+    }
+
+    public boolean isFirstPersonSmooth() {
+        return isEnabled() && firstPersonSmoothSetting.isEnabled() && !needsInit;
+    }
+
+    @Override
+    public String getDisplaySuffix() {
+        return cameraMode.getMode();
     }
 }

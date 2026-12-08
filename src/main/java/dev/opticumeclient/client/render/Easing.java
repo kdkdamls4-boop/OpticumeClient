@@ -27,6 +27,26 @@ public enum Easing {
             return 1.0f - inv * inv * inv * inv;
         }
     },
+    EASE_OUT_QUINT {
+        @Override
+        public float apply(float x) {
+            float inv = 1.0f - x;
+            float inv2 = inv * inv;
+            return 1.0f - inv2 * inv2 * inv;
+        }
+    },
+    EASE_IN_OUT_QUINT {
+        @Override
+        public float apply(float x) {
+            if (x < 0.5f) {
+                float x2 = x * x;
+                return 16.0f * x2 * x2 * x;
+            }
+            float t = -2.0f * x + 2.0f;
+            float t2 = t * t;
+            return 1.0f - (t2 * t2 * t) * 0.5f;
+        }
+    },
     EASE_IN_OUT_CUBIC {
         @Override
         public float apply(float x) {

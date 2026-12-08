@@ -5,11 +5,17 @@ import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.bots.IBotListener;
 import dev.opticumeclient.client.command.CommandManager;
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.combat.FakeLagModule;
 import dev.opticumeclient.client.modules.movement.VelocityModule;
+import dev.opticumeclient.client.modules.other.AntiCheatDetectModule;
 import dev.opticumeclient.client.modules.other.AuctionHelperModule;
 import dev.opticumeclient.client.modules.other.AutoAcceptModule;
+import dev.opticumeclient.client.modules.other.AutoDisableModule;
+import dev.opticumeclient.client.modules.other.FlagCheckModule;
+import dev.opticumeclient.client.modules.other.NoRotateSetModule;
 import dev.opticumeclient.client.modules.visuals.KillEffectModule;
 import dev.opticumeclient.client.modules.visuals.PopChamsModule;
+import dev.opticumeclient.client.modules.visuals.TotemEffectModule;
 import dev.opticumeclient.client.script.ScriptManager;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -20,12 +26,16 @@ import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
+import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
@@ -34,6 +44,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Environment(EnvType.CLIENT)
 @Mixin(ClientPacketListener.class)
 public abstract class ClientPacketListenerMixin {
+
+    @Unique private double opticume$preTpX;
+    @Unique private double opticume$preTpY;
+    @Unique private double opticume$preTpZ;
+    @Unique private boolean opticume$hasPreTp;
 
     @Redirect(
             method = "*",
@@ -149,6 +164,10 @@ public abstract class ClientPacketListenerMixin {
             if (pop != null && pop.isEnabled()) {
                 pop.onTotemPop(entity);
             }
+            TotemEffectModule totemFx = TotemEffectModule.getInstance();
+            if (totemFx != null && totemFx.isEnabled()) {
+                totemFx.onTotemPop(entity);
+            }
         }
 
         // 2. Entity Death (3)
@@ -189,7 +208,74 @@ public abstract class ClientPacketListenerMixin {
             Entity attacker = packet.sourceCauseId() > 0 ? mc.level.getEntity(packet.sourceCauseId()) : null;
             String attackerName = attacker != null && attacker.getName() != null ? attacker.getName().getString() : "";
             sm.onHurt(source, attackerName);
+            FakeLagModule fakeLag = FakeLagModule.getInstance();
+            if (fakeLag != null && fakeLag.isEnabled()) {
+                fakeLag.onHurt();
+            }
         }
+    }
+
+    @Inject(
+            method = "handleMovePlayer",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
+    )
+    private void opticume$beforeHandleMovePlayer(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            NoRotateSetModule nrs = NoRotateSetModule.getInstance();
+            if (nrs != null && nrs.isEnabled()) {
+                nrs.beforeServerMovePlayer(mc.player);
+            }
+            this.opticume$preTpX = mc.player.getX();
+            this.opticume$preTpY = mc.player.getY();
+            this.opticume$preTpZ = mc.player.getZ();
+            this.opticume$hasPreTp = true;
+        } else {
+            this.opticume$hasPreTp = false;
+        }
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At("RETURN"))
+    private void opticume$afterHandleMovePlayer(ClientboundPlayerPositionPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive()) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) {
+            NoRotateSetModule nrs = NoRotateSetModule.getInstance();
+            if (nrs != null && nrs.isEnabled()) {
+                nrs.afterServerMovePlayer(mc.player);
+            }
+            if (this.opticume$hasPreTp) {
+                this.opticume$hasPreTp = false;
+                FlagCheckModule fc = FlagCheckModule.getInstance();
+                if (fc != null) {
+                    fc.onSetbackPacket(this.opticume$preTpX, this.opticume$preTpY, this.opticume$preTpZ);
+                }
+            }
+        }
+    }
+
+    @Inject(
+            method = "handleLogin",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
+    )
+    private void opticume$onHandleLogin(ClientboundLoginPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive()) return;
+        FlagCheckModule fc = FlagCheckModule.getInstance();
+        if (fc != null) fc.onWorldReset();
+        AntiCheatDetectModule ac = AntiCheatDetectModule.getInstance();
+        if (ac != null) ac.onServerReset();
+    }
+
+    @Inject(
+            method = "handleRespawn",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
+    )
+    private void opticume$onHandleRespawn(ClientboundRespawnPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive()) return;
+        FlagCheckModule fc = FlagCheckModule.getInstance();
+        if (fc != null) fc.onWorldReset();
+        AutoDisableModule.onWorldChange();
     }
 
     @Inject(

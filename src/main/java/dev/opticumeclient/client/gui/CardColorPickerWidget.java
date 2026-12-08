@@ -25,7 +25,8 @@ final class CardColorPickerWidget {
             float labelScale,
             int accent,
             float alpha,
-            boolean expanded
+            boolean expanded,
+            float expandAnim
     ) {
         float swatchW = 20.0f;
         float swatchH = 12.0f;
@@ -68,11 +69,26 @@ final class CardColorPickerWidget {
                 0.0f, 0.0f, Math.round(swatchW), Math.round(swatchH), 128, 16,
                 ColorUtils.rgba(255, 255, 255, Math.round(255 * alpha)));
         Render2DHelper.drawRect(context, swatchX, topY, swatchW, swatchH, ColorUtils.withAlphaFactor(liveColor, alpha));
+        int outlineCol = ColorUtils.interpolateColor(SystemTheme.border(), accent, expanded ? Math.max(0.5f, expandAnim) : expandAnim);
         Render2DHelper.drawRoundedOutlineFloat(context, swatchX, topY, swatchW, swatchH, 3.0f, 0.9f,
-                ColorUtils.withAlphaFactor(expanded ? accent : SystemTheme.border(), alpha));
+                ColorUtils.withAlphaFactor(outlineCol, alpha));
 
-        if (expanded) {
-            renderInlinePicker(context, cs, sx, sy + 19.0f, sw, accent, alpha);
+        if (expandAnim > 0.01f) {
+            float pickerAlpha = alpha * Mth.clamp(expandAnim, 0.0f, 1.0f);
+            float slideY = (1.0f - expandAnim) * -4.0f;
+            boolean clip = expandAnim < 0.995f;
+            if (clip) {
+                int scY1 = Math.round(sy + 18.0f);
+                int scY2 = Math.max(scY1, Math.round(sy + 18.0f + 106.0f * expandAnim + 1.0f));
+                context.enableScissor(Math.round(sx - 1.0f), scY1, Math.round(sx + sw + 1.0f), scY2);
+            }
+            try {
+                renderInlinePicker(context, cs, sx, sy + 19.0f + slideY, sw, accent, pickerAlpha);
+            } finally {
+                if (clip) {
+                    context.disableScissor();
+                }
+            }
         }
     }
 
@@ -152,7 +168,7 @@ final class CardColorPickerWidget {
             card.toggleExpandedColorPicker(cs);
             return true;
         }
-        if (card.isColorPickerExpanded(cs)) {
+        if (card.isColorPickerExpanded(cs) && card.getSubExpandAnim(cs) > 0.5f) {
             float py = sy + 19.0f;
             float svH = 56.0f;
             float hueY = py + svH + 5.5f;

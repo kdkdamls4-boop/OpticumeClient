@@ -40,6 +40,7 @@ public class FireworkESPModule extends Module {
     private final ColorSetting color = new ColorSetting("Color", "Цвет подсветки (THM = цвет темы)", 0xFF38BDF8, true);
 
     private final Map<Integer, Deque<Vec3>> rocketTrails = new HashMap<>();
+    private final float[] projPoint = new float[3];
 
     public FireworkESPModule() {
         super("FireworkESP", "Подсветка и траектория летящих фейерверков", Category.VISUALS);
@@ -139,16 +140,18 @@ public class FireworkESPModule extends Module {
 
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof FireworkRocketEntity rocket)) continue;
-            Vec3 p = Render3DHelper.getLerpedPos(rocket, tickDelta).add(0.0, 0.35, 0.0);
-            float[] screen = Render3DHelper.worldToScreen(p);
-            if (screen == null || screen[0] < 0 || screen[0] > sw || screen[1] < 0 || screen[1] > sh) continue;
+            double lx = net.minecraft.util.Mth.lerp(tickDelta, rocket.xOld, rocket.getX());
+            double ly = net.minecraft.util.Mth.lerp(tickDelta, rocket.yOld, rocket.getY()) + 0.35;
+            double lz = net.minecraft.util.Mth.lerp(tickDelta, rocket.zOld, rocket.getZ());
+            if (!Render3DHelper.worldToScreen(lx, ly, lz, projPoint)
+                    || projPoint[0] < 0 || projPoint[0] > sw || projPoint[1] < 0 || projPoint[1] > sh) continue;
 
             String label = String.format(Locale.US, "Firework %.0fm", mc.player.distanceTo(rocket));
             float tw = Render2DHelper.getTextWidth(label, 0.70f);
             float pw = tw + 8.0f;
             float ph = 12.0f;
-            Render2DHelper.drawRoundedRectFloat(context, screen[0] - pw * 0.5f, screen[1] - ph * 0.5f, pw, ph, 2.5f, 0xB80B0C15);
-            Render2DHelper.drawScaledText(context, label, screen[0] - tw * 0.5f, screen[1] - 3.5f, baseCol, 0.70f, true);
+            Render2DHelper.drawRoundedRectFloat(context, projPoint[0] - pw * 0.5f, projPoint[1] - ph * 0.5f, pw, ph, 2.5f, 0xB80B0C15);
+            Render2DHelper.drawScaledText(context, label, projPoint[0] - tw * 0.5f, projPoint[1] - 3.5f, baseCol, 0.70f, true);
         }
     }
 }

@@ -51,6 +51,7 @@ public class ObjectInfoModule extends Module {
     private final NumberSetting scale = new NumberSetting("Scale", "Масштаб 2D-таймеров", 1.0, 0.6, 1.6, 0.05);
 
     private final List<TrackedZone> zones = new ArrayList<>();
+    private final float[] projPoint = new float[3];
     private int lastUseCooldownId = -1;
 
     public ObjectInfoModule() {
@@ -184,16 +185,17 @@ public class ObjectInfoModule extends Module {
         while (it.hasNext()) {
             TrackedZone z = it.next();
             if (z.expired(now)) continue;
-            float[] screen = Render3DHelper.worldToScreen(z.pos().add(0.0, 2.35, 0.0));
-            if (screen == null || screen[0] < 0 || screen[0] > sw || screen[1] < 0 || screen[1] > sh) continue;
+            Vec3 zp = z.pos();
+            if (!Render3DHelper.worldToScreen(zp.x, zp.y + 2.35, zp.z, projPoint)
+                    || projPoint[0] < 0 || projPoint[0] > sw || projPoint[1] < 0 || projPoint[1] > sh) continue;
 
             float rem = z.remainingSec(now);
             String text = z.title() + " §f" + String.format(Locale.US, "%.1fs", rem);
             float tw = Render2DHelper.getTextWidth(text, 0.75f * sc);
             float pw = tw + 12.0f * sc;
             float ph = 15.0f * sc;
-            float px = screen[0] - pw * 0.5f;
-            float py = screen[1] - ph * 0.5f;
+            float px = projPoint[0] - pw * 0.5f;
+            float py = projPoint[1] - ph * 0.5f;
 
             Render2DHelper.drawRoundedRectFloat(context, px, py, pw, ph, 3.5f * sc, 0xCC0C0E17);
             Render2DHelper.drawRoundedOutlineFloat(context, px, py, pw, ph, 3.5f * sc, 0.8f, ColorUtils.withAlpha(z.color(), 180));

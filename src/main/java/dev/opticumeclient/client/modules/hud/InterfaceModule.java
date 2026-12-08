@@ -8,6 +8,9 @@ import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 /**
  * Desire-style {@code Interface} module controlling HUD panel rendering:
  * - Switch between real Kawase Liquid Glass backdrop blur and solid Relic panels globally or per-widget
@@ -31,6 +34,7 @@ public class InterfaceModule extends Module {
     private final NumberSetting blurOffset = new NumberSetting("BlurRadius", "Радиус размытия жидкого стекла",
             2.0, 0.5, 4.0, 0.25);
     private final BooleanSetting rightClickMenu = new BooleanSetting("WidgetMenu", "ПКМ по виджету в чате открывает настройки фона", true);
+    private final Map<String, String> widgetBgCache = new ConcurrentHashMap<>();
 
     public InterfaceModule() {
         super("Interface", "Настройка стиля HUD: Жидкое стекло, углы скругления, блюр и оформление", Category.HUD);
@@ -64,8 +68,7 @@ public class InterfaceModule extends Module {
 
     public boolean isEffectiveLiquidGlass(String widgetName) {
         if (widgetName != null && !widgetName.isBlank()) {
-            String key = "hudBg_" + widgetName;
-            String saved = MenuConfigStore.getString(key, "global");
+            String saved = getWidgetBgOverride(widgetName);
             if ("glass".equals(saved)) return true;
             if ("solid".equals(saved)) return false;
         }
@@ -74,12 +77,25 @@ public class InterfaceModule extends Module {
 
     public void setWidgetBgOverride(String widgetName, String mode) {
         if (widgetName == null || widgetName.isBlank()) return;
-        MenuConfigStore.save(obj -> obj.addProperty("hudBg_" + widgetName, mode));
+        String resolved = mode != null ? mode : "global";
+        widgetBgCache.put(widgetName, resolved);
+        MenuConfigStore.save(obj -> obj.addProperty("hudBg_" + widgetName, resolved));
     }
 
     public String getWidgetBgOverride(String widgetName) {
         if (widgetName == null || widgetName.isBlank()) return "global";
-        return MenuConfigStore.getString("hudBg_" + widgetName, "global");
+        return widgetBgCache.computeIfAbsent(widgetName,
+                name -> MenuConfigStore.getString("hudBg_" + name, "global"));
+    }
+
+    public void invalidateBgOverridesCache() {
+        widgetBgCache.clear();
+    }
+
+    public static void invalidateCacheIfLoaded() {
+        if (instance != null) {
+            instance.invalidateBgOverridesCache();
+        }
     }
 
     public boolean isRelicDesign() {

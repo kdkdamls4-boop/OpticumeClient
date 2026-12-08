@@ -5,6 +5,7 @@ import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
+import dev.opticumeclient.client.setting.NumberSetting;
 
 public class SprintModule extends Module {
     private static SprintModule INSTANCE;
@@ -14,6 +15,12 @@ public class SprintModule extends Module {
     private final BooleanSetting checkHunger = new BooleanSetting("Hunger", "Не бежать при низком уровне еды (<= 6)", true);
     private final BooleanSetting checkCollision = new BooleanSetting("Collision", "Останавливать спринт при утыкании в стену", true);
     private final BooleanSetting keepSprint = new BooleanSetting("KeepSprint", "Сохранять спринт и скорость при ударе по цели", true);
+    private final NumberSetting keepSprintMotion = (NumberSetting) new NumberSetting("KeepSprintMotion", "Множитель сохранения скорости при ударе", 1.0, 0.6, 1.0, 0.02)
+            .visibleWhen(keepSprint::isEnabled);
+    private final NumberSetting keepSprintChance = (NumberSetting) new NumberSetting("KeepSprintChance", "Шанс сохранения спринта при ударе (%)", 100.0, 10.0, 100.0, 5.0)
+            .visibleWhen(keepSprint::isEnabled);
+    private final BooleanSetting keepSprintAirOnly = (BooleanSetting) new BooleanSetting("KeepSprintAirOnly", "Сохранять спринт только в воздухе", false)
+            .visibleWhen(keepSprint::isEnabled);
 
     public SprintModule() {
         super("Sprint", "Автоматический бег с поддержкой Omni-Sprint и KeepSprint", Category.MOVEMENT);
@@ -22,6 +29,9 @@ public class SprintModule extends Module {
         addSetting(checkHunger);
         addSetting(checkCollision);
         addSetting(keepSprint);
+        addSetting(keepSprintMotion);
+        addSetting(keepSprintChance);
+        addSetting(keepSprintAirOnly);
         INSTANCE = this;
         setEnabled(true);
     }
@@ -93,5 +103,17 @@ public class SprintModule extends Module {
 
     public boolean isKeepSprint() {
         return isEnabled() && keepSprint.isEnabled();
+    }
+
+    public boolean shouldApplyKeepSprint(boolean inAir) {
+        if (!isKeepSprint()) return false;
+        if (keepSprintAirOnly.isEnabled() && !inAir) return false;
+        int chance = keepSprintChance.getIntValue();
+        if (chance >= 100) return true;
+        return java.util.concurrent.ThreadLocalRandom.current().nextInt(100) < chance;
+    }
+
+    public double getKeepSprintMotionFactor() {
+        return keepSprintMotion.getValue();
     }
 }

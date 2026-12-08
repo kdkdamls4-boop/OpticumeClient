@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Desire-inspired AutoBuy Catalog & Presets page integrated directly inside {@link ClickGuiScreen}.
@@ -109,6 +110,22 @@ public final class AutoBuyPage {
     private final Map<Section, float[]> sectionAnims = new EnumMap<>(Section.class);
     private final Map<Section, Integer> counts = new EnumMap<>(Section.class);
     private final List<ItemEntry> shown = new ArrayList<>();
+    private final List<Section> cachedVisibleSections = new ArrayList<>();
+    private final String[] cachedSectionCountStrings = new String[Section.values().length];
+
+    private boolean viewDirty = true;
+    private long lastConfigRevision = -1L;
+    private List<ItemEntry> lastEntriesRef = null;
+    private Section lastCollectedSection = null;
+    private FilterMode lastCollectedFilter = null;
+    private String lastCollectedQuery = null;
+    private int cachedTotalEntries = 0;
+    private int cachedEnabledEntries = 0;
+    private String cachedActiveFrac = "0 / 0";
+    private long lastProfitVal = Long.MIN_VALUE;
+    private String cachedProfitTxt = "+0";
+    private long lastSpentVal = Long.MIN_VALUE;
+    private String cachedSpentTxt = "Потр: 0";
 
     private ItemEntry editingItem = null;
     private String priceBuffer = "";
@@ -123,10 +140,12 @@ public final class AutoBuyPage {
         AutoBuyConfig.ensureLoaded();
         if (ItemDatabase.LIST.isEmpty()) {
             ItemDatabase.reload();
+            viewDirty = true;
         }
         if (AutoBuyConfig.cfg().entries.isEmpty()) {
             AutoBuyConfig.cfg().reconcileWithDatabase();
             AutoBuyConfig.save();
+            viewDirty = true;
         }
     }
 
@@ -153,7 +172,7 @@ public final class AutoBuyPage {
         lastH = h;
 
         scroll += (targetScroll - scroll) * (1.0f - (float) Math.exp(-16.0f * dt));
-        collect();
+        ensureCollected();
 
         float pad = 8.0f;
         float ix = x + pad;
@@ -213,7 +232,8 @@ public final class AutoBuyPage {
             Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(s.label, 0.68f, w - 42.0f),
                     x + 17.5f, ry + 5.0f, SystemTheme.fade(textCol, alpha), 0.68f, false);
 
-            String cnt = String.valueOf(counts.getOrDefault(s, 0));
+            String cnt = cachedSectionCountStrings[s.ordinal()];
+            if (cnt == null) cnt = "0";
             float cw = Math.max(14.0f, Render2DHelper.getTextWidth(cnt, 0.60f) + 6.0f);
             float cx = x + w - cw - 3.5f;
             Render2DHelper.drawRoundedRectFloat(context, cx, ry + 3.5f, cw, 10.0f, 3.0f,
@@ -226,11 +246,8 @@ public final class AutoBuyPage {
 
         // Bottom active summary + stats
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
-        int total = cfg.entries.size();
-        int enabled = 0;
-        for (ItemEntry e : cfg.entries) {
-            if (e != null && e.enabled) enabled++;
-        }
+        int total = cachedTotalEntries;
+        int enabled = cachedEnabledEntries;
 
         float boxH = 44.0f;
         float by = y + h - boxH;
@@ -241,7 +258,7 @@ public final class AutoBuyPage {
 
         Render2DHelper.drawScaledText(context, "Активно", x + 6.0f, by + 5.5f,
                 SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.64f, false);
-        String frac = enabled + " / " + total;
+        String frac = cachedActiveFrac;
         float fw = Render2DHelper.getTextWidth(frac, 0.64f);
         Render2DHelper.drawScaledText(context, frac, x + w - fw - 6.0f, by + 5.5f,
                 SystemTheme.fade(SystemTheme.foreground(), alpha), 0.64f, false);
@@ -256,7 +273,11 @@ public final class AutoBuyPage {
         }
 
         long profit = cfg.totalEarned - cfg.totalSpent;
-        String profitTxt = (profit >= 0 ? "+" : "") + AutoBuyReport.formatMoney(profit);
+        if (profit != lastProfitVal) {
+            lastProfitVal = profit;
+            cachedProfitTxt = (profit >= 0 ? "+" : "") + AutoBuyReport.formatMoney(profit);
+        }
+        String profitTxt = cachedProfitTxt;
         Render2DHelper.drawScaledText(context, "Профит:", x + 6.0f, by + 23.0f,
                 SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.62f, false);
         float pw = Render2DHelper.getTextWidth(profitTxt, 0.62f);
@@ -264,8 +285,11 @@ public final class AutoBuyPage {
         Render2DHelper.drawScaledText(context, profitTxt, x + w - pw - 6.0f, by + 23.0f,
                 ColorUtils.withAlphaFactor(profCol, alpha), 0.62f, false);
 
-        String ioTxt = "Потр: " + AutoBuyReport.formatMoney(cfg.totalSpent);
-        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(ioTxt, 0.58f, w - 12.0f),
+        if (cfg.totalSpent != lastSpentVal) {
+            lastSpentVal = cfg.totalSpent;
+            cachedSpentTxt = "Потр: " + AutoBuyReport.formatMoney(cfg.totalSpent);
+        }
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(cachedSpentTxt, 0.58f, w - 12.0f),
                 x + 6.0f, by + 33.0f, SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.85f), 0.58f, false);
     }
 
@@ -566,7 +590,7 @@ public final class AutoBuyPage {
     public boolean mouseClicked(double mx, double my, int button) {
         if (button != 0 && button != 1) return false;
         refresh();
-        collect();
+        ensureCollected();
 
         float pad = 8.0f;
         float ix = lastX + pad;
@@ -586,6 +610,7 @@ public final class AutoBuyPage {
                 unfocus();
                 if (section != sections.get(i)) {
                     section = sections.get(i);
+                    viewDirty = true;
                     resetScroll();
                 }
                 return true;
@@ -630,7 +655,10 @@ public final class AutoBuyPage {
         }
         if (isInside(mx, my, mainX, iy + 1.0f, searchW, topBarH - 2.0f)) {
             stopEditing();
-            if (button == 1) searchQuery = "";
+            if (button == 1 && !searchQuery.isEmpty()) {
+                searchQuery = "";
+                viewDirty = true;
+            }
             searchFocused = true;
             return true;
         }
@@ -643,7 +671,10 @@ public final class AutoBuyPage {
             float sx = mainX + 2.0f + mode.ordinal() * segW;
             if (isInside(mx, my, sx, secBarY + 2.0f, segW, secBarH - 4.0f)) {
                 unfocus();
-                filter = mode;
+                if (filter != mode) {
+                    filter = mode;
+                    viewDirty = true;
+                }
                 resetScroll();
                 return true;
             }
@@ -657,6 +688,7 @@ public final class AutoBuyPage {
             if (isInside(mx, my, px, secBarY, pw, secBarH)) {
                 unfocus();
                 AutoBuyPresets.apply(p);
+                viewDirty = true;
                 resetScroll();
                 return true;
             }
@@ -714,6 +746,7 @@ public final class AutoBuyPage {
                 if (my < fy) {
                     unfocus();
                     entry.enabled = !entry.enabled;
+                    viewDirty = true;
                     AutoBuyConfig.save();
                     return true;
                 }
@@ -734,6 +767,7 @@ public final class AutoBuyPage {
         if (searchFocused) {
             if (key == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
                 searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
+                viewDirty = true;
                 resetScroll();
                 return true;
             }
@@ -762,6 +796,7 @@ public final class AutoBuyPage {
             char c = ch.charAt(0);
             if (c >= ' ' && c != 127 && searchQuery.length() < 40) {
                 searchQuery += c;
+                viewDirty = true;
                 resetScroll();
             }
             return true;
@@ -781,30 +816,66 @@ public final class AutoBuyPage {
         return true;
     }
 
-    private void collect() {
+    private void ensureCollected() {
+        AutoBuyConfig cfg = AutoBuyConfig.cfg();
+        long rev = AutoBuyConfig.getRevision();
+        if (!viewDirty
+                && rev == lastConfigRevision
+                && cfg.entries == lastEntriesRef
+                && section == lastCollectedSection
+                && filter == lastCollectedFilter
+                && Objects.equals(searchQuery, lastCollectedQuery)) {
+            return;
+        }
+        collect(cfg, rev);
+    }
+
+    private void collect(AutoBuyConfig cfg, long rev) {
         shown.clear();
         counts.clear();
-        for (Section s : Section.values()) counts.put(s, 0);
+        cachedVisibleSections.clear();
+        Section[] allSections = Section.values();
+        int[] sectionCounts = new int[allSections.length];
+        int[] sectionTotals = new int[allSections.length];
+        int totalEntries = 0;
+        int enabledEntries = 0;
+
         String q = searchQuery.trim().toLowerCase(Locale.ROOT);
-        for (ItemEntry e : AutoBuyConfig.cfg().entries) {
-            if (e == null || !matchesQuery(e, q) || !matchesFilter(e)) continue;
+        for (ItemEntry e : cfg.entries) {
+            if (e == null) continue;
+            totalEntries++;
+            if (e.enabled) enabledEntries++;
             Section s = Section.of(e);
-            counts.merge(Section.ALL, 1, Integer::sum);
-            counts.merge(s, 1, Integer::sum);
+            sectionTotals[s.ordinal()]++;
+
+            if (!matchesQuery(e, q) || !matchesFilter(e)) continue;
+            sectionCounts[Section.ALL.ordinal()]++;
+            sectionCounts[s.ordinal()]++;
             if (section == Section.ALL || section == s) shown.add(e);
         }
+
+        for (Section s : allSections) {
+            int cnt = sectionCounts[s.ordinal()];
+            counts.put(s, cnt);
+            cachedSectionCountStrings[s.ordinal()] = String.valueOf(cnt);
+            if (s == Section.ALL || sectionTotals[s.ordinal()] > 0 || s == section) {
+                cachedVisibleSections.add(s);
+            }
+        }
+        cachedTotalEntries = totalEntries;
+        cachedEnabledEntries = enabledEntries;
+        cachedActiveFrac = enabledEntries + " / " + totalEntries;
+
+        lastConfigRevision = rev;
+        lastEntriesRef = cfg.entries;
+        lastCollectedSection = section;
+        lastCollectedFilter = filter;
+        lastCollectedQuery = searchQuery;
+        viewDirty = false;
     }
 
     private List<Section> visibleSections() {
-        List<Section> list = new ArrayList<>();
-        int[] total = new int[Section.values().length];
-        for (ItemEntry e : AutoBuyConfig.cfg().entries) {
-            if (e != null) total[Section.of(e).ordinal()]++;
-        }
-        for (Section s : Section.values()) {
-            if (s == Section.ALL || total[s.ordinal()] > 0 || s == section) list.add(s);
-        }
-        return list;
+        return cachedVisibleSections;
     }
 
     private static boolean matchesQuery(ItemEntry e, String q) {
@@ -824,6 +895,7 @@ public final class AutoBuyPage {
         for (ItemEntry e : new ArrayList<>(shown)) {
             e.enabled = enabled;
         }
+        viewDirty = true;
         AutoBuyConfig.save();
     }
 

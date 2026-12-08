@@ -3,6 +3,7 @@ package dev.opticumeclient.client.hud;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.visuals.CustomFontModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
@@ -12,16 +13,32 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 /**
  * Draggable ArrayList displaying active modules sorted by width with gradient accents.
  */
 public class ArrayListHud extends Module {
+    private static final float LIST_SCALE = 0.82f;
+
     private static final class RowHolder {
         float pillX, pillY, pillW, rowH, anim, nameW;
         int waveColor, alpha255;
-        String name, suffix;
+        String name, spaceSuffix;
+    }
+
+    private static final class CachedModuleText {
+        String lastName;
+        String lastSuffix;
+        String spaceSuffix;
+        String lastFontStyle;
+        float lastFontScale = Float.NaN;
+        float nameW;
+        float suffixW;
+        float fullW;
     }
 
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 830.0, 0.0, 1920.0, 1.0);
@@ -32,7 +49,14 @@ public class ArrayListHud extends Module {
     private final HudManager.DraggableWidget dragWidget;
     private final List<Module> visibleModules = new ArrayList<>();
     private final List<RowHolder> rowHolders = new ArrayList<>();
+    private final Map<Module, CachedModuleText> textCache = new IdentityHashMap<>();
     private int rowCount = 0;
+    private int lastHiddenCount = -1;
+    private String cachedMoreText = "";
+    private float cachedMoreW = 0.0f;
+    private String lastMoreFontStyle;
+    private float lastMoreFontScale = Float.NaN;
+    private final Comparator<Module> widthComparator = (a, b) -> Float.compare(getCachedFullW(b), getCachedFullW(a));
 
     public ArrayListHud() {
         super("ArrayList", "Список активных модулей с волновым градиентом", Category.HUD);
@@ -63,6 +87,34 @@ public class ArrayListHud extends Module {
         return rowHolders.get(idx);
     }
 
+    private CachedModuleText getModuleText(Module m, String fontStyle, float fontScale) {
+        String name = m.getName();
+        String suffix = m.getDisplaySuffix();
+        CachedModuleText cached = textCache.computeIfAbsent(m, k -> new CachedModuleText());
+        if (!Objects.equals(name, cached.lastName)
+                || !Objects.equals(suffix, cached.lastSuffix)
+                || !Objects.equals(fontStyle, cached.lastFontStyle)
+                || fontScale != cached.lastFontScale) {
+            cached.lastName = name;
+            cached.lastSuffix = suffix;
+            cached.lastFontStyle = fontStyle;
+            cached.lastFontScale = fontScale;
+            boolean hasSuffix = suffix != null && !suffix.isEmpty();
+            cached.spaceSuffix = hasSuffix ? (" " + suffix) : null;
+            cached.nameW = Render2DHelper.getTextWidth(name, LIST_SCALE);
+            cached.suffixW = hasSuffix ? Render2DHelper.getTextWidth(cached.spaceSuffix, LIST_SCALE) : 0.0f;
+            cached.fullW = cached.nameW + cached.suffixW;
+        }
+        return cached;
+    }
+
+    private float getCachedFullW(Module m) {
+        CustomFontModule customFont = CustomFontModule.getInstance();
+        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        return getModuleText(m, fontStyle, fontScale).fullW;
+    }
+
     @Override
     public void onTick() {
         if (mc.player == null) return;
@@ -76,12 +128,7 @@ public class ArrayListHud extends Module {
                 visibleModules.add(m);
             }
         }
-        float scale = 0.82f;
-        visibleModules.sort(Comparator.comparingDouble((Module m) -> {
-            String suffix = m.getDisplaySuffix();
-            String full = (suffix != null && !suffix.isEmpty()) ? (m.getName() + " " + suffix) : m.getName();
-            return -Render2DHelper.getTextWidth(full, scale);
-        }));
+        visibleModules.sort(widthComparator);
     }
 
     @Override
@@ -94,7 +141,7 @@ public class ArrayListHud extends Module {
         }
         dragWidget.syncExternalPosition(posX.getFloatValue(), posY.getFloatValue());
 
-        float scale = 0.82f;
+        float scale = LIST_SCALE;
         float x = dragWidget.getX();
         float y = dragWidget.getY();
         float widgetW = dragWidget.getWidth();
@@ -103,6 +150,10 @@ public class ArrayListHud extends Module {
             dragWidget.setBounds(90.0f, 20.0f);
             return;
         }
+
+        CustomFontModule customFont = CustomFontModule.getInstance();
+        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
 
         float curY = y;
         float maxW = 86.0f;
@@ -122,13 +173,8 @@ public class ArrayListHud extends Module {
                 continue;
             }
 
-            String name = m.getName();
-            String suffix = m.getDisplaySuffix();
-            boolean hasSuffix = suffix != null && !suffix.isEmpty();
-
-            float nameW = Render2DHelper.getTextWidth(name, scale);
-            float suffixW = hasSuffix ? Render2DHelper.getTextWidth(" " + suffix, scale) : 0.0f;
-            float pillW = nameW + suffixW + 13.0f;
+            CachedModuleText textInfo = getModuleText(m, fontStyle, fontScale);
+            float pillW = textInfo.fullW + 13.0f;
             if (pillW > maxW) maxW = pillW;
 
             float alignedRightX = x + widgetW;
@@ -146,17 +192,22 @@ public class ArrayListHud extends Module {
             row.waveColor = waveColor;
             row.alpha255 = alpha255;
             row.anim = anim;
-            row.name = name;
-            row.suffix = hasSuffix ? suffix : null;
-            row.nameW = nameW;
+            row.name = textInfo.lastName;
+            row.spaceSuffix = textInfo.spaceSuffix;
+            row.nameW = textInfo.nameW;
 
             curY += rowH * anim;
         }
 
         if (hiddenCount > 0 && curY + rowH <= screenH - 4.0f) {
-            String summary = "+" + hiddenCount + " more";
-            float sumW = Render2DHelper.getTextWidth(summary, scale);
-            float pillW = sumW + 13.0f;
+            if (hiddenCount != lastHiddenCount || !Objects.equals(fontStyle, lastMoreFontStyle) || fontScale != lastMoreFontScale) {
+                lastHiddenCount = hiddenCount;
+                lastMoreFontStyle = fontStyle;
+                lastMoreFontScale = fontScale;
+                cachedMoreText = "+" + hiddenCount + " more";
+                cachedMoreW = Render2DHelper.getTextWidth(cachedMoreText, scale);
+            }
+            float pillW = cachedMoreW + 13.0f;
             if (pillW > maxW) maxW = pillW;
 
             RowHolder moreRow = getHolder(rowCount++);
@@ -167,9 +218,9 @@ public class ArrayListHud extends Module {
             moreRow.waveColor = ThemeManager.getInstance().getAccentColor(rowCount * 18);
             moreRow.alpha255 = 215;
             moreRow.anim = 1.0f;
-            moreRow.name = summary;
-            moreRow.suffix = null;
-            moreRow.nameW = sumW;
+            moreRow.name = cachedMoreText;
+            moreRow.spaceSuffix = null;
+            moreRow.nameW = cachedMoreW;
 
             curY += rowH;
         }
@@ -199,8 +250,8 @@ public class ArrayListHud extends Module {
             RowHolder row = rowHolders.get(i);
             Render2DHelper.drawScaledText(context, row.name, row.pillX + 5.0f, row.pillY + 3.2f,
                     ColorUtils.withAlpha(row.waveColor, row.alpha255), scale, true);
-            if (row.suffix != null) {
-                Render2DHelper.drawScaledText(context, " " + row.suffix, row.pillX + 5.0f + row.nameW, row.pillY + 3.2f,
+            if (row.spaceSuffix != null) {
+                Render2DHelper.drawScaledText(context, row.spaceSuffix, row.pillX + 5.0f + row.nameW, row.pillY + 3.2f,
                         ColorUtils.withAlpha(0xFF9CA3AF, row.alpha255), scale, true);
             }
         }

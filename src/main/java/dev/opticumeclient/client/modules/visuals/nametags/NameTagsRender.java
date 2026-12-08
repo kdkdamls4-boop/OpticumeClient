@@ -58,6 +58,7 @@ public class NameTagsRender {
     private static final EquipmentSlot[] ARMOR_ORDER = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
+    private final float[] projPoint = new float[3];
     private static final EquipmentSlot[] DISPLAY_ORDER = {
             EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
             EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND
@@ -195,17 +196,16 @@ public class NameTagsRender {
         }
         if (!state.hasWorld) return false;
 
-        float[] projected = Render3DHelper.worldToScreen(new Vec3(state.worldX, state.worldY, state.worldZ));
-        if (projected == null) return false;
+        if (!Render3DHelper.worldToScreen(state.worldX, state.worldY, state.worldZ, projPoint)) return false;
 
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         float margin = 64.0f;
-        if (projected[0] < -margin || projected[0] > sw + margin || projected[1] < -margin || projected[1] > sh + margin) {
+        if (projPoint[0] < -margin || projPoint[0] > sw + margin || projPoint[1] < -margin || projPoint[1] > sh + margin) {
             return false;
         }
-        state.screenX = projected[0];
-        state.screenY = projected[1];
+        state.screenX = projPoint[0];
+        state.screenY = projPoint[1];
         return true;
     }
 

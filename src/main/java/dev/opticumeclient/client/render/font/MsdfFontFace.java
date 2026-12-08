@@ -3,6 +3,8 @@ package dev.opticumeclient.client.render.font;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
+import it.unimi.dsi.fastutil.objects.Object2FloatOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
@@ -76,6 +78,9 @@ public final class MsdfFontFace {
         }
     }
 
+    private static final int MAX_WIDTH_CACHE = 2048;
+    private static final int MAX_CACHE_TEXT_LEN = 160;
+
     private final String id;
     private final Identifier textureId;
     private final RenderPipeline pipeline;
@@ -84,7 +89,8 @@ public final class MsdfFontFace {
     private final float descender;
     private final Glyph[] asciiGlyphs = new Glyph[256];
     private final Map<Integer, Glyph> extraGlyphs = new HashMap<>();
-    private final Map<Long, Float> kernings = new HashMap<>();
+    private final Long2FloatOpenHashMap kernings = new Long2FloatOpenHashMap();
+    private final Object2FloatOpenHashMap<String> baseWidthCache = new Object2FloatOpenHashMap<>(256);
 
     public MsdfFontFace(String id, Identifier textureId, RenderPipeline pipeline, MsdfFontData data) {
         this.id = id;
@@ -93,6 +99,8 @@ public final class MsdfFontFace {
         this.lineHeight = data.metrics.lineHeight();
         this.ascender = data.metrics.ascender();
         this.descender = data.metrics.descender();
+        this.kernings.defaultReturnValue(0.0f);
+        this.baseWidthCache.defaultReturnValue(-1.0f);
 
         float aw = Math.max(1.0f, data.atlas.width());
         float ah = Math.max(1.0f, data.atlas.height());
@@ -208,6 +216,38 @@ public final class MsdfFontFace {
 
     public float getWidth(String text, float pxSize) {
         if (text == null || text.isEmpty()) return 0.0f;
+        return getBaseWidth(text) * pxSize;
+    }
+
+    public float getBaseWidth(String text) {
+        if (text == null || text.isEmpty()) return 0.0f;
+        if (text.length() <= MAX_CACHE_TEXT_LEN) {
+            synchronized (baseWidthCache) {
+                float cached = baseWidthCache.getFloat(text);
+                if (cached >= 0.0f) {
+                    return cached;
+                }
+            }
+        }
+        float computed = computeBaseWidth(text);
+        if (text.length() <= MAX_CACHE_TEXT_LEN) {
+            synchronized (baseWidthCache) {
+                if (baseWidthCache.size() >= MAX_WIDTH_CACHE) {
+                    baseWidthCache.clear();
+                }
+                baseWidthCache.put(text, computed);
+            }
+        }
+        return computed;
+    }
+
+    public int getBaseWidthCacheSize() {
+        synchronized (baseWidthCache) {
+            return baseWidthCache.size();
+        }
+    }
+
+    private float computeBaseWidth(String text) {
         float width = 0.0f;
         int prev = -1;
         int len = text.length();
@@ -219,7 +259,7 @@ public final class MsdfFontFace {
             }
             if (c == '\t') {
                 Glyph sp = getGlyph(' ');
-                width += (sp != null ? sp.advance : 0.28f) * 4.0f * pxSize;
+                width += (sp != null ? sp.advance : 0.28f) * 4.0f;
                 prev = ' ';
                 continue;
             }
@@ -229,15 +269,87 @@ public final class MsdfFontFace {
                 continue;
             }
             if (prev >= 0 && !kernings.isEmpty()) {
-                Float kern = kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL));
-                if (kern != null) {
-                    width += kern * pxSize;
+                float kern = kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL));
+                if (kern != 0.0f) {
+                    width += kern;
                 }
             }
-            width += g.advance * pxSize;
+            width += g.advance;
             prev = g.unicode;
         }
         return width;
+    }
+
+    public String trimToWidth(String text, float pxSize, float maxWidth) {
+        if (text == null || text.isEmpty()) return "";
+        if (Float.isNaN(maxWidth) || maxWidth <= 0.0f) return "";
+        if (!Float.isFinite(pxSize)) return "";
+        if (Float.isInfinite(maxWidth) || pxSize <= 0.0f || getWidth(text, pxSize) <= maxWidth) return text;
+        final String dots = "..";
+        Glyph dotGlyph = getGlyph('.');
+        float dotKerning = (dotGlyph != null && !kernings.isEmpty())
+                ? kernings.get((((long) dotGlyph.unicode) << 32) | (dotGlyph.unicode & 0xFFFFFFFFL))
+                : 0.0f;
+        float baseDotsW = getBaseWidth(dots);
+        float dotsW = baseDotsW * pxSize;
+        float budget = maxWidth - dotsW;
+        if (budget <= 0.0f) return dots;
+
+        float baseBudget = budget / pxSize;
+        float w = 0.0f;
+        int prev = -1;
+        int len = text.length();
+        int cutIdx = 0;
+        for (int i = 0; i < len; i++) {
+            char c = text.charAt(i);
+            if (c == '\u00A7' && i + 1 < len) {
+                i++;
+                continue;
+            }
+            float step;
+            int nextPrev;
+            if (c == '\t') {
+                Glyph sp = getGlyph(' ');
+                step = (sp != null ? sp.advance : 0.28f) * 4.0f;
+                nextPrev = ' ';
+            } else {
+                Glyph g = getGlyph(c);
+                if (g == null) {
+                    prev = -1;
+                    float withDots = w + baseDotsW;
+                    if (withDots * pxSize <= maxWidth) {
+                        cutIdx = i + 1;
+                    }
+                    continue;
+                }
+                float kern = (prev >= 0 && !kernings.isEmpty())
+                        ? kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL))
+                        : 0.0f;
+                step = kern + g.advance;
+                nextPrev = g.unicode;
+            }
+            float nextW = w + step;
+            float kernToDot = (nextPrev >= 0 && dotGlyph != null && !kernings.isEmpty())
+                    ? kernings.get((((long) nextPrev) << 32) | (dotGlyph.unicode & 0xFFFFFFFFL))
+                    : 0.0f;
+            float withDots = nextW + kernToDot;
+            if (dotGlyph != null) {
+                withDots += dotGlyph.advance;
+                if (dotKerning != 0.0f) {
+                    withDots += dotKerning;
+                }
+                withDots += dotGlyph.advance;
+            }
+            if (nextW > baseBudget && withDots * pxSize > maxWidth) {
+                break;
+            }
+            w = nextW;
+            prev = nextPrev;
+            if (withDots * pxSize <= maxWidth) {
+                cutIdx = i + 1;
+            }
+        }
+        return cutIdx <= 0 ? dots : text.substring(0, cutIdx) + dots;
     }
 
     public float getDescender() {
@@ -331,8 +443,8 @@ public final class MsdfFontFace {
                 continue;
             }
             if (prev >= 0 && !kernings.isEmpty()) {
-                Float kern = kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL));
-                if (kern != null) {
+                float kern = kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL));
+                if (kern != 0.0f) {
                     cursorX += kern * pxSize;
                 }
             }
@@ -405,8 +517,8 @@ public final class MsdfFontFace {
                 continue;
             }
             if (prev >= 0 && !kernings.isEmpty()) {
-                Float kern = kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL));
-                if (kern != null) {
+                float kern = kernings.get((((long) prev) << 32) | (g.unicode & 0xFFFFFFFFL));
+                if (kern != 0.0f) {
                     cursorX += kern * pxSize;
                 }
             }

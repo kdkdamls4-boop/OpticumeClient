@@ -119,6 +119,12 @@ public final class ServerAutoConfigManager {
         mappings.add(new ServerMapping("*funtime*", "FunTime", true));
         mappings.add(new ServerMapping("*playft*", "FunTime", true));
         mappings.add(new ServerMapping("*dexland*", "Dexland", true));
+        mappings.add(new ServerMapping("*spookytime*", "SpookyTime", true));
+        mappings.add(new ServerMapping("*playst*", "SpookyTime", true));
+        mappings.add(new ServerMapping("*hypixel*", "Hypixel", true));
+        mappings.add(new ServerMapping("*jartex*", "Polar", true));
+        mappings.add(new ServerMapping("*pika-network*", "Polar", true));
+        mappings.add(new ServerMapping("*pika.*", "Polar", true));
     }
 
     public synchronized void resetDefaultRules() {

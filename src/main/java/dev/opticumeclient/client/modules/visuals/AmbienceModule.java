@@ -9,6 +9,7 @@ import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
+import dev.opticumeclient.client.setting.GroupSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import org.joml.Vector4f;
@@ -178,79 +179,48 @@ public class AmbienceModule extends Module {
         atmoPostGrade.visibleWhen(atmosphereEnabled::isEnabled);
         atmoVignette.visibleWhen(atmosphereEnabled::isEnabled);
 
-        addSetting(customTime);
-        addSetting(timeMode);
-        addSetting(timeTicks);
-        addSetting(moonPhaseOverride);
-        addSetting(moonPhase);
-
-        addSetting(skyMode);
-        addSetting(shaderQuality);
-        addSetting(colorMode);
-        addSetting(customColor);
-        addSetting(customColor2);
-        addSetting(skySpeed);
-        addSetting(skyScale);
-        addSetting(skyIntensity);
-        addSetting(skyOpacity);
-        addSetting(nightBlend);
-        addSetting(themeMix);
-        addSetting(thunderInterval);
-        addSetting(thunderChance);
-        addSetting(thunderGlow);
-        addSetting(hideVanillaSky);
-        addSetting(hideSunMoon);
-        addSetting(sunScale);
-        addSetting(moonScale);
-
-        addSetting(customFog);
-        addSetting(fogColor);
-        addSetting(fogStart);
-        addSetting(fogEnd);
-
-        addSetting(fogBlur);
-        addSetting(fogBlurStrength);
-        addSetting(fogBlurStart);
-        addSetting(fogBlurEnd);
-
-        addSetting(wetWorld);
-        addSetting(wetMode);
-        addSetting(wetQuality);
-        addSetting(wetIntensity);
-        addSetting(puddleCoverage);
-        addSetting(reflectionStrength);
-        addSetting(wetDistance);
-        addSetting(wetRipples);
-        addSetting(rippleStrength);
-
-        addSetting(saturationEnabled);
-        addSetting(saturationLevel);
-
-        addSetting(atmosphereEnabled);
-        addSetting(atmoPreset);
-        addSetting(atmoColorMode);
-        addSetting(atmoFogColor);
-        addSetting(atmoFogEnabled);
-        addSetting(atmoFogDensity);
-        addSetting(atmoFogHeight);
-        addSetting(atmoTurbulence);
-        addSetting(atmoSunScatter);
-        addSetting(atmoGodRays);
-        addSetting(atmoFogSoftness);
-        addSetting(atmoLowHaze);
-        addSetting(atmoHazeDensity);
-        addSetting(atmoPrecipitation);
-        addSetting(atmoPrecipType);
-        addSetting(atmoPrecipDensity);
-        addSetting(atmoDdaParticles);
-        addSetting(atmoDdaAmount);
-        addSetting(atmoDdaSpeed);
-        addSetting(atmoRipples);
-        addSetting(atmoRippleStrength);
-        addSetting(atmoLightning);
-        addSetting(atmoWindStrength);
-        addSetting(atmoPostGrade);
-        addSetting(atmoVignette);
+        addSetting(new GroupSetting(
+                "Time & Moon",
+                "Управление временем суток и фазой луны",
+                false,
+                customTime, timeMode, timeTicks, moonPhaseOverride, moonPhase
+        ));
+        addSetting(new GroupSetting(
+                "Sky & Shaders",
+                "Процедурное небо, цвета, молнии и параметры солнца/луны",
+                false,
+                skyMode, shaderQuality, colorMode, customColor, customColor2,
+                skySpeed, skyScale, skyIntensity, skyOpacity, nightBlend, themeMix,
+                thunderInterval, thunderChance, thunderGlow, hideVanillaSky, hideSunMoon, sunScale, moonScale
+        ));
+        addSetting(new GroupSetting(
+                "Fog & Blur",
+                "Кастомный туман и Kawase-размытие дальнего ландшафта",
+                false,
+                customFog, fogColor, fogStart, fogEnd,
+                fogBlur, fogBlurStrength, fogBlurStart, fogBlurEnd
+        ));
+        addSetting(new GroupSetting(
+                "Wet World & Post",
+                "Мокрые поверхности, лужи, SSR-отражения и пост-насыщенность",
+                false,
+                wetWorld, wetMode, wetQuality, wetIntensity, puddleCoverage,
+                reflectionStrength, wetDistance, wetRipples, rippleStrength,
+                saturationEnabled, saturationLevel
+        ));
+        addSetting(new GroupSetting(
+                "Atmosphere",
+                "Объёмный туман, дымка, осадки, 3D DDA-частицы, молнии и тонировка",
+                false,
+                atmosphereEnabled, atmoPreset, atmoColorMode, atmoFogColor,
+                atmoFogEnabled, atmoFogDensity, atmoFogHeight, atmoTurbulence,
+                atmoSunScatter, atmoGodRays, atmoFogSoftness,
+                atmoLowHaze, atmoHazeDensity,
+                atmoPrecipitation, atmoPrecipType, atmoPrecipDensity,
+                atmoDdaParticles, atmoDdaAmount, atmoDdaSpeed,
+                atmoRipples, atmoRippleStrength,
+                atmoLightning, atmoWindStrength, atmoPostGrade, atmoVignette
+        ));
 
         INSTANCE = this;
     }

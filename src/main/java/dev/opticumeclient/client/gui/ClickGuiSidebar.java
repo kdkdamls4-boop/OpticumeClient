@@ -4,7 +4,9 @@ import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
+import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.UiSpring;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.UUIDUtil;
@@ -39,6 +41,12 @@ final class ClickGuiSidebar {
     private final Host host;
     private final List<SideEntry> sideEntries = new ArrayList<>();
     private final float[] dockScaleAnims;
+    private final float[] rowHoverAnims;
+    private final UiSpring activeIndicatorY = new UiSpring(0.0f, 420.0f, 0.86f);
+    private final UiSpring activeIndicatorH = new UiSpring(18.0f, 420.0f, 0.86f);
+    private final UiSpring dockIndicatorY = new UiSpring(0.0f, 420.0f, 0.86f);
+    private boolean indicatorInitialized = false;
+    private boolean dockIndicatorInitialized = false;
 
     private float sidebarWidth = SIDEBAR_EXPANDED_W;
     private float sidebarScroll = 0.0f;
@@ -75,7 +83,11 @@ final class ClickGuiSidebar {
         sideEntries.add(new SideEntry("Search (Ctrl+F)", TextureAssets.ICON_SEARCH, null, null, false, true, false));
 
         dockScaleAnims = new float[sideEntries.size()];
-        for (int i = 0; i < dockScaleAnims.length; i++) dockScaleAnims[i] = 1.0f;
+        rowHoverAnims = new float[sideEntries.size()];
+        for (int i = 0; i < dockScaleAnims.length; i++) {
+            dockScaleAnims[i] = 1.0f;
+            rowHoverAnims[i] = 0.0f;
+        }
     }
 
     static void setCollapsed(boolean collapsed) {
@@ -126,7 +138,10 @@ final class ClickGuiSidebar {
     void render(GuiGraphicsExtractor context, float dt, float sx, float sy, float sw, float sh,
                 int mouseX, int mouseY, float alpha) {
         float expandRatio = Mth.clamp((sw - SIDEBAR_COLLAPSED_W) / (SIDEBAR_EXPANDED_W - SIDEBAR_COLLAPSED_W), 0.0f, 1.0f);
+        boolean opticume = SystemTheme.isOpticumeStyle();
+        Theme currentTheme = ThemeManager.getInstance().getCurrentTheme();
         int accent = ThemeManager.getInstance().getAccentColor(0);
+        int secondary = currentTheme != null ? currentTheme.getSecondaryColor() : ThemeManager.getInstance().getAccentColor(24);
 
         context.enableScissor(Math.round(sx), Math.round(sy), Math.round(sx + sw), Math.round(sy + sh));
         try {
@@ -152,27 +167,36 @@ final class ClickGuiSidebar {
             float navH = Math.max(40.0f, navBot - navY);
             float navRadius = Mth.lerp(expandRatio, 11.5f, 9.0f);
 
-            Render2DHelper.drawGlow(context, navX, navY + 2.0f, navW, navH, 6.0f,
-                    SystemTheme.fade(0xFF000000, alpha * 0.32f));
+            if (opticume) {
+                Render2DHelper.drawGlow(context, navX, navY + 2.0f, navW, navH, 6.0f,
+                        SystemTheme.fade(0xFF000000, alpha * 0.32f));
+            }
             Render2DHelper.drawRoundedRectFloat(context, navX, navY, navW, navH, navRadius,
-                    SystemTheme.fade(SystemTheme.bg(), alpha * Mth.lerp(expandRatio, 0.92f, 0.86f)));
-            Render2DHelper.drawRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.9f,
-                    SystemTheme.fade(SystemTheme.border(), alpha * 0.92f));
+                    SystemTheme.fade(SystemTheme.bg(), alpha * (opticume ? Mth.lerp(expandRatio, 0.84f, 0.72f) : Mth.lerp(expandRatio, 0.95f, 0.92f))));
+            if (opticume) {
+                int borderBase = SystemTheme.border();
+                int cTL = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, accent, 0.30f), alpha * 0.92f);
+                int cBR = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, secondary, 0.30f), alpha * 0.92f);
+                Render2DHelper.drawGradientRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.9f, cTL, cTL, cBR, cBR);
+            } else {
+                Render2DHelper.drawRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.9f,
+                        SystemTheme.fade(SystemTheme.border(), alpha * 0.95f));
+            }
 
             float dockAlpha = alpha * Mth.clamp(1.0f - expandRatio * 1.8f, 0.0f, 1.0f);
             float listAlpha = alpha * Mth.clamp((expandRatio - 0.22f) / 0.78f, 0.0f, 1.0f);
 
             if (dockAlpha > 0.02f) {
-                renderVerticalDockIcons(context, dt, navX, navY, navW, navH, mouseX, mouseY, accent, dockAlpha);
+                renderVerticalDockIcons(context, dt, navX, navY, navW, navH, mouseX, mouseY, accent, secondary, opticume, dockAlpha);
             }
             if (listAlpha > 0.02f) {
-                renderExpandedNavItems(context, navX, navY, navW, navH, expandRatio, mouseX, mouseY, accent, listAlpha);
+                renderExpandedNavItems(context, dt, navX, navY, navW, navH, expandRatio, mouseX, mouseY, accent, secondary, opticume, listAlpha);
             }
 
             if (listAlpha > 0.02f && footReserve > 10.0f) {
                 float footY = navBot + 5.0f;
                 String uname = host.getPlayerName();
-                int chipBg = SystemTheme.fade(SystemTheme.bg(), listAlpha * 0.92f);
+                int chipBg = SystemTheme.fade(SystemTheme.bg(), listAlpha * (opticume ? 0.78f : 0.94f));
                 int chipBorder = SystemTheme.fade(SystemTheme.border(), listAlpha);
                 Render2DHelper.drawRoundedRectFloat(context, navX, footY, navW, footH, 7.0f, chipBg);
                 Render2DHelper.drawRoundedOutlineFloat(context, navX, footY, navW, footH, 7.0f, 0.9f, chipBorder);
@@ -189,9 +213,9 @@ final class ClickGuiSidebar {
         }
     }
 
-    private void renderExpandedNavItems(GuiGraphicsExtractor context,
+    private void renderExpandedNavItems(GuiGraphicsExtractor context, float dt,
                                         float navX, float navY, float navW, float navH, float expandRatio,
-                                        int mouseX, int mouseY, int accent, float alpha) {
+                                        int mouseX, int mouseY, int accent, int secondary, boolean opticume, float alpha) {
         float listTop = navY + 5.0f;
         float listBot = navY + navH - 5.0f;
         float listH = Math.max(30.0f, listBot - listTop);
@@ -203,32 +227,85 @@ final class ClickGuiSidebar {
 
         context.enableScissor(Math.round(navX + 1.0f), Math.round(listTop), Math.round(navX + navW - 1.0f), Math.round(listBot));
         try {
-            float curY = listTop - sidebarScroll;
             float itemH = 18.0f;
             float step = 19.5f;
             float ix = navX + 4.0f;
             float iw = Math.max(12.0f, navW - 8.0f);
             float slideX = (1.0f - expandRatio) * -8.0f;
+            float hoverRate = 1.0f - (float) Math.exp(-14.0f * dt);
 
+            boolean foundActive = false;
+            float activeRelY = 0.0f;
+            float relY = 0.0f;
             for (int i = 0; i < sideEntries.size(); i++) {
                 SideEntry entry = sideEntries.get(i);
+                float curY = listTop + relY - sidebarScroll;
                 boolean active = host.isEntryActive(entry);
+                if (active && !foundActive) {
+                    foundActive = true;
+                    activeRelY = relY;
+                }
                 boolean hov = !host.isSearchOpen() && expandRatio > 0.75f
                         && ClickGuiTooltipRenderer.isInside(mouseX, mouseY, ix, curY, iw, itemH)
                         && mouseY >= listTop && mouseY <= listBot;
-
-                if (active || hov) {
-                    int fill = active ? ColorUtils.withAlpha(accent, 34) : ColorUtils.withAlphaFactor(SystemTheme.elevated(), 0.55f);
-                    Render2DHelper.drawRoundedRectFloat(context, ix, curY, iw, itemH, 5.0f, ColorUtils.withAlphaFactor(fill, alpha));
-                    if (active) {
-                        Render2DHelper.drawRoundedOutlineFloat(context, ix, curY, iw, itemH, 5.0f, 0.9f,
-                                ColorUtils.withAlphaFactor(accent, alpha * 0.72f));
-                    }
+                rowHoverAnims[i] += ((hov ? 1.0f : 0.0f) - rowHoverAnims[i]) * hoverRate;
+                relY += step;
+                if (entry.dividerAfter()) {
+                    relY += 6.5f;
                 }
-                int col = active ? accent : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
-                Render2DHelper.drawTextureFloat(context, entry.icon(), ix + 5.5f + slideX, curY + 4.0f, 10.0f, 10.0f,
+            }
+
+            if (foundActive) {
+                if (!indicatorInitialized) {
+                    activeIndicatorY.setImmediate(activeRelY);
+                    activeIndicatorH.setImmediate(itemH);
+                    indicatorInitialized = true;
+                } else {
+                    activeIndicatorY.update(activeRelY, dt);
+                    activeIndicatorH.update(itemH, dt);
+                }
+
+                float pillY = listTop + activeIndicatorY.getValue() - sidebarScroll;
+                float pillH = activeIndicatorH.getValue();
+                if (opticume) {
+                    int fillL = ColorUtils.withAlpha(accent, Math.round(44.0f * alpha));
+                    int fillR = ColorUtils.withAlpha(secondary, Math.round(32.0f * alpha));
+                    Render2DHelper.drawGradientRoundedRectFloat(context, ix, pillY, iw, pillH, 5.0f, fillL, fillL, fillR, fillR);
+                    int outL = ColorUtils.withAlphaFactor(accent, alpha * 0.78f);
+                    int outR = ColorUtils.withAlphaFactor(secondary, alpha * 0.78f);
+                    Render2DHelper.drawGradientRoundedOutlineFloat(context, ix, pillY, iw, pillH, 5.0f, 0.9f, outL, outL, outR, outR);
+                    Render2DHelper.drawActiveCardIndicator(context, ix + 1.5f, pillY + 2.0f, pillH - 4.0f, 1.0f, accent, secondary);
+                } else {
+                    int sysPill = ColorUtils.interpolateColor(SystemTheme.elevated(), SystemTheme.primary(), 0.09f);
+                    Render2DHelper.drawRoundedRectFloat(context, ix, pillY, iw, pillH, 5.0f,
+                            SystemTheme.fade(sysPill, alpha * 0.96f));
+                    Render2DHelper.drawRoundedOutlineFloat(context, ix, pillY, iw, pillH, 5.0f, 0.9f,
+                            SystemTheme.fade(SystemTheme.border(), alpha));
+                    Render2DHelper.drawRoundedRectFloat(context, ix + 1.5f, pillY + 4.0f, 2.0f, Math.max(4.0f, pillH - 8.0f), 1.0f,
+                            SystemTheme.fade(SystemTheme.primary(), alpha));
+                }
+            }
+
+            float curY = listTop - sidebarScroll;
+            int activeTextCol = opticume ? accent : SystemTheme.primary();
+            for (int i = 0; i < sideEntries.size(); i++) {
+                SideEntry entry = sideEntries.get(i);
+                boolean active = host.isEntryActive(entry);
+                float hAnim = rowHoverAnims[i];
+
+                if (!active && hAnim > 0.01f) {
+                    int hovFill = SystemTheme.fade(SystemTheme.elevated(), alpha * 0.60f * hAnim);
+                    Render2DHelper.drawRoundedRectFloat(context, ix, curY, iw, itemH, 5.0f, hovFill);
+                }
+
+                int baseCol = ColorUtils.interpolateColor(SystemTheme.mutedFg(), SystemTheme.foreground(), hAnim);
+                int col = active ? activeTextCol : baseCol;
+                float iconOffset = active ? 7.0f : (5.5f + hAnim * 1.2f);
+                float textOffset = active ? 21.5f : (20.0f + hAnim * 1.2f);
+
+                Render2DHelper.drawTextureFloat(context, entry.icon(), ix + iconOffset + slideX, curY + 4.0f, 10.0f, 10.0f,
                         ColorUtils.withAlphaFactor(col, alpha));
-                Render2DHelper.drawScaledText(context, entry.label(), ix + 20.0f + slideX, curY + 5.5f,
+                Render2DHelper.drawScaledText(context, entry.label(), ix + textOffset + slideX, curY + 5.5f,
                         ColorUtils.withAlphaFactor(col, alpha), 0.78f, false);
 
                 curY += step;
@@ -245,7 +322,7 @@ final class ClickGuiSidebar {
     }
 
     private void renderVerticalDockIcons(GuiGraphicsExtractor context, float dt, float dockX, float dockY, float dockW, float dockH,
-                                         int mouseX, int mouseY, int accent, float alpha) {
+                                         int mouseX, int mouseY, int accent, int secondary, boolean opticume, float alpha) {
         float innerTop = dockY + 5.0f;
         float innerBot = dockY + dockH - 5.0f;
         float availH = Math.max(20.0f, innerBot - innerTop);
@@ -258,10 +335,45 @@ final class ClickGuiSidebar {
         try {
             boolean inDock = !host.isSearchOpen() && sidebarWidth < 68.0f
                     && ClickGuiTooltipRenderer.isInside(mouseX, mouseY, dockX - 2.0f, innerTop, dockW + 4.0f, availH);
-            float curY = innerTop - sidebarScroll;
             float slotStep = computeDockStep(availH);
             float rate = 1.0f - (float) Math.exp(-18.0f * dt);
 
+            float relY = 0.0f;
+            boolean foundActive = false;
+            float activeDockCyRel = 0.0f;
+            for (SideEntry entry : sideEntries) {
+                if (host.isEntryActive(entry)) {
+                    foundActive = true;
+                    activeDockCyRel = relY + slotStep * 0.5f;
+                    break;
+                }
+                relY += slotStep;
+                if (entry.dividerAfter()) {
+                    relY += 3.5f;
+                }
+            }
+
+            if (foundActive) {
+                if (!dockIndicatorInitialized) {
+                    dockIndicatorY.setImmediate(activeDockCyRel);
+                    dockIndicatorInitialized = true;
+                } else {
+                    dockIndicatorY.update(activeDockCyRel, dt);
+                }
+                float indY = innerTop + dockIndicatorY.getValue() - sidebarScroll;
+                if (opticume) {
+                    Render2DHelper.drawGlow(context, dockX + 1.5f, indY - 3.5f, 2.0f, 7.0f, 4.0f,
+                            ColorUtils.withAlphaFactor(accent, alpha * 0.65f));
+                    Render2DHelper.drawRoundedRectFloat(context, dockX + 1.5f, indY - 3.5f, 2.0f, 7.0f, 1.0f,
+                            ColorUtils.withAlphaFactor(accent, alpha));
+                } else {
+                    Render2DHelper.drawRoundedRectFloat(context, dockX + 1.5f, indY - 3.5f, 2.0f, 7.0f, 1.0f,
+                            SystemTheme.fade(SystemTheme.primary(), alpha));
+                }
+            }
+
+            float curY = innerTop - sidebarScroll;
+            int activeCol = opticume ? accent : SystemTheme.primary();
             Matrix3x2fStack pose = context.pose();
             for (int i = 0; i < sideEntries.size(); i++) {
                 SideEntry entry = sideEntries.get(i);
@@ -286,19 +398,22 @@ final class ClickGuiSidebar {
 
                 if (active || boost > 0.15f) {
                     float pillS = Math.min(dockW - 5.0f, 16.5f * zoom);
-                    int fill = active ? ColorUtils.withAlpha(accent, 48)
-                            : ColorUtils.withAlphaFactor(SystemTheme.elevated(), 0.55f * boost);
-                    Render2DHelper.drawRoundedRectFloat(context, dockX + (dockW - pillS) * 0.5f, cy - pillS * 0.5f,
-                            pillS, pillS, 5.0f, ColorUtils.withAlphaFactor(fill, alpha));
-                }
-                if (active) {
-                    Render2DHelper.drawRoundedRectFloat(context, dockX + 1.5f, cy - 3.5f, 2.0f, 7.0f, 1.0f,
-                            ColorUtils.withAlphaFactor(accent, alpha));
+                    float px = dockX + (dockW - pillS) * 0.5f;
+                    float py = cy - pillS * 0.5f;
+                    if (active && opticume) {
+                        int fillL = ColorUtils.withAlpha(accent, Math.round(52.0f * alpha));
+                        int fillR = ColorUtils.withAlpha(secondary, Math.round(42.0f * alpha));
+                        Render2DHelper.drawGradientRoundedRectFloat(context, px, py, pillS, pillS, 5.0f, fillL, fillL, fillR, fillR);
+                    } else {
+                        int fill = active ? ColorUtils.withAlpha(activeCol, 34)
+                                : ColorUtils.withAlphaFactor(SystemTheme.elevated(), 0.55f * boost);
+                        Render2DHelper.drawRoundedRectFloat(context, px, py, pillS, pillS, 5.0f, ColorUtils.withAlphaFactor(fill, alpha));
+                    }
                 }
 
                 float iconSize = 10.5f;
                 float cx = dockX + dockW * 0.5f + boost * 1.4f;
-                int iconCol = active ? accent : ColorUtils.interpolateColor(SystemTheme.mutedFg(), 0xFFFFFFFF, boost);
+                int iconCol = active ? activeCol : ColorUtils.interpolateColor(SystemTheme.mutedFg(), SystemTheme.foreground(), boost);
                 pose.pushMatrix();
                 pose.translate(cx, cy);
                 pose.scale(zoom, zoom);

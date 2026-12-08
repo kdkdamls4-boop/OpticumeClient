@@ -91,12 +91,23 @@ public final class RoundedRectRenderState implements GuiElementRenderState {
             GuiGraphicsExtractor context,
             float x, float y, float w, float h, float radius, float thickness, int color
     ) {
+        return submitOutlineGradient(context, x, y, w, h, radius, thickness, color, color, color, color);
+    }
+
+    public static boolean submitOutlineGradient(
+            GuiGraphicsExtractor context,
+            float x, float y, float w, float h, float radius, float thickness,
+            int colTL, int colBL, int colBR, int colTR
+    ) {
         if (context == null || w <= 0.25f || h <= 0.25f) return false;
-        if (((color >>> 24) & 0xFF) <= 0) return true;
+        if (((colTL >>> 24) & 0xFF) <= 0 && ((colBL >>> 24) & 0xFF) <= 0
+                && ((colBR >>> 24) & 0xFF) <= 0 && ((colTR >>> 24) & 0xFF) <= 0) {
+            return true;
+        }
         int qThick = Math.max(6, Math.min(512, Math.round(thickness * 16.0f)));
         float safeRadius = Mth.clamp(radius, 0.0f, Math.min(2000.0f, Math.min(w, h) * 0.5f));
         float encoded = -(qThick * 2048.0f + safeRadius);
-        return submitInternal(context, x, y, w, h, encoded, color, color, color, color);
+        return submitInternal(context, x, y, w, h, encoded, colTL, colBL, colBR, colTR);
     }
 
     private static boolean submitInternal(

@@ -16,6 +16,12 @@ public final class TestRunner {
         TestSupport.runSuite("RotationManagerTest", RotationManagerTest::runAll);
         TestSupport.runSuite("CombatRotationEngineTest", CombatRotationEngineTest::runAll);
         TestSupport.runSuite("AdaptiveAndBanStoreTest", AdaptiveAndBanStoreTest::runAll);
+        TestSupport.runSuite("ProxyManagerTest", ProxyManagerTest::runAll);
+        TestSupport.runSuite("UiAnimationAndEasingTest", UiAnimationAndEasingTest::runAll);
+        TestSupport.runSuite("MsdfFontFaceCacheTest", MsdfFontFaceCacheTest::runAll);
+        TestSupport.runSuite("ClickGuiStyleAndThemeTest", ClickGuiStyleAndThemeTest::runAll);
+        TestSupport.runSuite("GuiScrollAndSnapTest", GuiScrollAndSnapTest::runAll);
+        TestSupport.runSuite("ClickGuiWidgetsAndTooltipTest", ClickGuiWidgetsAndTooltipTest::runAll);
 
         // Phase 2: One-time Minecraft registry bootstrap for ModuleManager/Config/Script suites
         System.out.println("[BOOT] Initializing Minecraft registries (SharedConstants + Bootstrap)...");
@@ -25,6 +31,8 @@ public final class TestRunner {
 
         TestSupport.runSuite("ScriptManagerTest", ScriptManagerTest::runAll);
         TestSupport.runSuite("ConfigSubsystemTest", ConfigSubsystemTest::runAll);
+        TestSupport.runSuite("InterfaceAndMenuCacheTest", InterfaceAndMenuCacheTest::runAll);
+        TestSupport.runSuite("ModuleGridFilterCacheTest", ModuleGridFilterCacheTest::runAll);
 
         int passed = TestSupport.getTotalPassed();
         int failed = TestSupport.getTotalFailed();

@@ -95,6 +95,8 @@ public final class TextureAssets {
     public static final Identifier COLOR_SV_VAL_GRAD = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/color_sv_val_grad");
     public static final Identifier COLOR_ALPHA_CHECKER = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/color_alpha_checker");
     public static final Identifier COLOR_ALPHA_GRAD = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/color_alpha_grad");
+    public static final Identifier HUD_HEART_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/hud_heart_icon");
+    public static final Identifier HUD_HUNGER_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/hud_hunger_icon");
 
     public static final int CORNER_ATLAS_W = 512;
     public static final int CORNER_ATLAS_H = 64;
@@ -241,6 +243,62 @@ public final class TextureAssets {
                 }
             }
             mc.getTextureManager().register(COLOR_ALPHA_CHECKER, new DynamicTexture(() -> "opticume_color_alpha_checker", checkerImg));
+
+            // 7. Generate 64x64 4x4-supersampled SDF status icons for CustomHotbarHud (Hearts & Hunger)
+            final int iconSize = 64;
+            NativeImage heartImg = new NativeImage(iconSize, iconSize, false);
+            NativeImage hungerImg = new NativeImage(iconSize, iconSize, false);
+            for (int py = 0; py < iconSize; py++) {
+                for (int px = 0; px < iconSize; px++) {
+                    float heartCov = 0.0f;
+                    float hungerCov = 0.0f;
+                    for (int sy = 0; sy < 4; sy++) {
+                        float fy = py + (sy + 0.5f) * 0.25f;
+                        for (int sx = 0; sx < 4; sx++) {
+                            float fx = px + (sx + 0.5f) * 0.25f;
+
+                            // Heart SDF (centered at x=32, bottom tip at y=56)
+                            float hx = Math.abs((fx - 32.0f) / 44.0f);
+                            float hy = (56.0f - fy) / 44.0f;
+                            float hSd;
+                            if (hy + hx > 1.0f) {
+                                hSd = (float) Math.hypot(hx - 0.25f, hy - 0.75f) - 0.35355339f;
+                            } else {
+                                float d1 = (float) Math.hypot(hx, hy - 1.0f);
+                                float m = 0.5f * Math.max(hx + hy, 0.0f);
+                                float d2 = (float) Math.hypot(hx - m, hy - m);
+                                hSd = Math.min(d1, d2) * Math.signum(hx - hy);
+                            }
+                            heartCov += Math.max(0.0f, Math.min(1.0f, -hSd * 44.0f + 0.5f));
+
+                            // Drumstick SDF (meat top-right, bone bottom-left)
+                            float dx = (fx - 30.0f) / 34.0f;
+                            float dy = (fy - 34.0f) / 34.0f;
+                            float dMeat1 = (float) Math.hypot(dx - 0.24f, dy + 0.24f) - 0.42f;
+                            float dMeat2 = (float) Math.hypot(dx - 0.02f, dy + 0.02f) - 0.28f;
+                            float k = 0.08f;
+                            float hSmooth = Math.max(k - Math.abs(dMeat1 - dMeat2), 0.0f) / k;
+                            float dMeat = Math.min(dMeat1, dMeat2) - hSmooth * hSmooth * k * 0.25f;
+
+                            float ax = -0.12f, ay = 0.12f, bx = -0.46f, by = 0.46f;
+                            float pax = dx - ax, pay = dy - ay;
+                            float bax = bx - ax, bay = by - ay;
+                            float t = Math.max(0.0f, Math.min(1.0f, (pax * bax + pay * bay) / (bax * bax + bay * bay)));
+                            float dBone = (float) Math.hypot(pax - bax * t, pay - bay * t) - 0.095f;
+                            float dKnob1 = (float) Math.hypot(dx + 0.50f, dy - 0.34f) - 0.125f;
+                            float dKnob2 = (float) Math.hypot(dx + 0.34f, dy - 0.50f) - 0.125f;
+                            float fSd = Math.min(dMeat, Math.min(dBone, Math.min(dKnob1, dKnob2)));
+                            hungerCov += Math.max(0.0f, Math.min(1.0f, -fSd * 34.0f + 0.5f));
+                        }
+                    }
+                    int heartAlpha = Math.max(0, Math.min(255, Math.round((heartCov / 16.0f) * 255.0f)));
+                    int hungerAlpha = Math.max(0, Math.min(255, Math.round((hungerCov / 16.0f) * 255.0f)));
+                    heartImg.setPixel(px, py, (heartAlpha << 24) | 0x00FFFFFF);
+                    hungerImg.setPixel(px, py, (hungerAlpha << 24) | 0x00FFFFFF);
+                }
+            }
+            mc.getTextureManager().register(HUD_HEART_ICON, new DynamicTexture(() -> "opticume_hud_heart_icon", heartImg));
+            mc.getTextureManager().register(HUD_HUNGER_ICON, new DynamicTexture(() -> "opticume_hud_hunger_icon", hungerImg));
 
             initialized = true;
         } catch (Throwable ignored) {

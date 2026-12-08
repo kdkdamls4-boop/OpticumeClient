@@ -36,6 +36,11 @@ public final class NeuroPage {
     private float listMaxScroll = 0.0f;
 
     private float lastX, lastY, lastW, lastH;
+    private float lastLrValue = Float.NaN;
+    private String lastFormattedLr = "0.015";
+    private float lastLossVal = Float.NaN;
+    private int lastTrainedSamples = -1;
+    private String lastFormattedLoss = "Loss: 0.00000  ·  Trained: 0";
 
     public void unfocus() {
         typingDataset = false;
@@ -153,7 +158,11 @@ public final class NeuroPage {
         // LR slider
         float lrY = epY + 28.0f;
         float lrFrac = (learningRate - MIN_LR) / (MAX_LR - MIN_LR);
-        drawSlider(context, sx, lrY, sw, "Learning Rate", String.format(Locale.US, "%.3f", learningRate), lrFrac,
+        if (learningRate != lastLrValue) {
+            lastLrValue = learningRate;
+            lastFormattedLr = String.format(Locale.US, "%.3f", learningRate);
+        }
+        drawSlider(context, sx, lrY, sw, "Learning Rate", lastFormattedLr, lrFrac,
                 draggingSlider == 2 || isInside(mouseX, mouseY, sx, lrY, sw, 22.0f), accent, alpha);
 
         // Train & Reset buttons
@@ -211,8 +220,14 @@ public final class NeuroPage {
                     ColorUtils.withAlphaFactor(c2, alpha), ColorUtils.withAlphaFactor(c2, alpha));
         }
 
-        String lossStr = String.format(Locale.US, "Loss: %.5f  ·  Trained: %d", model.getLastLoss(), model.getLastTrainedSamples());
-        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(lossStr, 0.68f, barW),
+        float curLoss = model.getLastLoss();
+        int curTrained = model.getLastTrainedSamples();
+        if (curLoss != lastLossVal || curTrained != lastTrainedSamples) {
+            lastLossVal = curLoss;
+            lastTrainedSamples = curTrained;
+            lastFormattedLoss = String.format(Locale.US, "Loss: %.5f  ·  Trained: %d", curLoss, curTrained);
+        }
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(lastFormattedLoss, 0.68f, barW),
                 barX, statY + 15.0f, SystemTheme.fade(SystemTheme.foreground(), alpha), 0.68f, false);
 
         String subLine;

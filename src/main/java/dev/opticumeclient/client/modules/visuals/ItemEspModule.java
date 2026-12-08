@@ -106,6 +106,8 @@ public class ItemEspModule extends Module {
     private final List<ItemEntity> candidateItems = new ArrayList<>();
     private final List<RenderBox> boxList = new ArrayList<>();
     private final List<RenderTag> tagList = new ArrayList<>();
+    private final float[] projRect = new float[4];
+    private final float[] projPoint = new float[3];
 
     @Override
     public void onRender2D(GuiGraphicsExtractor context, float tickDelta) {
@@ -140,16 +142,16 @@ public class ItemEspModule extends Module {
 
             if (is2DBox) {
                 AABB lerpedBox = Render3DHelper.getLerpedBox(item, tickDelta);
-                float[] rect = Render3DHelper.projectBox2D(lerpedBox);
-                if (rect != null) {
-                    boxList.add(new RenderBox(rect[0], rect[1], rect[2] - rect[0], rect[3] - rect[1], color));
+                if (Render3DHelper.projectBox2D(lerpedBox, projRect)) {
+                    boxList.add(new RenderBox(projRect[0], projRect[1], projRect[2] - projRect[0], projRect[3] - projRect[1], color));
                 }
             }
 
             if (isNameTags) {
-                Vec3 tagPos = Render3DHelper.getLerpedPos(item, tickDelta).add(0.0, 0.52, 0.0);
-                float[] proj = Render3DHelper.worldToScreen(tagPos);
-                if (proj != null) {
+                double lx = net.minecraft.util.Mth.lerp(tickDelta, item.xOld, item.getX());
+                double ly = net.minecraft.util.Mth.lerp(tickDelta, item.yOld, item.getY()) + 0.52;
+                double lz = net.minecraft.util.Mth.lerp(tickDelta, item.zOld, item.getZ());
+                if (Render3DHelper.worldToScreen(lx, ly, lz, projPoint)) {
                     String name = stack.getHoverName().getString();
                     if (showCount.isEnabled() && stack.getCount() > 1) {
                         name = name + " x" + stack.getCount();
@@ -163,8 +165,8 @@ public class ItemEspModule extends Module {
                     float textW = Render2DHelper.getTextWidth(name, 0.75f);
                     float tagW = textW + (withIcon ? 24.0f : 12.0f);
                     float tagH = withIcon ? 18.0f : 14.0f;
-                    float tx = proj[0] - tagW * 0.5f;
-                    float ty = proj[1] - tagH;
+                    float tx = projPoint[0] - tagW * 0.5f;
+                    float ty = projPoint[1] - tagH;
 
                     tagList.add(new RenderTag(stack, name, tx, ty, tagW, tagH, withIcon, color));
                 }

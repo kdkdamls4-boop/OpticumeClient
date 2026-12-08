@@ -41,8 +41,13 @@ public abstract class PlayerEntityMixin {
         Player self = (Player) (Object) this;
         if (!BotContext.isBackgroundContextActive() && self == Minecraft.getInstance().player && opticume$savedVelocity != null) {
             SprintModule sprint = ModuleManager.getInstance().getModule(SprintModule.class);
-            if (sprint != null && sprint.isKeepSprint()) {
-                self.setDeltaMovement(opticume$savedVelocity);
+            if (sprint != null && sprint.shouldApplyKeepSprint(!self.onGround())) {
+                double factor = sprint.getKeepSprintMotionFactor();
+                self.setDeltaMovement(
+                        opticume$savedVelocity.x * factor,
+                        opticume$savedVelocity.y,
+                        opticume$savedVelocity.z * factor
+                );
                 self.setSprinting(opticume$savedSprinting);
             }
             opticume$savedVelocity = null;

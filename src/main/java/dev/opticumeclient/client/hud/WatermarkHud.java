@@ -3,6 +3,7 @@ package dev.opticumeclient.client.hud;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
+import dev.opticumeclient.client.modules.visuals.CustomFontModule;
 import dev.opticumeclient.client.modules.visuals.NoRenderModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -18,8 +19,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.BlockPos;
 
 import java.time.LocalTime;
-import java.util.Arrays;
-import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Draggable Watermark HUD widget (Relic two-row pills or Modern glass capsule).
@@ -32,10 +32,25 @@ public class WatermarkHud extends Module {
     private final HudManager.DraggableWidget dragWidget;
 
     private String cachedFpsStr = "0 FPS";
+    private String cachedFpsVal = "0";
+    private int lastFps = Integer.MIN_VALUE;
     private String cachedPingStr = "0 ms";
+    private String cachedPingVal = "0";
+    private int lastPing = Integer.MIN_VALUE;
     private String cachedBpsStr = "0.0 BPS";
+    private long lastBpsTenths = Long.MIN_VALUE;
     private String cachedXyzStr = "0 0 0";
+    private int lastPx = Integer.MIN_VALUE, lastPy = Integer.MIN_VALUE, lastPz = Integer.MIN_VALUE;
     private String cachedUser = "Player";
+    private long lastMinuteEpoch = -1L;
+    private String cachedHourStr = "00";
+    private String cachedMinStr = "00";
+    private String cachedTimeStr = "00:00";
+    private String lastRawHost = "";
+    private String domPart0 = "";
+    private String domPart1 = "singleplayer";
+    private String domPart2 = "";
+
     private float cachedTitleW = 58.0f;
     private float cachedUserW = 30.0f;
     private float cachedFpsW = 32.0f;
@@ -43,6 +58,20 @@ public class WatermarkHud extends Module {
     private float cachedBpsW = 42.0f;
     private float cachedXyzW = 48.0f;
     private float cachedTotalW = 270.0f;
+    private String lastModernFontStyle;
+    private float lastModernFontScale = Float.NaN;
+
+    private String relicLastFontStyle;
+    private float relicLastFontScale = Float.NaN;
+    private String relicLastUser;
+    private String relicLastFpsVal;
+    private String relicLastHour;
+    private String relicLastMin;
+    private String relicLastHost;
+    private String relicLastPingVal;
+    private float relicNameW, relicFpsValW, relicFpsSubW, relicTimeW, relicHourW, relicColonW;
+    private float relicDomW0, relicDomW1, relicDomW, relicPingValW, relicPingSubW;
+
     private float wmBossShift = 0.0f;
 
     public WatermarkHud() {
@@ -95,22 +124,71 @@ public class WatermarkHud extends Module {
         double dz = mc.player.getZ() - mc.player.zOld;
         long bpsTenths = Math.round(Math.hypot(dx, dz) * 200.0);
 
-        cachedFpsStr = mc.getFps() + " FPS";
-        cachedPingStr = HudAlertBus.getPlayerPing(mc) + " ms";
-        cachedBpsStr = (bpsTenths / 10) + "." + (bpsTenths % 10) + " BPS";
+        boolean textChanged = false;
+        int fps = mc.getFps();
+        if (fps != lastFps) {
+            lastFps = fps;
+            cachedFpsVal = Integer.toString(fps);
+            cachedFpsStr = cachedFpsVal + " FPS";
+            textChanged = true;
+        }
+        int ping = HudAlertBus.getPlayerPing(mc);
+        if (ping != lastPing) {
+            lastPing = ping;
+            cachedPingVal = Integer.toString(ping);
+            cachedPingStr = cachedPingVal + " ms";
+            textChanged = true;
+        }
+        if (bpsTenths != lastBpsTenths) {
+            lastBpsTenths = bpsTenths;
+            cachedBpsStr = (bpsTenths / 10) + "." + (bpsTenths % 10) + " BPS";
+            textChanged = true;
+        }
         BlockPos pos = mc.player.blockPosition();
-        cachedXyzStr = pos.getX() + " " + pos.getY() + " " + pos.getZ();
-        cachedUser = (mc.getUser() != null && mc.getUser().getName() != null) ? mc.getUser().getName() : "Player";
+        if (pos.getX() != lastPx || pos.getY() != lastPy || pos.getZ() != lastPz) {
+            lastPx = pos.getX();
+            lastPy = pos.getY();
+            lastPz = pos.getZ();
+            cachedXyzStr = lastPx + " " + lastPy + " " + lastPz;
+            textChanged = true;
+        }
+        String user = (mc.getUser() != null && mc.getUser().getName() != null) ? mc.getUser().getName() : "Player";
+        if (!user.equals(cachedUser)) {
+            cachedUser = user;
+            textChanged = true;
+        }
 
-        float wmScale = 0.78f;
-        cachedTitleW = Render2DHelper.getTextWidth("OpticumeClient", 0.82f);
-        cachedUserW = Render2DHelper.getTextWidth(cachedUser, wmScale);
-        cachedFpsW = Render2DHelper.getTextWidth(cachedFpsStr, wmScale);
-        cachedPingW = Render2DHelper.getTextWidth(cachedPingStr, wmScale);
-        cachedBpsW = Render2DHelper.getTextWidth(cachedBpsStr, wmScale);
-        cachedXyzW = Render2DHelper.getTextWidth(cachedXyzStr, wmScale);
-        cachedTotalW = 24.0f + cachedTitleW + 14.0f + cachedUserW + 22.0f + cachedFpsW + 22.0f
-                + cachedPingW + 22.0f + cachedBpsW + 22.0f + cachedXyzW + 12.0f;
+        long minuteEpoch = System.currentTimeMillis() / 60_000L;
+        if (minuteEpoch != lastMinuteEpoch) {
+            lastMinuteEpoch = minuteEpoch;
+            LocalTime now = LocalTime.now();
+            int hr = now.getHour();
+            int mn = now.getMinute();
+            cachedHourStr = (hr < 10 ? "0" : "") + hr;
+            cachedMinStr = (mn < 10 ? "0" : "") + mn;
+            cachedTimeStr = cachedHourStr + ":" + cachedMinStr;
+        }
+
+        String host = (mc.getCurrentServer() != null && mc.getCurrentServer().ip != null && !mc.getCurrentServer().ip.isBlank())
+                ? mc.getCurrentServer().ip : "singleplayer";
+        updateDomainParts(host);
+
+        CustomFontModule customFont = CustomFontModule.getInstance();
+        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        if (textChanged || !Objects.equals(fontStyle, lastModernFontStyle) || fontScale != lastModernFontScale) {
+            lastModernFontStyle = fontStyle;
+            lastModernFontScale = fontScale;
+            float wmScale = 0.78f;
+            cachedTitleW = Render2DHelper.getTextWidth("OpticumeClient", 0.82f);
+            cachedUserW = Render2DHelper.getTextWidth(cachedUser, wmScale);
+            cachedFpsW = Render2DHelper.getTextWidth(cachedFpsStr, wmScale);
+            cachedPingW = Render2DHelper.getTextWidth(cachedPingStr, wmScale);
+            cachedBpsW = Render2DHelper.getTextWidth(cachedBpsStr, wmScale);
+            cachedXyzW = Render2DHelper.getTextWidth(cachedXyzStr, wmScale);
+            cachedTotalW = 24.0f + cachedTitleW + 14.0f + cachedUserW + 22.0f + cachedFpsW + 22.0f
+                    + cachedPingW + 22.0f + cachedBpsW + 22.0f + cachedXyzW + 12.0f;
+        }
     }
 
     @Override
@@ -187,6 +265,22 @@ public class WatermarkHud extends Module {
         Render2DHelper.drawScaledText(context, cachedXyzStr, curX, y + 7.0f, theme.getMutedTextColor(), scale, false);
     }
 
+    private void ensureRelicDataInitialized() {
+        if (lastMinuteEpoch < 0L) {
+            long minuteEpoch = System.currentTimeMillis() / 60_000L;
+            lastMinuteEpoch = minuteEpoch;
+            LocalTime now = LocalTime.now();
+            int hr = now.getHour();
+            int mn = now.getMinute();
+            cachedHourStr = (hr < 10 ? "0" : "") + hr;
+            cachedMinStr = (mn < 10 ? "0" : "") + mn;
+            cachedTimeStr = cachedHourStr + ":" + cachedMinStr;
+        }
+        String host = (mc.getCurrentServer() != null && mc.getCurrentServer().ip != null && !mc.getCurrentServer().ip.isBlank())
+                ? mc.getCurrentServer().ip : "singleplayer";
+        updateDomainParts(host);
+    }
+
     private void renderRelic(GuiGraphicsExtractor context) {
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
         int c1 = theme.getPrimaryColor();
@@ -199,26 +293,66 @@ public class WatermarkHud extends Module {
         float logoGap = 4.0f;
         float rowGap = 3.5f;
 
+        ensureRelicDataInitialized();
         String username = (cachedUser != null && !cachedUser.isBlank()) ? cachedUser : "Player";
-        String fpsVal = cachedFpsStr.replaceAll("[^0-9]", "");
-        if (fpsVal.isEmpty()) fpsVal = "0";
-        String pingVal = cachedPingStr.replaceAll("[^0-9]", "");
-        if (pingVal.isEmpty()) pingVal = "0";
+        String fpsVal = cachedFpsVal;
+        String pingVal = cachedPingVal;
+        String hourStr = cachedHourStr;
+        String minStr = cachedMinStr;
 
-        LocalTime now = LocalTime.now();
-        String hourStr = String.format(Locale.ROOT, "%02d", now.getHour());
-        String minStr = String.format(Locale.ROOT, "%02d", now.getMinute());
+        CustomFontModule customFont = CustomFontModule.getInstance();
+        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
 
-        String host = (mc.getCurrentServer() != null && mc.getCurrentServer().ip != null && !mc.getCurrentServer().ip.isBlank())
-                ? mc.getCurrentServer().ip : "singleplayer";
-        String[] dom = splitDomainParts(host);
+        if (!Objects.equals(fontStyle, relicLastFontStyle)
+                || fontScale != relicLastFontScale
+                || !Objects.equals(username, relicLastUser)
+                || !Objects.equals(fpsVal, relicLastFpsVal)
+                || !Objects.equals(hourStr, relicLastHour)
+                || !Objects.equals(minStr, relicLastMin)
+                || !Objects.equals(lastRawHost, relicLastHost)
+                || !Objects.equals(pingVal, relicLastPingVal)) {
+            boolean fontChanged = !Objects.equals(fontStyle, relicLastFontStyle) || fontScale != relicLastFontScale;
+            if (fontChanged) {
+                relicFpsSubW = HudPanelRenderer.measureHud(fontKey, "FPS", subSize);
+                relicColonW = HudPanelRenderer.measureHud(fontKey, ":", textSize);
+                relicPingSubW = HudPanelRenderer.measureHud(fontKey, "MS", subSize);
+            }
+            if (fontChanged || !Objects.equals(username, relicLastUser)) {
+                relicNameW = HudPanelRenderer.measureHud(fontKey, username, textSize);
+            }
+            if (fontChanged || !Objects.equals(fpsVal, relicLastFpsVal)) {
+                relicFpsValW = HudPanelRenderer.measureHud(fontKey, fpsVal, textSize);
+            }
+            if (fontChanged || !Objects.equals(hourStr, relicLastHour) || !Objects.equals(minStr, relicLastMin)) {
+                relicTimeW = HudPanelRenderer.measureHud(fontKey, cachedTimeStr, textSize);
+                relicHourW = HudPanelRenderer.measureHud(fontKey, hourStr, textSize);
+            }
+            if (fontChanged || !Objects.equals(lastRawHost, relicLastHost)) {
+                relicDomW0 = domPart0.isEmpty() ? 0.0f : HudPanelRenderer.measureHud(fontKey, domPart0, textSize);
+                relicDomW1 = HudPanelRenderer.measureHud(fontKey, domPart1, textSize);
+                float domW2 = domPart2.isEmpty() ? 0.0f : HudPanelRenderer.measureHud(fontKey, domPart2, textSize);
+                relicDomW = relicDomW0 + relicDomW1 + domW2;
+            }
+            if (fontChanged || !Objects.equals(pingVal, relicLastPingVal)) {
+                relicPingValW = HudPanelRenderer.measureHud(fontKey, pingVal, textSize);
+            }
+            relicLastFontStyle = fontStyle;
+            relicLastFontScale = fontScale;
+            relicLastUser = username;
+            relicLastFpsVal = fpsVal;
+            relicLastHour = hourStr;
+            relicLastMin = minStr;
+            relicLastHost = lastRawHost;
+            relicLastPingVal = pingVal;
+        }
 
-        float nameW = HudPanelRenderer.measureHud(fontKey, username, textSize);
-        float fpsValW = HudPanelRenderer.measureHud(fontKey, fpsVal, textSize);
-        float fpsSubW = HudPanelRenderer.measureHud(fontKey, "FPS", subSize);
-        float timeW = HudPanelRenderer.measureHud(fontKey, hourStr + ":" + minStr, textSize);
-        float hourW = HudPanelRenderer.measureHud(fontKey, hourStr, textSize);
-        float colonW = HudPanelRenderer.measureHud(fontKey, ":", textSize);
+        float nameW = relicNameW;
+        float fpsValW = relicFpsValW;
+        float fpsSubW = relicFpsSubW;
+        float timeW = relicTimeW;
+        float hourW = relicHourW;
+        float colonW = relicColonW;
 
         float iconS = 7.2f;
         float sepGap = 6.5f;
@@ -226,9 +360,9 @@ public class WatermarkHud extends Module {
                 + iconS + 4.0f + fpsValW + 2.0f + fpsSubW + sepGap + 1.5f + sepGap
                 + iconS + 4.0f + timeW + 8.0f;
 
-        float domW = HudPanelRenderer.measureHud(fontKey, dom[0] + dom[1] + dom[2], textSize);
-        float pingValW = HudPanelRenderer.measureHud(fontKey, pingVal, textSize);
-        float pingSubW = HudPanelRenderer.measureHud(fontKey, "MS", subSize);
+        float domW = relicDomW;
+        float pingValW = relicPingValW;
+        float pingSubW = relicPingSubW;
         float w2 = 7.5f + iconS + 4.0f + domW + sepGap + 1.5f + sepGap
                 + iconS + 4.0f + pingValW + 2.0f + pingSubW + 7.5f;
 
@@ -283,14 +417,14 @@ public class WatermarkHud extends Module {
         cx = x2 + 7.5f;
         HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_HOME, cx, cy2, iconS, c1, 1.0f);
         cx += iconS + 4.0f;
-        if (!dom[0].isEmpty()) {
-            HudPanelRenderer.drawHudText(context, fontKey, dom[0], cx, cy2 - textSize * 0.5f, textSize, c1);
-            cx += HudPanelRenderer.measureHud(fontKey, dom[0], textSize);
+        if (!domPart0.isEmpty()) {
+            HudPanelRenderer.drawHudText(context, fontKey, domPart0, cx, cy2 - textSize * 0.5f, textSize, c1);
+            cx += relicDomW0;
         }
-        HudPanelRenderer.drawHudText(context, fontKey, dom[1], cx, cy2 - textSize * 0.5f, textSize, 0xFFD0D4DC);
-        cx += HudPanelRenderer.measureHud(fontKey, dom[1], textSize);
-        if (!dom[2].isEmpty()) {
-            HudPanelRenderer.drawHudText(context, fontKey, dom[2], cx, cy2 - textSize * 0.5f, textSize, c2);
+        HudPanelRenderer.drawHudText(context, fontKey, domPart1, cx, cy2 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        cx += relicDomW1;
+        if (!domPart2.isEmpty()) {
+            HudPanelRenderer.drawHudText(context, fontKey, domPart2, cx, cy2 - textSize * 0.5f, textSize, c2);
         }
         cx = x2 + 7.5f + iconS + 4.0f + domW + sepGap;
         Render2DHelper.drawRoundedRectFloat(context, cx, cy2 - 2.5f, 1.5f, 5.0f, 0.75f, 0xFF282A30);
@@ -325,16 +459,28 @@ public class WatermarkHud extends Module {
         return Math.max(0.0f, bottom + 4.0f - y);
     }
 
-    private static String[] splitDomainParts(String host) {
+    private void updateDomainParts(String host) {
+        if (host.equals(lastRawHost)) return;
+        lastRawHost = host;
         int colon = host.lastIndexOf(':');
-        if (colon > 0 && host.indexOf(':') == colon) host = host.substring(0, colon);
-        String[] parts = host.split("\\.");
-        int n = parts.length;
-        if (n >= 3) {
-            return new String[]{parts[0] + ".", String.join(".", Arrays.copyOfRange(parts, 1, n - 1)), "." + parts[n - 1]};
+        String clean = (colon > 0 && host.indexOf(':') == colon) ? host.substring(0, colon) : host;
+        int firstDot = clean.indexOf('.');
+        if (firstDot < 0) {
+            domPart0 = "";
+            domPart1 = clean;
+            domPart2 = "";
+        } else {
+            int lastDot = clean.lastIndexOf('.');
+            if (firstDot == lastDot) {
+                domPart0 = "";
+                domPart1 = clean.substring(0, firstDot);
+                domPart2 = clean.substring(firstDot);
+            } else {
+                domPart0 = clean.substring(0, firstDot + 1);
+                domPart1 = clean.substring(firstDot + 1, lastDot);
+                domPart2 = clean.substring(lastDot);
+            }
         }
-        if (n == 2) return new String[]{"", parts[0], "." + parts[1]};
-        return new String[]{"", host, ""};
     }
 
     private static void drawDivider(GuiGraphicsExtractor context, float x, float y, float h, int color) {

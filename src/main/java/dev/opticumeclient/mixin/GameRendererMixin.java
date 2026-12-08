@@ -5,6 +5,10 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.combat.FakeLagModule;
+import dev.opticumeclient.client.modules.movement.BlinkModule;
+import dev.opticumeclient.client.modules.movement.ScaffoldModule;
+import dev.opticumeclient.client.modules.movement.TargetStrafeModule;
 import dev.opticumeclient.client.modules.visuals.AspectRatioModule;
 import dev.opticumeclient.client.modules.visuals.BlockESPModule;
 import dev.opticumeclient.client.modules.visuals.BlockOverlayModule;
@@ -13,6 +17,7 @@ import dev.opticumeclient.client.modules.visuals.FireworkESPModule;
 import dev.opticumeclient.client.modules.visuals.HandsModule;
 import dev.opticumeclient.client.modules.visuals.JumpCirclesModule;
 import dev.opticumeclient.client.modules.visuals.KillEffectModule;
+import dev.opticumeclient.client.modules.visuals.NoBobModule;
 import dev.opticumeclient.client.modules.visuals.NoRenderModule;
 import dev.opticumeclient.client.modules.visuals.ObjectInfoModule;
 import dev.opticumeclient.client.modules.visuals.ParticlesModule;
@@ -192,6 +197,26 @@ public abstract class GameRendererMixin {
         if (fireworkEsp != null && fireworkEsp.isEnabled()) {
             fireworkEsp.renderWorld(frame);
         }
+
+        FakeLagModule fakeLag = FakeLagModule.getInstance();
+        if (fakeLag != null && fakeLag.isEnabled()) {
+            fakeLag.renderWorld(frame);
+        }
+
+        BlinkModule blink = BlinkModule.getInstance();
+        if (blink != null && blink.isEnabled()) {
+            blink.renderWorld(frame);
+        }
+
+        TargetStrafeModule targetStrafe = TargetStrafeModule.getInstance();
+        if (targetStrafe != null && targetStrafe.isEnabled()) {
+            targetStrafe.renderWorld(frame);
+        }
+
+        ScaffoldModule scaffold = ScaffoldModule.getInstance();
+        if (scaffold != null && scaffold.isEnabled()) {
+            scaffold.renderWorld(frame);
+        }
     }
 
     @Inject(
@@ -310,6 +335,20 @@ public abstract class GameRendererMixin {
         NoRenderModule noRender = NoRenderModule.getInstance();
         if (noRender != null && noRender.isHurtCam()) {
             ci.cancel();
+        }
+    }
+
+    @Inject(method = "bobView", at = @At("HEAD"), cancellable = true)
+    private void opticume$onBobView(CameraRenderState state, PoseStack matrices, CallbackInfo ci) {
+        NoBobModule noBob = NoBobModule.getInstance();
+        if (noBob == null || !noBob.isEnabled()) return;
+        if (noBob.shouldCancelBob()) {
+            ci.cancel();
+            return;
+        }
+        float scale = noBob.getBobScale();
+        if (state != null && state.entityRenderState != null) {
+            state.entityRenderState.bob *= scale;
         }
     }
 

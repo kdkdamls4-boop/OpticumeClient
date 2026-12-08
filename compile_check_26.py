@@ -46,9 +46,9 @@ def _is_javac_25(path):
     if not path or not os.path.exists(path):
         return False
     try:
-        r = subprocess.run([path, "-version"], capture_output=True, text=True, timeout=10)
+        r = subprocess.run([path, "-version"], check=False, capture_output=True, text=True, timeout=10)
         return "javac 25" in (r.stdout + r.stderr)
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
@@ -169,9 +169,8 @@ def compile_sources(java_files, out_dir=CLASSES, log_path=None, extra_cp=None):
         f.write("-encoding\nUTF-8\n--release\n25\n-proc:none\n-Xmaxerrs\n100000\n-Xmaxwarns\n0\n")
         f.write("-d\n" + out_dir.replace("\\", "/") + "\n")
         f.write("-cp\n" + os.pathsep.join(cp).replace("\\", "/") + "\n")
-        for s in java_files:
-            f.write(os.path.abspath(s).replace("\\", "/") + "\n")
-    res = subprocess.run([JAVAC, "@" + args_file], capture_output=True, text=True, encoding="utf-8", errors="replace")
+        f.writelines(os.path.abspath(s).replace("\\", "/") + "\n" for s in java_files)
+    res = subprocess.run([JAVAC, "@" + args_file], check=False, capture_output=True, text=True, encoding="utf-8", errors="replace")
     log_path = log_path or os.path.join(BUILD, "compile_errors.log")
     with open(log_path, "w", encoding="utf-8") as lf:
         lf.write(res.stderr)

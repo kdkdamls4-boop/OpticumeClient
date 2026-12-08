@@ -7,25 +7,27 @@ import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
+import dev.opticumeclient.client.setting.GroupSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import dev.opticumeclient.client.setting.RunSetting;
 import dev.opticumeclient.client.setting.Setting;
-import dev.opticumeclient.client.setting.TextSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import org.joml.Matrix3x2fStack;
 
-import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
  * Interactive module card featuring Desire {@code LightSetting}-style segmented chip grids,
  * glowing active outlines, thin sliders with white dots, compact square checkboxes,
- * inline Text/Run/Color controls, breadcrumb path header, and Bind footer row.
+ * collapsible {@link GroupSetting} blocks, inline Text/Run/Color controls, breadcrumb path header, and Bind footer row.
  */
 public final class SystemModuleCard {
     public static final float HEADER_HEIGHT = 32.0f;
     private static final float PAD_X = 9.0f;
-    private static final float SETTING_GAP = 6.0f;
+    static final float SETTING_GAP = 6.0f;
 
     public final Module module;
     public float x;
@@ -35,12 +37,15 @@ public final class SystemModuleCard {
     private float toggleAnim;
     private float expandAnim;
     private float hoverAnim;
+    private float cardHoverAnim;
+    private float pressAnim;
     private float flashAnim;
 
-    private final Map<BooleanSetting, Float> boolAnims = new HashMap<>();
-    private final Map<NumberSetting, Float> sliderVisual = new HashMap<>();
-    private final Map<Setting<?>, float[]> segCellAnims = new HashMap<>();
-    private final Map<RunSetting, float[]> runAnims = new HashMap<>();
+    private final Map<BooleanSetting, float[]> boolAnims = new IdentityHashMap<>();
+    private final Map<NumberSetting, float[]> sliderVisual = new IdentityHashMap<>();
+    private final Map<Setting<?>, float[]> segCellAnims = new IdentityHashMap<>();
+    private final Map<RunSetting, float[]> runAnims = new IdentityHashMap<>();
+    private final Map<Setting<?>, float[]> subExpandAnims = new IdentityHashMap<>();
     private ColorSetting expandedColorPicker;
     private ModeSetting expandedLargeMode;
 
@@ -51,8 +56,9 @@ public final class SystemModuleCard {
     }
 
     public boolean hasVisibleSettings() {
-        for (Setting<?> s : module.getSettings()) {
-            if (s.isVisible()) return true;
+        List<Setting<?>> list = module.getSettings();
+        for (int i = 0, n = list.size(); i < n; i++) {
+            if (list.get(i).isVisible()) return true;
         }
         return false;
     }
@@ -81,8 +87,25 @@ public final class SystemModuleCard {
         expandedLargeMode = (expandedLargeMode == ms) ? null : ms;
     }
 
+    float getSubExpandAnim(Setting<?> s) {
+        float[] arr = subExpandAnims.get(s);
+        if (arr != null) {
+            return arr[0];
+        }
+        if (s instanceof GroupSetting gs) {
+            return gs.isExpanded() ? 1.0f : 0.0f;
+        }
+        if (s instanceof ColorSetting cs) {
+            return isColorPickerExpanded(cs) ? 1.0f : 0.0f;
+        }
+        if (s instanceof ModeSetting ms && ms.getModes().size() > 6) {
+            return isLargeModeExpanded(ms) ? 1.0f : 0.0f;
+        }
+        return 0.0f;
+    }
+
     public float computeHeight() {
-        if (!hasVisibleSettings() || expandAnim <= 0.002f) {
+        if (expandAnim <= 0.002f || !hasVisibleSettings()) {
             return HEADER_HEIGHT;
         }
         float settingsH = computeExpandedBodyHeight();
@@ -92,7 +115,9 @@ public final class SystemModuleCard {
     private float computeExpandedBodyHeight() {
         float h = 6.0f + 22.0f;
         float innerW = Math.max(80.0f, width - PAD_X * 2.0f);
-        for (Setting<?> s : module.getSettings()) {
+        List<Setting<?>> list = module.getSettings();
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Setting<?> s = list.get(i);
             if (!s.isVisible()) continue;
             h += CardSettingRenderer.getSettingHeight(this, s, innerW) + SETTING_GAP;
         }
@@ -105,18 +130,76 @@ public final class SystemModuleCard {
         float eRate = 1.0f - (float) Math.exp(-13.0f * dt);
 
         toggleAnim += ((module.isEnabled() ? 1.0f : 0.0f) - toggleAnim) * tRate;
-        boolean wantExpand = module.isExpanded() && hasVisibleSettings();
-        expandAnim += ((wantExpand ? 1.0f : 0.0f) - expandAnim) * eRate;
-        if (Math.abs((wantExpand ? 1.0f : 0.0f) - expandAnim) < 0.002f) {
-            expandAnim = wantExpand ? 1.0f : 0.0f;
+
+        boolean wantExpand = module.isExpanded();
+        if (wantExpand) {
+            wantExpand = hasVisibleSettings();
+        }
+        if (!wantExpand && expandAnim <= 0.002f) {
+            expandAnim = 0.0f;
+        } else {
+            expandAnim += ((wantExpand ? 1.0f : 0.0f) - expandAnim) * eRate;
+            if (Math.abs((wantExpand ? 1.0f : 0.0f) - expandAnim) < 0.002f) {
+                expandAnim = wantExpand ? 1.0f : 0.0f;
+            }
+            float subRate = 1.0f - (float) Math.exp(-15.0f * dt);
+            updateSubExpandAnimations(module.getSettings(), subRate);
         }
 
-        boolean hovered = allowHover && isInside(mouseX, mouseY, x, y, width, HEADER_HEIGHT);
-        hoverAnim += ((hovered ? 1.0f : 0.0f) - hoverAnim) * (1.0f - (float) Math.exp(-12.0f * dt));
+        float curH = computeHeight();
+
+        boolean headerHovered = allowHover && isInside(mouseX, mouseY, x, y, width, HEADER_HEIGHT);
+        hoverAnim += ((headerHovered ? 1.0f : 0.0f) - hoverAnim) * (1.0f - (float) Math.exp(-12.0f * dt));
+
+        boolean cardHovered = allowHover && isInside(mouseX, mouseY, x, y, width, curH);
+        cardHoverAnim += ((cardHovered ? 1.0f : 0.0f) - cardHoverAnim) * (1.0f - (float) Math.exp(-14.0f * dt));
+        if (cardHoverAnim < 0.002f && !cardHovered) {
+            cardHoverAnim = 0.0f;
+        }
+
+        if (pressAnim > 0.0f) {
+            pressAnim += (0.0f - pressAnim) * (1.0f - (float) Math.exp(-16.0f * dt));
+            if (pressAnim < 0.003f) {
+                pressAnim = 0.0f;
+            }
+        }
 
         if (flashAnim > 0.0f) {
             flashAnim = Math.max(0.0f, flashAnim - dt * 1.1f);
         }
+    }
+
+    private void updateSubExpandAnimations(List<Setting<?>> settings, float rate) {
+        for (int i = 0, n = settings.size(); i < n; i++) {
+            Setting<?> s = settings.get(i);
+            if (s instanceof ColorSetting cs) {
+                stepSubAnim(cs, isColorPickerExpanded(cs) ? 1.0f : 0.0f, rate);
+            } else if (s instanceof ModeSetting ms && ms.getModes().size() > 6) {
+                stepSubAnim(ms, isLargeModeExpanded(ms) ? 1.0f : 0.0f, rate);
+            } else if (s instanceof GroupSetting gs) {
+                float cur = stepSubAnim(gs, gs.isExpanded() ? 1.0f : 0.0f, rate);
+                if (gs.isExpanded() || cur > 0.002f) {
+                    updateSubExpandAnimations(gs.getChildren(), rate);
+                }
+            }
+        }
+    }
+
+    private float stepSubAnim(Setting<?> s, float target, float rate) {
+        float[] state = subExpandAnims.get(s);
+        if (state == null) {
+            if (target <= 0.0f) {
+                return 0.0f;
+            }
+            state = new float[]{0.0f};
+            subExpandAnims.put(s, state);
+        }
+        float v = state[0] + (target - state[0]) * rate;
+        if (Math.abs(target - v) < 0.002f) {
+            v = target;
+        }
+        state[0] = v;
+        return v;
     }
 
     public void render(
@@ -132,53 +215,122 @@ public final class SystemModuleCard {
     ) {
         float h = computeHeight();
         float radius = 9.0f;
-
-        Render2DHelper.drawRoundedRectFloat(context, x, y, width, h, radius, SystemTheme.fade(SystemTheme.bg(), alpha));
-
-        int baseBorder = SystemTheme.border();
         int accent = ThemeManager.getInstance().getAccentColor(0);
-        int activeOutline = module.isEnabled()
-                ? ColorUtils.interpolateColor(baseBorder, accent, 0.35f)
-                : baseBorder;
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, h, radius, 1.0f, SystemTheme.fade(activeOutline, alpha));
-
-        if (flashAnim > 0.01f) {
-            Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, h, radius, 1.2f,
-                    ColorUtils.withAlphaFactor(accent, alpha * flashAnim));
+        boolean opticume = SystemTheme.isOpticumeStyle();
+        boolean scaled = opticume && pressAnim > 0.005f;
+        Matrix3x2fStack pose = context.pose();
+        if (scaled) {
+            float cx = x + width * 0.5f;
+            float cy = y + h * 0.5f;
+            float pScale = 1.0f - 0.014f * pressAnim;
+            pose.pushMatrix();
+            pose.translate(cx, cy);
+            pose.scale(pScale, pScale);
+            pose.translate(-cx, -cy);
         }
+        try {
+            if (!opticume) {
+                int sysBg = ColorUtils.interpolateColor(SystemTheme.bg(), SystemTheme.elevated(),
+                        Math.min(1.0f, cardHoverAnim * 0.34f + pressAnim * 0.28f));
+                Render2DHelper.drawRoundedRectFloat(context, x, y, width, h, radius, SystemTheme.fade(sysBg, alpha));
 
-        renderHeader(context, alpha, mouseX, mouseY, isFavorite, isBinding, accent, outHover);
+                int baseBorder = SystemTheme.border();
+                int activeOutline = module.isEnabled()
+                        ? ColorUtils.interpolateColor(baseBorder, accent,
+                        Math.min(1.0f, 0.38f + 0.22f * cardHoverAnim + 0.20f * pressAnim))
+                        : ColorUtils.interpolateColor(baseBorder, SystemTheme.primary(),
+                        Math.min(1.0f, cardHoverAnim * 0.28f + pressAnim * 0.42f));
+                Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, h, radius, 1.0f, SystemTheme.fade(activeOutline, alpha));
 
-        if (hasVisibleSettings() && expandAnim > 0.01f) {
-            float divY = y + HEADER_HEIGHT;
-            float bodyAlpha = alpha * expandAnim;
-            Render2DHelper.drawRect(context, x + PAD_X, divY, width - PAD_X * 2.0f, 1.0f,
-                    SystemTheme.fade(SystemTheme.border(), bodyAlpha));
+                if (pressAnim > 0.02f) {
+                    Render2DHelper.drawRoundedRectFloat(context, x + 8.0f, y + 0.8f, Math.max(0.0f, width - 16.0f), 0.8f, 0.4f,
+                            SystemTheme.fade(SystemTheme.primary(), alpha * pressAnim * 0.22f));
+                }
+            } else {
+                dev.opticumeclient.client.render.Theme currentTheme = ThemeManager.getInstance().getCurrentTheme();
+                int secondary = currentTheme != null ? currentTheme.getSecondaryColor() : ThemeManager.getInstance().getAccentColor(24);
+                if (toggleAnim > 0.02f || cardHoverAnim > 0.02f || pressAnim > 0.02f) {
+                    int glowAlpha = Math.round((26.0f * toggleAnim + 16.0f * cardHoverAnim + 22.0f * pressAnim) * alpha);
+                    Render2DHelper.drawGlow(context, x, y, width, h, 5.5f + 1.5f * cardHoverAnim,
+                            ColorUtils.withAlpha(accent, glowAlpha));
+                }
 
-            boolean clipDuringAnim = expandAnim < 0.995f;
-            if (clipDuringAnim) {
-                int sy1 = Math.round(divY + 1.0f);
-                int sy2 = Math.max(sy1, Math.round(y + h - 3.0f));
-                context.enableScissor(Math.round(x + 1), sy1, Math.round(x + width - 1), sy2);
+                int glassBase = ColorUtils.interpolateColor(SystemTheme.bg(), SystemTheme.surface(),
+                        Math.min(1.0f, cardHoverAnim * 0.48f + pressAnim * 0.20f));
+                int glassFill = ColorUtils.interpolateColor(glassBase, accent,
+                        Math.min(0.22f, toggleAnim * 0.08f + pressAnim * 0.08f));
+                Render2DHelper.drawRoundedRectFloat(context, x, y, width, h, radius,
+                        SystemTheme.fade(glassFill, alpha * 0.86f));
+
+                float borderMix = Math.min(1.0f, Math.max(toggleAnim * 0.72f, cardHoverAnim * 0.45f) + pressAnim * 0.35f);
+                int baseBorder = SystemTheme.border();
+                int colTL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, accent, borderMix), alpha);
+                int colBL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, accent, borderMix * 0.85f), alpha);
+                int colBR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix), alpha);
+                int colTR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix * 0.85f), alpha);
+                Render2DHelper.drawGradientRoundedOutlineFloat(context, x, y, width, h, radius, 1.0f, colTL, colBL, colBR, colTR);
+
+                if (cardHoverAnim > 0.02f || toggleAnim > 0.02f || pressAnim > 0.02f) {
+                    int specAlpha = Math.round((14.0f * toggleAnim + 18.0f * cardHoverAnim + 28.0f * pressAnim) * alpha);
+                    Render2DHelper.drawRoundedRectFloat(context, x + 10.0f, y + 0.9f, Math.max(0.0f, width - 20.0f),
+                            0.9f, 0.45f, ColorUtils.withAlpha(0xFFFFFFFF, specAlpha));
+                }
+
+                if (toggleAnim > 0.02f && alpha > 0.02f) {
+                    Render2DHelper.drawActiveCardIndicator(context, x + 1.5f, y + 4.0f, HEADER_HEIGHT - 8.0f,
+                            toggleAnim * alpha, accent, secondary);
+                }
             }
 
-            float innerW = width - PAD_X * 2.0f;
-            float sy = divY + 6.0f;
-            sy = renderBreadcrumbHeader(context, x + PAD_X, sy, innerW, accent, bodyAlpha);
-
-            for (Setting<?> s : module.getSettings()) {
-                if (!s.isVisible()) continue;
-                float sh = CardSettingRenderer.getSettingHeight(this, s, innerW);
-                CardSettingRenderer.renderSetting(this, context, dt, s, x + PAD_X, sy, innerW,
-                        mouseX, mouseY, bodyAlpha, accent, host, outHover,
-                        boolAnims, sliderVisual, segCellAnims, runAnims);
-                sy += sh + SETTING_GAP;
+            if (flashAnim > 0.01f) {
+                Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, h, radius, 1.2f,
+                        ColorUtils.withAlphaFactor(accent, alpha * flashAnim));
             }
 
-            renderBindFooter(context, x + PAD_X, sy, innerW, mouseX, mouseY, isBinding, accent, bodyAlpha);
+            renderHeader(context, alpha, mouseX, mouseY, isFavorite, isBinding, accent, outHover);
 
-            if (clipDuringAnim) {
-                context.disableScissor();
+            if (expandAnim > 0.01f && hasVisibleSettings()) {
+                float divY = y + HEADER_HEIGHT;
+                float bodyAlpha = alpha * expandAnim;
+                Render2DHelper.drawRect(context, x + PAD_X, divY, width - PAD_X * 2.0f, 1.0f,
+                        SystemTheme.fade(SystemTheme.border(), bodyAlpha));
+
+                boolean clipDuringAnim = expandAnim < 0.995f;
+                float clipMaxY = y + h - 3.0f;
+                if (clipDuringAnim) {
+                    int sy1 = Math.round(divY + 1.0f);
+                    int sy2 = Math.max(sy1, Math.round(clipMaxY));
+                    context.enableScissor(Math.round(x + 1), sy1, Math.round(x + width - 1), sy2);
+                }
+                try {
+                    float innerW = width - PAD_X * 2.0f;
+                    float sy = divY + 6.0f;
+                    sy = renderBreadcrumbHeader(context, x + PAD_X, sy, innerW, accent, bodyAlpha);
+
+                    List<Setting<?>> list = module.getSettings();
+                    for (int i = 0, n = list.size(); i < n; i++) {
+                        Setting<?> s = list.get(i);
+                        if (!s.isVisible()) continue;
+                        if (clipDuringAnim && sy > clipMaxY) break;
+                        float sh = CardSettingRenderer.getSettingHeight(this, s, innerW);
+                        CardSettingRenderer.renderSetting(this, context, dt, s, x + PAD_X, sy, innerW,
+                                mouseX, mouseY, bodyAlpha, accent, host, outHover,
+                                boolAnims, sliderVisual, segCellAnims, runAnims);
+                        sy += sh + SETTING_GAP;
+                    }
+
+                    if (!clipDuringAnim || sy <= clipMaxY) {
+                        renderBindFooter(context, x + PAD_X, sy, innerW, mouseX, mouseY, isBinding, accent, bodyAlpha);
+                    }
+                } finally {
+                    if (clipDuringAnim) {
+                        context.disableScissor();
+                    }
+                }
+            }
+        } finally {
+            if (scaled) {
+                pose.popMatrix();
             }
         }
     }
@@ -206,7 +358,7 @@ public final class SystemModuleCard {
         Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_INFO, sx, iy, 6.5f, 6.5f,
                 SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.65f));
         String desc = (module.getDescription() != null && !module.getDescription().isBlank())
-                ? module.getDescription() : module.getSettings().size() + " settings";
+                ? module.getDescription() : module.getFlatSettings().size() + " settings";
         Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(desc, 0.63f, sw - 10.0f),
                 sx + 9.5f, iy, SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.65f), 0.63f, false);
 
@@ -329,10 +481,12 @@ public final class SystemModuleCard {
 
             if (button == 0 && mx >= switchX - 2.0f) {
                 module.setEnabled(!module.isEnabled());
+                pressAnim = 1.0f;
                 return true;
             }
             if (button == 0 && mx >= starX - 2.0f && mx < switchX - 2.0f) {
                 host.toggleFavorite(module);
+                pressAnim = 1.0f;
                 return true;
             }
 
@@ -348,6 +502,7 @@ public final class SystemModuleCard {
                     } else if (button == 0) {
                         host.setBindingModule(host.isBinding(module) ? null : module);
                     }
+                    pressAnim = 1.0f;
                     return true;
                 }
             }
@@ -358,26 +513,30 @@ public final class SystemModuleCard {
                 } else {
                     module.setEnabled(!module.isEnabled());
                 }
+                pressAnim = 1.0f;
                 return true;
             }
         }
 
         float bodyTop = Math.max(visTop, y + HEADER_HEIGHT + 1.0f);
         float bodyBot = Math.min(contentBottom, Math.max(bodyTop, cardBottom - (expandAnim < 0.995f ? 3.0f : 0.0f)));
-        if (hasVisibleSettings() && expandAnim > 0.05f && my >= bodyTop && my <= bodyBot) {
+        if (expandAnim > 0.05f && hasVisibleSettings() && my >= bodyTop && my <= bodyBot) {
             float innerW = width - PAD_X * 2.0f;
             float sx = x + PAD_X;
             float sy = y + HEADER_HEIGHT + 6.0f + 22.0f;
-            for (Setting<?> s : module.getSettings()) {
+            List<Setting<?>> list = module.getSettings();
+            for (int i = 0, n = list.size(); i < n; i++) {
+                Setting<?> s = list.get(i);
                 if (!s.isVisible()) continue;
                 float sh = CardSettingRenderer.getSettingHeight(this, s, innerW);
                 float hitTop = Math.max(sy, bodyTop);
                 float hitBot = Math.min(sy + sh, bodyBot);
                 if (hitBot > hitTop && isInside(mx, my, sx, hitTop, innerW, hitBot - hitTop)) {
-                    if (!(s instanceof TextSetting)) {
-                        host.setFocusedTextSetting(null, null);
+                    boolean handled = CardSettingRenderer.handleSettingClick(this, s, mx, my, sx, sy, innerW, button, host, runAnims);
+                    if (handled) {
+                        pressAnim = 1.0f;
                     }
-                    return CardSettingRenderer.handleSettingClick(this, s, mx, my, sx, sy, innerW, button, host, runAnims);
+                    return handled;
                 }
                 sy += sh + SETTING_GAP;
             }
@@ -391,6 +550,7 @@ public final class SystemModuleCard {
                 } else if (button == 0) {
                     host.setBindingModule(host.isBinding(module) ? null : module);
                 }
+                pressAnim = 1.0f;
                 return true;
             }
         }

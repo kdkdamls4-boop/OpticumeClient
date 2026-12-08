@@ -26,6 +26,7 @@ public class TracersModule extends Module {
     private final NumberSetting thickness = new NumberSetting("Thickness", "Толщина линии", 1.5, 0.5, 3.5, 0.2);
     private final BooleanSetting glow = new BooleanSetting("Glow", "Неоновый ореол", true);
     private final BooleanSetting distanceColor = new BooleanSetting("DistanceColor", "Градиент по расстоянию", false);
+    private final float[] projPoint = new float[3];
 
     public TracersModule() {
         super("Tracers", "3D линии трассировки от прицела или глаз к сущностям", Category.VISUALS);
@@ -112,11 +113,12 @@ public class TracersModule extends Module {
 
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!shouldTrack(entity)) continue;
-            Vec3 targetPos = Render3DHelper.getLerpedPos(entity, tickDelta).add(0.0, entity.getBbHeight() * 0.5, 0.0);
-            float[] p = Render3DHelper.worldToScreen(targetPos);
-            if (p != null) {
+            double lx = net.minecraft.util.Mth.lerp(tickDelta, entity.xOld, entity.getX());
+            double ly = net.minecraft.util.Mth.lerp(tickDelta, entity.yOld, entity.getY()) + entity.getBbHeight() * 0.5;
+            double lz = net.minecraft.util.Mth.lerp(tickDelta, entity.zOld, entity.getZ());
+            if (Render3DHelper.worldToScreen(lx, ly, lz, projPoint)) {
                 int color = getTracerColor(entity);
-                Render3DHelper.drawSmoothLine(context, ox, oy, p[0], p[1], thick, color, doGlow);
+                Render3DHelper.drawSmoothLine(context, ox, oy, projPoint[0], projPoint[1], thick, color, doGlow);
             }
         }
     }

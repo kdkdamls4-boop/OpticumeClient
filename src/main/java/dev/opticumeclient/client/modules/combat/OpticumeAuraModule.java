@@ -7,6 +7,7 @@ import dev.opticumeclient.client.friend.FriendManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.setting.BooleanSetting;
+import dev.opticumeclient.client.setting.GroupSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
@@ -25,7 +26,7 @@ public class OpticumeAuraModule extends Module {
     private static OpticumeAuraModule INSTANCE;
 
     // Presets & Modes
-    private final ModeSetting preset = new ModeSetting("Preset", "Пресет под античит сервера или свой алгоритм", "Dexland", "Dexland", "FunTime", "HolyWorld", "ReallyWorld", "SpookyTime", "Grim 1.21", "Matrix", "Custom");
+    private final ModeSetting preset = new ModeSetting("Preset", "Пресет под античит сервера или свой алгоритм", "Dexland", "Dexland", "FunTime", "HolyWorld", "ReallyWorld", "SpookyTime", "Grim 1.21", "Polar", "Matrix", "Hypixel", "Custom");
     private final ModeSetting rotationMode = new ModeSetting("Rotation", "Режим вращения: Silent (серверное без сдвига камеры) или Client", "Silent", "Silent", "Client");
     private final ModeSetting moveFix = new ModeSetting("MoveFix", "Коррекция движения WASD при Silent-ротации", "Free", "Free", "Focus", "Off");
     private final ModeSetting aimMode = new ModeSetting("AimMode", "Алгоритм наводки камеры", "Organic", "Organic", "Matrix", "Snap", "Multipoint", "Neuro (GRU)", "Linear", "None");
@@ -65,34 +66,32 @@ public class OpticumeAuraModule extends Module {
         super("OpticumeAura", "Флагманская комбо-аура: криты, сбитие щитов, блок-хит", Category.COMBAT);
         INSTANCE = this;
 
-        // Register settings
+        // Register settings (4 top-level + 3 collapsible groups = 26 flat settings)
         addSetting(preset);
         addSetting(rotationMode);
         moveFix.visibleWhen(() -> rotationMode.is("Silent"));
         addSetting(moveFix);
         addSetting(aimMode);
-        addSetting(sortMode);
-        addSetting(critMode);
-        addSetting(sprintReset);
-        addSetting(range);
-        addSetting(preAimRange);
-        addSetting(fov);
-        addSetting(yawSpeed);
-        addSetting(pitchSpeed);
-        addSetting(cooldownThreshold);
-        addSetting(hitboxExpand);
-        addSetting(rayCastCheck);
-        addSetting(gcdFix);
-        addSetting(randomJitter);
-        addSetting(velocityPredict);
-        addSetting(lazyAim);
-        addSetting(pauseOnEat);
-        addSetting(shieldBreaker);
-        addSetting(throughWalls);
-        addSetting(targetPlayers);
-        addSetting(targetMobs);
-        addSetting(ignoreNaked);
-        addSetting(blockHitAnim);
+
+        addSetting(new GroupSetting(
+                "Aim & Rotation",
+                "Углы захвата, скорости наведения, GCD и предикт движения",
+                false,
+                fov, yawSpeed, pitchSpeed, gcdFix, randomJitter, velocityPredict, lazyAim
+        ));
+        addSetting(new GroupSetting(
+                "Combat & Crits",
+                "Дистанция атаки, кулдаун, криты, сброс спринта и щит",
+                false,
+                range, preAimRange, cooldownThreshold, hitboxExpand, critMode, sprintReset,
+                rayCastCheck, shieldBreaker, pauseOnEat, blockHitAnim
+        ));
+        addSetting(new GroupSetting(
+                "Targets",
+                "Приоритет сортировки и фильтры целей",
+                false,
+                sortMode, targetPlayers, targetMobs, ignoreNaked, throughWalls
+        ));
 
         applyPreset("Dexland");
     }
@@ -379,6 +378,42 @@ public class OpticumeAuraModule extends Module {
                 pitchSpeed.setValue(32.0);
                 cooldownThreshold.setValue(0.94);
                 hitboxExpand.setValue(0.00);
+                velocityPredict.setEnabled(true);
+                lazyAim.setEnabled(true);
+                rayCastCheck.setEnabled(true);
+                gcdFix.setEnabled(true);
+                randomJitter.setEnabled(true);
+                pauseOnEat.setEnabled(true);
+            }
+            case "Polar" -> {
+                range.setValue(2.98);
+                preAimRange.setValue(3.7);
+                aimMode.setMode("Organic");
+                critMode.setMode("Smart");
+                sprintReset.setMode("Legit W-Tap");
+                moveFix.setMode("Focus");
+                yawSpeed.setValue(42.0);
+                pitchSpeed.setValue(28.0);
+                cooldownThreshold.setValue(0.95);
+                hitboxExpand.setValue(0.00);
+                velocityPredict.setEnabled(true);
+                lazyAim.setEnabled(true);
+                rayCastCheck.setEnabled(true);
+                gcdFix.setEnabled(true);
+                randomJitter.setEnabled(true);
+                pauseOnEat.setEnabled(true);
+            }
+            case "Hypixel" -> {
+                range.setValue(3.05);
+                preAimRange.setValue(4.0);
+                aimMode.setMode("Organic");
+                critMode.setMode("EveryCooldown");
+                sprintReset.setMode("Legit W-Tap");
+                moveFix.setMode("Free");
+                yawSpeed.setValue(66.0);
+                pitchSpeed.setValue(40.0);
+                cooldownThreshold.setValue(0.90);
+                hitboxExpand.setValue(0.02);
                 velocityPredict.setEnabled(true);
                 lazyAim.setEnabled(true);
                 rayCastCheck.setEnabled(true);

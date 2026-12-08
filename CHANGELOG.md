@@ -4,6 +4,44 @@
 
 ---
 
+## [1.6.0-mc26.3] — 2026-11-27 (Аудит безопасности `FullSystem`, стили ClickGUI `System` / `Opticume`, анимации и оптимизации M1–M4)
+
+> **Примечание:** Версия сборки в `gradle.properties` сохранена `1.6.0+mc26.3` (`opticumeclient-26.3.jar`). Актуальные метрики кодовой базы: `422` Java-файла, `266` файлов ресурсов, `142` модулей, `59` миксинов, `15` сьютов (`64` автономных Java-юнит-теста на JDK 25), `8/8` проверок `test_suite_26.py`.
+
+### Безопасность (Security Audit — R1)
+- **Статический аудит `FullSystem` ([`FULLSYSTEM_SECURITY_AUDIT.md`](FULLSYSTEM_SECURITY_AUDIT.md)):**
+  - Проведена полная статическая инвентаризация всех `9` архивов и файлов `C:\Users\User\Desktop\Source\FullSystem` строго без запуска кода/сборки.
+  - Выявлены и полностью исключены опасные/подозрительные артефакты: RCE-дроппер в `system2.zip` (`a/Loader.java`, IP `77.105.160.236:8888`), нативные DLL `ClientGUI.dll` (`109.201.55.170`, `pulsevisuals.pro`, `ShellExecuteA`/`CreateRemoteThread`) и `systemdlc.dll` (`83.169.216.188`), `ClientEntry.java`, `b/Boot.java`, `SystemDlcPreLaunch.java`, `FilePickerComponent.java` (`powershell.exe`), `ClientMain.java` / `build.gradle` (`cmd /c start` Telegram), `UnsafeAccess`.
+  - В `src/` и `tests_java/` подтверждено **0** следов угроз `FullSystem` и **0** вызовов устаревшего OpenGL (`GL11`, `glBegin`, `glEnd`, `GlStateManager`, `Tessellator`).
+
+### Добавлено и Обновлено (Added & Changed — R2)
+- **Раздельные переключаемые стили ClickGUI `System` и `Opticume` ([`ClickGuiStyle.java`](src/main/java/dev/opticumeclient/client/gui/ClickGuiStyle.java), [`SystemTheme.java`](src/main/java/dev/opticumeclient/client/gui/SystemTheme.java), [`ThemesPage.java`](src/main/java/dev/opticumeclient/client/gui/ThemesPage.java), [`ClickGuiTopBar.java`](src/main/java/dev/opticumeclient/client/gui/ClickGuiTopBar.java), [`MenuConfigStore.java`](src/main/java/dev/opticumeclient/client/ui/menu/MenuConfigStore.java)):**
+  - Стиль **`System`**: строгая палитра Shadcn/Zinc Light & Dark (`1px` контуры, нейтральный контраст) с отключением лишнего фонового `KawaseBlur`.
+  - Стиль **`Opticume`**: флагманская витрина RenderPearl — размытие фона `KawaseBlurRenderer`, `ui_liquid_glass.fsh` / `BlurredRectRenderState` с краевым Fresnel-бликом, UV-преломлением и хроматической дисперсией, градиентные акценты `ThemeManager` и угловые брекеты.
+  - Переключатель стиля в TopBar и расширенная панель в `ThemesPage` (пресеты и 2×2 слайдеры параметров стекла `Intensity`, `Refraction`, `Fresnel`, `Blur`) с персистентностью в `menu.json`.
+- **Чистые UI/HUD-компоненты и анимационный движок ([`UiSpring.java`](src/main/java/dev/opticumeclient/client/render/UiSpring.java), [`UiTween.java`](src/main/java/dev/opticumeclient/client/render/UiTween.java), [`Easing.java`](src/main/java/dev/opticumeclient/client/render/Easing.java), [`KeyHintBar.java`](src/main/java/dev/opticumeclient/client/gui/KeyHintBar.java), [`GroupSetting.java`](src/main/java/dev/opticumeclient/client/setting/GroupSetting.java), [`HudEditorOverlay.java`](src/main/java/dev/opticumeclient/client/hud/HudEditorOverlay.java), [`HudSnapEngine.java`](src/main/java/dev/opticumeclient/client/hud/HudSnapEngine.java)):**
+  - Добавлены кривые `EASE_OUT_QUINT` / `EASE_IN_OUT_QUINT`, zero-alloc `UiSpring` и `UiTween` с защитой от `NaN`/`Infinity`.
+  - В `ClickGuiScreen`: spring-открытие/закрытие окна, скользящая пилюля активного таба в `ClickGuiSidebar`, плавный переход вкладок (`pageTransition`), контекстная панель подсказок `KeyHintBar`, плавный скролл [`SmoothScrollUtil.java`](src/main/java/dev/opticumeclient/client/gui/SmoothScrollUtil.java) (в `SystemPages`, `SystemSearchModal`, `ClickGuiModuleGrid`), кликабельный поиск в TopBar и сглаженные `Toast`/`Tooltip` (с переносом длинных слов в `ClickGuiTooltipRenderer`).
+  - В карточках модулей (`SystemModuleCard`, `CardSettingRenderer`, `CardColorPickerWidget`): тактильная анимация hover/press, плавное раскрытие пикера цвета и крупных списков, сворачиваемая подгруппа `GroupSetting` (в `OpticumeAuraModule`, `TargetEspModule`, `AmbienceModule`) со 100% обратной совместимостью JSON в `ConfigSerializer`/`ConfigMigrator`.
+  - В `HudManager`: магнитное выравнивание с отступом `8px` между соседними виджетами (`HudSnapEngine`), плавно затухающие направляющие `GuideState` и компактный ПКМ-оверлей `HudEditorOverlay` (переключатель, масштаб, режим фона, сброс позиции).
+
+### Оптимизировано и Исправлено (Performance & Fixes — R3 & M4)
+- **Рендер RenderPearl и шрифты ([`ScissorStackAccessor.java`](src/main/java/dev/opticumeclient/mixin/ScissorStackAccessor.java), [`OpticumeGuiContext.java`](src/main/java/dev/opticumeclient/client/render/font/OpticumeGuiContext.java), [`RoundedRectRenderState.java`](src/main/java/dev/opticumeclient/client/render/RoundedRectRenderState.java), [`MsdfFontFace.java`](src/main/java/dev/opticumeclient/client/render/font/MsdfFontFace.java), [`Render2DHelper.java`](src/main/java/dev/opticumeclient/client/render/Render2DHelper.java)):**
+  - Убрана рефлексия в `OpticumeGuiContext` (прямой `@Shadow` доступ к `GuiGraphicsExtractor.scissorStack`).
+  - Реализован `RoundedRectRenderState.submitOutlineGradient(...)` (4-угловой градиентный контур за 1 draw-call вместо 4× `enableScissor` в `CardSettingRenderer`).
+  - Добавлены кэши `getWidth` / `trimToWidth` и FastUtil `Long2FloatOpenHashMap` для кернинга в `MsdfFontFace` и `Render2DHelper`.
+- **Оптимизация ClickGUI и клиентских подсистем:**
+  - Кэширование отфильтрованного списка модулей в [`ModuleGridFilterCache.java`](src/main/java/dev/opticumeclient/client/gui/ModuleGridFilterCache.java), предвычисленная палитра кадра в `SystemTheme` (и немедленная синхронизация при смене/редактировании темы), `early culling` свёрнутых карточек, кэш форматированных чисел в `NumberSetting`, `IdentityHashMap` анимаций, вызов `syncTextInputFocus` только при смене состояния.
+  - Исключён `listFiles()` на кадре в `NeuroPage`/`NeuroDatasetRecorder`, добавлен dirty-флаг пересбора списка в `AutoBuyPage`, секционный обход `LevelChunkSection` + кэш блоков и лимит бюджета в `BlockESPModule`, zero-alloc рендер в `Render3DHelper` и 12 его вызовах, кэш строк/ширин в `WatermarkHud`, `ArrayListHud`, `ServerKeybindsHud`, `InterfaceModule`.
+- **Финальная полировка (M4) и юнит-тесты:**
+  - В `NumberSetting` исправлена обработка `NaN`/`Infinity`, повторный кламп `[min, max]` после шага, нормализация `-0.0` и форматирование нечисловых значений при `step >= 1.0`.
+  - В `ClickGuiScreen.mouseScrolled`/`mouseDragged` добавлена изоляция режима `hudEditorMode`, чтобы скрытое окно ClickGUI не прокручивалось колесом мыши.
+  - В `HudEditorOverlay.isPointInside` синхронизирована проверка с локальной анимацией `toLocalX`/`toLocalY`, а `computeSliderScale` защищена от `NaN`.
+  - В `HudManager` нормализована регистронезависимость `mapWidgetToModuleName` и `getWidgetForModule` (`Locale.ROOT`).
+  - Набор автономных Java-юнит-тестов расширен до **`15` сьютов (`64` тестов)** (`UiAnimationAndEasingTest`, `MsdfFontFaceCacheTest`, `ClickGuiStyleAndThemeTest`, `GuiScrollAndSnapTest`, `ClickGuiWidgetsAndTooltipTest`, `InterfaceAndMenuCacheTest`, `ModuleGridFilterCacheTest`, а также расширены `CommandFixTest`, `ConfigSubsystemTest`, `ScriptManagerTest`).
+
+---
+
 ## [1.6.0-mc26.3] — 2026-11-26 (Единый корень `src/`, CI/CD + 27 Java-тестов, Pre-Tick Combat 2.0, Декомпозиция + Adaptive Visuals, AutoConfig & Scripts 2.0)
 
 ### Добавлено (Added)

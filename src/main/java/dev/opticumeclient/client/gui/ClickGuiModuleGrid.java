@@ -9,8 +9,7 @@ import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
-import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -19,12 +18,17 @@ import java.util.Set;
 
 /**
  * Manages the masonry module card grid, scrolling, favorites, and bound-filter state
- * for {@link ClickGuiScreen}.
+ * for {@link ClickGuiScreen}, backed by {@link ModuleGridFilterCache} and reusable layout buffers.
  */
 final class ClickGuiModuleGrid {
     private static final Set<String> FAVORITE_MODULES = new HashSet<>();
+    private static long favoritesVersion = 0L;
 
     private final Map<Module, SystemModuleCard> cardMap = new HashMap<>();
+    private final ModuleGridFilterCache filterCache = new ModuleGridFilterCache();
+    private float[] colHeightsBuf = new float[4];
+    private float[] cardHeightsBuf = new float[64];
+
     private float targetScroll = 0.0f;
     private float currentScroll = 0.0f;
     private float maxScroll = 0.0f;
@@ -37,11 +41,13 @@ final class ClickGuiModuleGrid {
         for (Module m : ModuleManager.getInstance().getModules()) {
             cardMap.put(m, new SystemModuleCard(m));
         }
+        filterCache.invalidate();
     }
 
     static void loadFavorites() {
         FAVORITE_MODULES.clear();
         FAVORITE_MODULES.addAll(MenuConfigStore.getStringSet("clickGuiFavorites"));
+        favoritesVersion++;
     }
 
     void toggleFavorite(Module m) {
@@ -51,6 +57,7 @@ final class ClickGuiModuleGrid {
         } else {
             FAVORITE_MODULES.add(name);
         }
+        favoritesVersion++;
         MenuConfigStore.save(obj -> {
             JsonArray arr = new JsonArray();
             for (String f : FAVORITE_MODULES) arr.add(f);
@@ -94,6 +101,9 @@ final class ClickGuiModuleGrid {
         if (res.module() != null) {
             if (res.settingMatch()) {
                 res.module().setExpanded(true);
+                if (res.parentGroup() != null) {
+                    res.parentGroup().setExpanded(true);
+                }
             }
             SystemModuleCard card = cardMap.get(res.module());
             if (card != null) {
@@ -103,24 +113,32 @@ final class ClickGuiModuleGrid {
         }
     }
 
+    private static ModuleGridFilterCache.Scope toScope(ClickGuiScreen.NavPage page) {
+        if (page == ClickGuiScreen.NavPage.FAVORITES) {
+            return ModuleGridFilterCache.Scope.FAVORITES;
+        }
+        if (page == ClickGuiScreen.NavPage.CATEGORY) {
+            return ModuleGridFilterCache.Scope.CATEGORY;
+        }
+        return ModuleGridFilterCache.Scope.ALL_MODULES;
+    }
+
     List<Module> getDisplayedModules(ClickGuiScreen.NavPage page, Category category) {
-        List<Module> all = ModuleManager.getInstance().getModules();
-        List<Module> filtered = new ArrayList<>();
-        for (Module m : all) {
-            if (boundOnly && m.getKeyBind() <= 0) continue;
-            if (page == ClickGuiScreen.NavPage.FAVORITES && !FAVORITE_MODULES.contains(m.getName())) continue;
-            if (page == ClickGuiScreen.NavPage.CATEGORY && m.getCategory() != category) continue;
-            filtered.add(m);
-        }
-        if (page == ClickGuiScreen.NavPage.ALL_MODULES || page == ClickGuiScreen.NavPage.FAVORITES) {
-            filtered.sort(Comparator.comparing(Module::getName, String.CASE_INSENSITIVE_ORDER));
-        }
-        return filtered;
+        return filterCache.getFiltered(
+                ModuleManager.getInstance().getModules(),
+                toScope(page),
+                category,
+                boundOnly,
+                FAVORITE_MODULES,
+                favoritesVersion,
+                Module.getKeyBindVersion()
+        );
     }
 
     boolean hasAnyExpandedDisplayed(ClickGuiScreen.NavPage page, Category category) {
-        for (Module m : getDisplayedModules(page, category)) {
-            if (m.isExpanded()) return true;
+        List<Module> displayed = getDisplayedModules(page, category);
+        for (int i = 0, n = displayed.size(); i < n; i++) {
+            if (displayed.get(i).isExpanded()) return true;
         }
         return false;
     }
@@ -128,14 +146,15 @@ final class ClickGuiModuleGrid {
     void toggleExpandAll(ClickGuiScreen.NavPage page, Category category, ClickGuiScreen host) {
         List<Module> list = getDisplayedModules(page, category);
         boolean anyExpanded = false;
-        for (Module m : list) {
-            if (m.isExpanded()) {
+        for (int i = 0, n = list.size(); i < n; i++) {
+            if (list.get(i).isExpanded()) {
                 anyExpanded = true;
                 break;
             }
         }
         boolean target = !anyExpanded;
-        for (Module m : list) {
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Module m = list.get(i);
             SystemModuleCard c = cardMap.get(m);
             if (c != null && c.hasVisibleSettings()) {
                 m.setExpanded(target);
@@ -148,29 +167,45 @@ final class ClickGuiModuleGrid {
                 int mouseX, int mouseY, float alpha, ClickGuiScreen.NavPage page, Category category,
                 boolean searchOpen, Module bindingModule, ClickGuiScreen host, ClickGuiScreen.HoverTarget hoverTarget) {
         List<Module> modules = getDisplayedModules(page, category);
+        int modCount = modules.size();
         float pad = 8.5f;
         float gap = 6.5f;
         int cols = cw >= 390.0f ? 3 : 2;
         float colW = (cw - pad * 2.0f - gap * (cols - 1)) / cols;
-        float[] colHeights = new float[cols];
+        if (colHeightsBuf.length < cols) {
+            colHeightsBuf = new float[cols];
+        }
+        Arrays.fill(colHeightsBuf, 0, cols, 0.0f);
+        if (cardHeightsBuf.length < modCount) {
+            cardHeightsBuf = new float[Math.max(modCount, cardHeightsBuf.length * 2)];
+        }
+
         boolean allowHover = !searchOpen && ClickGuiTooltipRenderer.isInside(mouseX, mouseY, cx, cy, cw, ch);
 
-        for (Module m : modules) {
+        for (int i = 0; i < modCount; i++) {
+            Module m = modules.get(i);
             SystemModuleCard card = cardMap.get(m);
-            if (card == null) continue;
+            if (card == null) {
+                cardHeightsBuf[i] = 0.0f;
+                continue;
+            }
             int minCol = 0;
             for (int c = 1; c < cols; c++) {
-                if (colHeights[c] < colHeights[minCol]) minCol = c;
+                if (colHeightsBuf[c] < colHeightsBuf[minCol]) minCol = c;
             }
             card.width = colW;
             card.x = cx + pad + minCol * (colW + gap);
-            card.y = cy + pad + colHeights[minCol] - currentScroll;
+            card.y = cy + pad + colHeightsBuf[minCol] - currentScroll;
             card.updateAnimations(dt, mouseX, mouseY, allowHover);
-            colHeights[minCol] += card.computeHeight() + gap;
+            float cardH = card.computeHeight();
+            cardHeightsBuf[i] = cardH;
+            colHeightsBuf[minCol] += cardH + gap;
         }
 
         float tallest = 0.0f;
-        for (float h : colHeights) tallest = Math.max(tallest, h);
+        for (int c = 0; c < cols; c++) {
+            tallest = Math.max(tallest, colHeightsBuf[c]);
+        }
         maxScroll = Math.max(0.0f, tallest - gap + pad * 2.0f - ch);
 
         if (pendingJumpModule != null) {
@@ -186,21 +221,25 @@ final class ClickGuiModuleGrid {
         currentScroll = Mth.clamp(currentScroll, 0.0f, maxScroll);
 
         context.enableScissor(Math.round(cx), Math.round(cy), Math.round(cx + cw), Math.round(cy + ch));
-        if (modules.isEmpty()) {
-            Render2DHelper.drawCenteredText(context,
-                    page == ClickGuiScreen.NavPage.FAVORITES ? "Star modules with ☆ to add Favorites" : "No modules match filter",
-                    cx + cw * 0.5f, cy + ch * 0.45f, SystemTheme.fade(SystemTheme.mutedFg(), alpha), false);
-        } else {
-            for (Module m : modules) {
-                SystemModuleCard card = cardMap.get(m);
-                if (card == null) continue;
-                float cardH = card.computeHeight();
-                if (card.y + cardH < cy || card.y > cy + ch) continue;
-                card.render(context, dt, mouseX, mouseY, alpha,
-                        FAVORITE_MODULES.contains(m.getName()), m == bindingModule, host, hoverTarget);
+        try {
+            if (modules.isEmpty()) {
+                Render2DHelper.drawCenteredText(context,
+                        page == ClickGuiScreen.NavPage.FAVORITES ? "Star modules with ☆ to add Favorites" : "No modules match filter",
+                        cx + cw * 0.5f, cy + ch * 0.45f, SystemTheme.fade(SystemTheme.mutedFg(), alpha), false);
+            } else {
+                for (int i = 0; i < modCount; i++) {
+                    Module m = modules.get(i);
+                    SystemModuleCard card = cardMap.get(m);
+                    if (card == null) continue;
+                    float cardH = cardHeightsBuf[i];
+                    if (card.y + cardH < cy || card.y > cy + ch) continue;
+                    card.render(context, dt, mouseX, mouseY, alpha,
+                            FAVORITE_MODULES.contains(m.getName()), m == bindingModule, host, hoverTarget);
+                }
             }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (maxScroll > 1.0f) {
             float trackH = ch - 12.0f;
@@ -220,7 +259,9 @@ final class ClickGuiModuleGrid {
             updateScrollbarDrag(my, contentY, contentH);
             return true;
         }
-        for (Module m : getDisplayedModules(page, category)) {
+        List<Module> displayed = getDisplayedModules(page, category);
+        for (int i = 0, n = displayed.size(); i < n; i++) {
+            Module m = displayed.get(i);
             SystemModuleCard card = cardMap.get(m);
             if (card == null) continue;
             if (card.handleClick(mx, my, button, host, contentY, contentY + contentH)) {

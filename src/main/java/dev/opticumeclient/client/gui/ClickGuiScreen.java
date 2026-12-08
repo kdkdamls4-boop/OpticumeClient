@@ -2,11 +2,15 @@ package dev.opticumeclient.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.hud.HudManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
+import dev.opticumeclient.client.render.Easing;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.UiSpring;
+import dev.opticumeclient.client.render.UiTween;
 import dev.opticumeclient.client.setting.BindSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
@@ -22,11 +26,11 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import org.joml.Matrix3x2fStack;
 
 /**
  * OpticumeClient ClickGUI coordinator delegating window chrome, sidebar/dock, top bar,
- * tooltips, and module grid to {@link ClickGuiWindowController}, {@link ClickGuiSidebar},
- * {@link ClickGuiTopBar}, {@link ClickGuiTooltipRenderer}, and {@link ClickGuiModuleGrid}.
+ * tooltips, key hint bar, and module grid to specialized controllers.
  */
 public class ClickGuiScreen extends Screen {
     public static float WINDOW_WIDTH = 625.0f;
@@ -69,9 +73,21 @@ public class ClickGuiScreen extends Screen {
     private final ClickGuiSidebar sidebar;
     private final ClickGuiTopBar topBar;
 
-    private float openProgress = 0.0f;
+    private final float[] winBoundsBuf = new float[4];
+    private final UiSpring openSpring = new UiSpring(0.0f, 380.0f, 0.88f);
+    private final UiTween pageTransition = new UiTween(1.0f, 0.20f, Easing.EASE_OUT_QUINT);
+    private NavPage lastRenderedPage = null;
+    private Category lastRenderedCategory = null;
+
+    private float lastWinCenterX = 0.0f;
+    private float lastWinCenterY = 0.0f;
+    private float lastWinScale = 1.0f;
+    private float lastWinShiftY = 0.0f;
+    private boolean lastTextInputActive = false;
+
     private boolean closing = false;
     private boolean hudEditorMode = false;
+    private static boolean hudEditorModeGlobal = false;
 
     private Module bindingModule = null;
     private BindSetting activeBindingSetting = null;
@@ -156,6 +172,18 @@ public class ClickGuiScreen extends Screen {
             @Override
             public void toggleDarkTheme() {
                 SystemTheme.toggleDark();
+            }
+
+            @Override
+            public void toggleStyle() {
+                ClickGuiStyle next = SystemTheme.toggleStyle();
+                showToast("Style: " + next.getDisplayName());
+            }
+
+            @Override
+            public void openSearch() {
+                unfocusAllInputs();
+                searchModal.open();
             }
 
             @Override
@@ -261,12 +289,45 @@ public class ClickGuiScreen extends Screen {
         return ClickGuiWindowController.isMouseOverWindow(mouseX, mouseY);
     }
 
+    public static boolean isHudEditorModeActive() {
+        return hudEditorModeGlobal;
+    }
+
+    private static float getContentY(float winY) {
+        return winY + ClickGuiTopBar.TOPBAR_H + 1.0f;
+    }
+
+    private static float getContentH(float winH) {
+        return Math.max(40.0f, winH - ClickGuiTopBar.TOPBAR_H - 1.0f - KeyHintBar.BAR_HEIGHT - 1.0f);
+    }
+
+    private double toLocalMouseX(double screenX) {
+        if (Math.abs(lastWinScale - 1.0f) <= 1.0e-4f) {
+            return screenX;
+        }
+        return lastWinCenterX + (screenX - lastWinCenterX) / Math.max(0.05f, lastWinScale);
+    }
+
+    private double toLocalMouseY(double screenY) {
+        if (Math.abs(lastWinScale - 1.0f) <= 1.0e-4f && Math.abs(lastWinShiftY) <= 1.0e-4f) {
+            return screenY;
+        }
+        return lastWinCenterY + (screenY - lastWinCenterY - lastWinShiftY) / Math.max(0.05f, lastWinScale);
+    }
+
     @Override
     protected void init() {
         super.init();
         lastNanos = System.nanoTime();
-        openProgress = 0.0f;
+        openSpring.setImmediate(0.0f);
         closing = false;
+        lastTextInputActive = false;
+        lastWinScale = 1.0f;
+        lastWinShiftY = 0.0f;
+        lastRenderedPage = activePage;
+        lastRenderedCategory = selectedCategory;
+        pageTransition.setImmediate(1.0f);
+        ClickGuiTooltipRenderer.resetAnimations();
     }
 
     @Override
@@ -293,9 +354,10 @@ public class ClickGuiScreen extends Screen {
         searchModal.update(dt);
         syncTextInputFocus();
 
-        float openTarget = closing ? 0.0f : 1.0f;
-        openProgress += (openTarget - openProgress) * (1.0f - (float) Math.exp(-16.0f * dt));
-        if (closing && openProgress < 0.05f) {
+        float rawOpen = openSpring.update(closing ? 0.0f : 1.0f, dt);
+        float alpha = Mth.clamp(rawOpen, 0.0f, 1.0f);
+        if (closing && rawOpen <= 0.03f) {
+            windowController.setTransform(lastWinCenterX, lastWinCenterY, 1.0f, 0.0f, true);
             if (minecraft != null && minecraft.gui != null) {
                 minecraft.gui.setScreen(null);
             }
@@ -303,6 +365,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         windowController.setHudEditorOnly(hudEditorMode);
+        hudEditorModeGlobal = hudEditorMode && !closing;
         if (hudEditorMode) {
             ClickGuiWindowController.renderHudEditorBar(context, this.width, mouseX, mouseY);
             return;
@@ -311,45 +374,106 @@ public class ClickGuiScreen extends Screen {
         sidebar.updateAnimations(dt);
         moduleGrid.updateScrollAnimation(dt);
 
-        float[] win = windowController.computeWindowBounds(this.width, this.height);
-        float winX = win[0];
-        float winY = win[1];
-        float winW = win[2];
-        float winH = win[3];
+        if (activePage != lastRenderedPage || (activePage == NavPage.CATEGORY && selectedCategory != lastRenderedCategory)) {
+            lastRenderedPage = activePage;
+            lastRenderedCategory = selectedCategory;
+            pageTransition.setImmediate(0.0f);
+            pageTransition.to(1.0f, 0.20f, Easing.EASE_OUT_QUINT, now);
+        }
+
+        windowController.computeWindowBounds(this.width, this.height, winBoundsBuf);
+        float winX = winBoundsBuf[0];
+        float winY = winBoundsBuf[1];
+        float winW = winBoundsBuf[2];
+        float winH = winBoundsBuf[3];
+
+        float scale = Math.max(0.5f, 0.93f + 0.07f * rawOpen);
+        float shiftY = (1.0f - rawOpen) * 10.0f;
+        float centerX = winX + winW * 0.5f;
+        float centerY = winY + winH * 0.5f;
+        lastWinCenterX = centerX;
+        lastWinCenterY = centerY;
+        lastWinScale = scale;
+        lastWinShiftY = shiftY;
+        windowController.setTransform(centerX, centerY, scale, shiftY, closing);
+
+        int localMouseX = closing ? Integer.MIN_VALUE : (int) Math.round(toLocalMouseX(mouseX));
+        int localMouseY = closing ? Integer.MIN_VALUE : (int) Math.round(toLocalMouseY(mouseY));
 
         float effSideW = sidebar.getEffectiveWidth(winW);
-        float alpha = Mth.clamp(openProgress, 0.0f, 1.0f);
-        float shellAlpha = alpha * 0.92f;
-
-        Render2DHelper.drawGlow(context, winX, winY + 3.0f, winW, winH, 10.0f, SystemTheme.fade(0xFF000000, alpha * 0.45f));
-        Render2DHelper.drawRoundedRectFloat(context, winX, winY, winW, winH, 10.0f, SystemTheme.fade(SystemTheme.surface(), shellAlpha));
-
-        sidebar.render(context, dt, winX, winY, effSideW, winH, mouseX, mouseY, alpha);
-
         float divX = winX + effSideW;
-        Render2DHelper.drawRect(context, divX, winY + 1.0f, 1.0f, winH - 2.0f, SystemTheme.fade(SystemTheme.border(), alpha));
-
         float rightX = divX + 1.0f;
         float rightW = Math.max(80.0f, winW - effSideW - 1.0f);
-        topBar.render(context, rightX, winY, rightW, ClickGuiTopBar.TOPBAR_H, mouseX, mouseY, alpha, hoverTarget);
+        float contentY = getContentY(winY);
+        float contentH = getContentH(winH);
+        float hintBarY = contentY + contentH + 1.0f;
 
-        Render2DHelper.drawRect(context, rightX, winY + ClickGuiTopBar.TOPBAR_H, rightW, 1.0f, SystemTheme.fade(SystemTheme.border(), alpha));
+        Matrix3x2fStack pose = context.pose();
+        pose.pushMatrix();
+        pose.translate(centerX, centerY + shiftY);
+        pose.scale(scale, scale);
+        pose.translate(-centerX, -centerY);
+        try {
+            windowController.renderShellBackground(context, winX, winY, winW, winH, alpha);
 
-        float contentY = winY + ClickGuiTopBar.TOPBAR_H + 1.0f;
-        float contentH = winH - ClickGuiTopBar.TOPBAR_H - 1.0f;
-        renderContentArea(context, dt, rightX, contentY, rightW, contentH, mouseX, mouseY, alpha);
+            sidebar.render(context, dt, winX, winY, effSideW, winH, localMouseX, localMouseY, alpha);
 
-        windowController.renderShellChrome(context, winX, winY, winW, winH, mouseX, mouseY, alpha, hoverTarget);
+            Render2DHelper.drawRect(context, divX, winY + 1.0f, 1.0f, winH - 2.0f, SystemTheme.fade(SystemTheme.border(), alpha));
+
+            topBar.render(context, rightX, winY, rightW, ClickGuiTopBar.TOPBAR_H, localMouseX, localMouseY, alpha, hoverTarget);
+
+            Render2DHelper.drawRect(context, rightX, winY + ClickGuiTopBar.TOPBAR_H, rightW, 1.0f, SystemTheme.fade(SystemTheme.border(), alpha));
+
+            // PageTransitionAnimation inside clipped content bounds (0 extra FBOs)
+            float pt = Mth.clamp(pageTransition.get(now), 0.0f, 1.0f);
+            float pageAlpha = alpha * pt;
+            float slideY = (1.0f - pt) * 7.0f;
+            float pageScale = Mth.lerp(pt, 0.97f, 1.0f);
+            float pcx = rightX + rightW * 0.5f;
+            float pcy = contentY + contentH * 0.5f;
+
+            context.enableScissor(Math.round(rightX), Math.round(contentY), Math.round(rightX + rightW), Math.round(contentY + contentH));
+            pose.pushMatrix();
+            if (pt < 0.999f) {
+                pose.translate(pcx, pcy + slideY);
+                pose.scale(pageScale, pageScale);
+                pose.translate(-pcx, -pcy);
+            }
+            try {
+                renderContentArea(context, dt, rightX, contentY, rightW, contentH, localMouseX, localMouseY, pageAlpha);
+            } finally {
+                pose.popMatrix();
+                context.disableScissor();
+            }
+
+            Render2DHelper.drawRect(context, rightX, contentY + contentH, rightW, 1.0f,
+                    SystemTheme.fade(SystemTheme.border(), alpha * 0.85f));
+            boolean bindingActive = (bindingModule != null || activeBindingSetting != null);
+            KeyHintBar.render(context, rightX, hintBarY, rightW, bindingActive, searchModal.isOpen(), isModulePage(), alpha);
+
+            windowController.renderShellChrome(context, winX, winY, winW, winH, localMouseX, localMouseY, alpha, hoverTarget);
+        } finally {
+            pose.popMatrix();
+        }
 
         String dockLabel = sidebar.getDockTooltipLabel();
-        if (!searchModal.isOpen() && dockLabel != null && sidebar.getSidebarWidth() < 68.0f) {
-            ClickGuiTooltipRenderer.renderDockTooltip(context, dockLabel, sidebar.getDockTooltipY(), rightX, winY, winH, alpha);
+        if (!searchModal.isOpen() && dockLabel != null && sidebar.getSidebarWidth() < 68.0f && !closing) {
+            float screenDockRightX = centerX + (rightX - centerX) * scale;
+            float screenDockY = centerY + shiftY + (sidebar.getDockTooltipY() - centerY) * scale;
+            float screenWinY = centerY + shiftY + (winY - centerY) * scale;
+            ClickGuiTooltipRenderer.renderDockTooltip(context, dockLabel, screenDockY,
+                    screenDockRightX, screenWinY, winH * scale, dt, alpha);
+        } else {
+            ClickGuiTooltipRenderer.renderDockTooltip(context, null, 0.0f, rightX, winY, winH, dt, alpha);
         }
 
         searchModal.render(context, winX, winY, winW, winH, this.width, this.height, mouseX, mouseY);
 
-        if (!searchModal.isOpen() && dockLabel == null && hoverTarget.title != null && hoverTarget.description != null) {
-            ClickGuiTooltipRenderer.renderTooltip(context, hoverTarget.title, hoverTarget.description, mouseX, mouseY, this.width, this.height, alpha);
+        if (!searchModal.isOpen() && dockLabel == null && !closing) {
+            ClickGuiTooltipRenderer.renderTooltip(context, hoverTarget.title, hoverTarget.description,
+                    mouseX, mouseY, this.width, this.height, dt, alpha);
+        } else {
+            ClickGuiTooltipRenderer.renderTooltip(context, null, null, mouseX, mouseY, this.width, this.height, dt, alpha);
         }
     }
 
@@ -360,8 +484,8 @@ public class ClickGuiScreen extends Screen {
             case EVENTS -> eventsPage.render(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha);
             case AUTOBUY -> autoBuyPage.render(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha);
             case NEURO -> neuroPage.render(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha);
-            case CONFIGS -> pages.renderConfigs(context, cx, cy, cw, ch, mouseX, mouseY, alpha);
-            case FRIENDS -> pages.renderFriends(context, cx, cy, cw, ch, mouseX, mouseY, alpha, hoverTarget);
+            case CONFIGS -> pages.renderConfigs(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha);
+            case FRIENDS -> pages.renderFriends(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha, hoverTarget);
             case SCRIPTS -> scriptsPage.render(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha, hoverTarget);
             default -> moduleGrid.render(context, dt, cx, cy, cw, ch, mouseX, mouseY, alpha,
                     activePage, selectedCategory, searchModal.isOpen(), bindingModule, this, hoverTarget);
@@ -370,8 +494,11 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubled) {
-        double mx = click.x();
-        double my = click.y();
+        if (closing) {
+            return true;
+        }
+        double screenMx = click.x();
+        double screenMy = click.y();
         int button = normalizeMouseButton(click.button());
 
         if (activeBindingSetting != null && !hudEditorMode) {
@@ -383,7 +510,7 @@ public class ClickGuiScreen extends Screen {
         }
 
         if (hudEditorMode) {
-            int hudAct = ClickGuiWindowController.clickHudEditorBar(mx, my, this.width);
+            int hudAct = ClickGuiWindowController.clickHudEditorBar(screenMx, screenMy, this.width);
             if (hudAct == 1) {
                 playClick();
                 showToast("HUD layout reset to defaults");
@@ -392,14 +519,19 @@ public class ClickGuiScreen extends Screen {
             if (hudAct == 2) {
                 playClick();
                 hudEditorMode = false;
+                hudEditorModeGlobal = false;
+                HudManager.getInstance().closeEditorOverlay();
                 return true;
             }
             return super.mouseClicked(click, doubled);
         }
 
         if (searchModal.isOpen()) {
-            return searchModal.mouseClicked(mx, my, this.width, this.height, this);
+            return searchModal.mouseClicked(screenMx, screenMy, this.width, this.height, this);
         }
+
+        double mx = toLocalMouseX(screenMx);
+        double my = toLocalMouseY(screenMy);
 
         float winW = windowController.getLastWinW();
         float winH = windowController.getLastWinH();
@@ -434,8 +566,13 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
-        float contentY = winY + ClickGuiTopBar.TOPBAR_H + 1.0f;
-        float contentH = winH - ClickGuiTopBar.TOPBAR_H - 1.0f;
+        float contentY = getContentY(winY);
+        float contentH = getContentH(winH);
+        if (my > contentY + contentH) {
+            // Clicked on KeyHintBar area: consume safely without clicking cards behind
+            return true;
+        }
+
         if (activePage == NavPage.THEMES) return themesPage.mouseClicked(mx, my, button, rightX, contentY, rightW, contentH, this);
         if (activePage == NavPage.EVENTS) return eventsPage.mouseClicked(mx, my, button, rightX, contentY, rightW, contentH, this);
         if (activePage == NavPage.AUTOBUY) return autoBuyPage.mouseClicked(mx, my, button);
@@ -453,22 +590,31 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseDragged(MouseButtonEvent click, double offsetX, double offsetY) {
-        if (windowController.handleMouseDragged(click.x(), click.y(), this.width, this.height)) {
+        if (closing) {
             return true;
         }
-        if (activePage == NavPage.THEMES && themesPage.mouseDragged(click.x(), click.y())) return true;
-        if (activePage == NavPage.NEURO && neuroPage.mouseDragged(click.x(), click.y())) return true;
-        if (moduleGrid.handleScrollbarDrag(click.y(),
-                windowController.getLastWinY() + ClickGuiTopBar.TOPBAR_H + 1.0f,
-                windowController.getLastWinH() - ClickGuiTopBar.TOPBAR_H - 1.0f)) {
+        if (hudEditorMode) {
+            return super.mouseDragged(click, offsetX, offsetY);
+        }
+        double mx = toLocalMouseX(click.x());
+        double my = toLocalMouseY(click.y());
+
+        if (windowController.handleMouseDragged(mx, my, this.width, this.height)) {
+            return true;
+        }
+        if (activePage == NavPage.THEMES && themesPage.mouseDragged(mx, my)) return true;
+        if (activePage == NavPage.NEURO && neuroPage.mouseDragged(mx, my)) return true;
+        if (moduleGrid.handleScrollbarDrag(my,
+                getContentY(windowController.getLastWinY()),
+                getContentH(windowController.getLastWinH()))) {
             return true;
         }
         if (draggingSlider != null) {
-            SystemModuleCard.updateSliderValue(draggingSlider, click.x(), draggingSliderX, draggingSliderW);
+            SystemModuleCard.updateSliderValue(draggingSlider, mx, draggingSliderX, draggingSliderW);
             return true;
         }
         if (draggingColor != null && colorDragMode != 0) {
-            SystemModuleCard.updateColorDrag(draggingColor, colorDragMode, click.x(), click.y(),
+            SystemModuleCard.updateColorDrag(draggingColor, colorDragMode, mx, my,
                     colorBoxX, colorBoxY, colorBoxW, colorBoxH);
             return true;
         }
@@ -489,24 +635,28 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+        if (closing) return true;
+        if (hudEditorMode) return true;
         if (searchModal.isOpen()) return searchModal.mouseScrolled(verticalAmount);
+        double mx = toLocalMouseX(mouseX);
+        double my = toLocalMouseY(mouseY);
         float winW = windowController.getLastWinW();
         float winX = windowController.getLastWinX();
         float winY = windowController.getLastWinY();
         float winH = windowController.getLastWinH();
         float effSideW = sidebar.getEffectiveWidth(winW);
-        if (ClickGuiTooltipRenderer.isInside(mouseX, mouseY, winX, winY, effSideW, winH)) {
+        if (ClickGuiTooltipRenderer.isInside(mx, my, winX, winY, effSideW, winH)) {
             sidebar.scroll(verticalAmount);
             return true;
         }
-        if (activePage == NavPage.THEMES) return themesPage.mouseScrolled(verticalAmount);
+        if (activePage == NavPage.THEMES) return themesPage.mouseScrolled(mx, my, verticalAmount);
         if (activePage == NavPage.EVENTS) return eventsPage.mouseScrolled(verticalAmount);
         if (activePage == NavPage.AUTOBUY) return autoBuyPage.mouseScrolled(verticalAmount);
         if (activePage == NavPage.NEURO) return neuroPage.mouseScrolled(verticalAmount);
         if (activePage == NavPage.CONFIGS || activePage == NavPage.FRIENDS) {
             float rightX = winX + effSideW + 1.0f;
             float rightW = Math.max(80.0f, winW - effSideW - 1.0f);
-            return pages.scrollActive(activePage == NavPage.CONFIGS, mouseX, mouseY, rightX, rightW, verticalAmount);
+            return pages.scrollActive(activePage == NavPage.CONFIGS, mx, my, rightX, rightW, verticalAmount);
         }
         if (activePage == NavPage.SCRIPTS) return scriptsPage.mouseScrolled(verticalAmount);
         if (isModulePage()) {
@@ -518,10 +668,15 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent input) {
+        if (closing) return true;
         int key = input.key();
 
         if (hudEditorMode && key == InputConstants.KEY_ESCAPE) {
+            if (HudManager.getInstance().closeEditorOverlayIfOpen()) {
+                return true;
+            }
             hudEditorMode = false;
+            hudEditorModeGlobal = false;
             return true;
         }
 
@@ -582,6 +737,7 @@ public class ClickGuiScreen extends Screen {
 
     @Override
     public boolean charTyped(CharacterEvent input) {
+        if (closing) return true;
         if (!input.isAllowedChatCharacter()) return super.charTyped(input);
         String ch = input.codepointAsString();
         if (searchModal.isOpen()) return searchModal.charTyped(ch);
@@ -610,6 +766,10 @@ public class ClickGuiScreen extends Screen {
     public void onClose() {
         this.bindingModule = null;
         this.activeBindingSetting = null;
+        this.hudEditorMode = false;
+        hudEditorModeGlobal = false;
+        windowController.setHudEditorOnly(false);
+        HudManager.getInstance().closeEditorOverlay();
         try {
             ConfigManager.getInstance().saveActiveConfigQuietly();
         } catch (Throwable ignored) {
@@ -621,7 +781,13 @@ public class ClickGuiScreen extends Screen {
     public void removed() {
         this.bindingModule = null;
         this.activeBindingSetting = null;
+        this.hudEditorMode = false;
+        hudEditorModeGlobal = false;
+        windowController.setHudEditorOnly(false);
+        HudManager.getInstance().closeEditorOverlay();
         unfocusAllInputs();
+        lastTextInputActive = false;
+        ClickGuiTooltipRenderer.resetAnimations();
         if (minecraft != null) {
             minecraft.textInputManager().stopTextInput(this);
         }
@@ -641,7 +807,12 @@ public class ClickGuiScreen extends Screen {
 
     private void syncTextInputFocus() {
         if (minecraft == null) return;
-        if (isTextInputActive()) {
+        boolean active = !closing && !hudEditorMode && isTextInputActive();
+        if (active == lastTextInputActive) {
+            return;
+        }
+        lastTextInputActive = active;
+        if (active) {
             minecraft.textInputManager().startTextInput(this);
         } else {
             minecraft.textInputManager().stopTextInput(this);
@@ -667,7 +838,7 @@ public class ClickGuiScreen extends Screen {
         if (focusedTextSetting == null || focusedTextModule == null) {
             return false;
         }
-        if (!isModulePage() || !focusedTextModule.isExpanded() || !focusedTextSetting.isVisible()
+        if (!isModulePage() || !focusedTextModule.isSettingShownInCard(focusedTextSetting)
                 || !moduleGrid.getDisplayedModules(activePage, selectedCategory).contains(focusedTextModule)) {
             unfocusModuleTexts();
             return false;

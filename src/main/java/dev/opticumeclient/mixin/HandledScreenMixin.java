@@ -3,6 +3,7 @@ package dev.opticumeclient.mixin;
 import dev.opticumeclient.client.autobuy.AutoBuyOverlay;
 import dev.opticumeclient.client.modules.other.AuctionHelperModule;
 import dev.opticumeclient.client.modules.other.LockSlotModule;
+import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
 import dev.opticumeclient.client.modules.visuals.ShulkerPreviewModule;
 import dev.opticumeclient.client.util.IContainerScreenBounds;
 import net.fabricmc.api.EnvType;
@@ -48,9 +49,21 @@ public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extend
         return topPos;
     }
 
+    @Inject(method = "extractContents", at = @At("HEAD"))
+    private void opticume$renderBetterInventoryPre(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        BetterInventoryModule inv = BetterInventoryModule.getInstance();
+        if (inv != null && inv.isEnabled()) {
+            inv.onScreenRenderPre((AbstractContainerScreen<?>) (Object) this, graphics, leftPos, topPos, imageWidth, imageHeight);
+        }
+    }
+
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void opticume$renderAutoBuyOverlay(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
+        BetterInventoryModule inv = BetterInventoryModule.getInstance();
+        if (inv != null && inv.isEnabled()) {
+            inv.onScreenRenderPost(self, graphics, this.hoveredSlot, leftPos, topPos);
+        }
         AuctionHelperModule ah = AuctionHelperModule.getInstance();
         if (ah != null && ah.isEnabled()) {
             ah.renderContainerOverlay(self, graphics, leftPos, topPos);

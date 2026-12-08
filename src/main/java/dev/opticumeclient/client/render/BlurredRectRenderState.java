@@ -34,6 +34,7 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
             .addAttribute(DefaultVertexFormat.UV0_SEMANTIC_NAME, GpuFormat.RG32_FLOAT)
             .addAttribute(DefaultVertexFormat.COLOR_SEMANTIC_NAME, GpuFormat.RGBA8_UNORM)
             .addAttribute(DefaultVertexFormat.UV3_SEMANTIC_NAME, GpuFormat.RG32_FLOAT)
+            .addAttribute(DefaultVertexFormat.NORMAL_SEMANTIC_NAME, GpuFormat.RGBA8_SNORM)
             .addAttribute(DefaultVertexFormat.LINE_WIDTH_SEMANTIC_NAME, GpuFormat.R32_FLOAT)
             .build();
 
@@ -47,6 +48,9 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
     private final float h;
     private final float packedAlphaRadius;
     private final int tintArgb;
+    private final float normDistort;
+    private final float normFresnelPower;
+    private final float normFresnelIntensity;
     private final Matrix3x2f pose;
     private final ScreenRectangle scissorArea;
     private ScreenRectangle cachedBounds;
@@ -61,18 +65,37 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
             float radius,
             int tintArgb,
             float overallAlpha,
+            float distortStrength,
+            float fresnelPower,
+            float fresnelIntensity,
+            float glassIntensity,
             Matrix3x2f pose,
             ScreenRectangle scissorArea
     ) {
+        float safeX = Float.isFinite(x) ? x : 0.0f;
+        float safeY = Float.isFinite(y) ? y : 0.0f;
+        float safeW = Float.isFinite(w) ? Math.max(0.5f, w) : 0.5f;
+        float safeH = Float.isFinite(h) ? Math.max(0.5f, h) : 0.5f;
+        float safeAlpha = Float.isFinite(overallAlpha) ? Mth.clamp(overallAlpha, 0.0f, 1.0f) : 0.0f;
+        float rawRadius = Float.isFinite(radius) ? radius : 0.0f;
+        float safeDistort = Float.isFinite(distortStrength) ? distortStrength : 0.0f;
+        float safeFresnelPower = Float.isFinite(fresnelPower) ? fresnelPower : 1.0f;
+        float safeFresnelIntensity = Float.isFinite(fresnelIntensity) ? fresnelIntensity : 0.0f;
+        float safeGlassIntensity = Float.isFinite(glassIntensity) ? glassIntensity : 0.0f;
+
         this.blurredView = blurredView;
-        this.x = x;
-        this.y = y;
-        this.w = w;
-        this.h = h;
-        int qAlpha = Math.max(0, Math.min(255, Math.round(Mth.clamp(overallAlpha, 0.0f, 1.0f) * 255.0f)));
-        float safeRadius = Mth.clamp(radius, 0.0f, Math.min(w, h) * 0.5f);
+        this.x = safeX;
+        this.y = safeY;
+        this.w = safeW;
+        this.h = safeH;
+        int qAlpha = Math.max(0, Math.min(255, Math.round(safeAlpha * 255.0f)));
+        float safeRadius = Mth.clamp(rawRadius, 0.0f, Math.min(safeW, safeH) * 0.5f);
         this.packedAlphaRadius = qAlpha * 2048.0f + Math.min(2000.0f, safeRadius);
         this.tintArgb = tintArgb;
+        float effIntensity = Mth.clamp(safeGlassIntensity, 0.0f, 1.5f);
+        this.normDistort = Mth.clamp((safeDistort * effIntensity) / 0.04f, 0.0f, 1.0f);
+        this.normFresnelPower = Mth.clamp((safeFresnelPower - 1.0f) / 15.0f, 0.0f, 1.0f);
+        this.normFresnelIntensity = Mth.clamp(safeFresnelIntensity * effIntensity, 0.0f, 1.0f);
         this.pose = pose;
         this.scissorArea = scissorArea;
     }
@@ -87,7 +110,28 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
             int tintArgb,
             float overallAlpha
     ) {
-        if (context == null || w <= 0.5f || h <= 0.5f || overallAlpha <= 0.01f) {
+        return trySubmit(context, x, y, w, h, radius, tintArgb, overallAlpha, 0.010f, 5.0f, 0.24f, 1.0f);
+    }
+
+    public static boolean trySubmit(
+            GuiGraphicsExtractor context,
+            float x,
+            float y,
+            float w,
+            float h,
+            float radius,
+            int tintArgb,
+            float overallAlpha,
+            float distortStrength,
+            float fresnelPower,
+            float fresnelIntensity,
+            float glassIntensity
+    ) {
+        if (context == null
+                || !Float.isFinite(x) || !Float.isFinite(y)
+                || !Float.isFinite(w) || !Float.isFinite(h)
+                || !Float.isFinite(overallAlpha)
+                || w <= 0.5f || h <= 0.5f || overallAlpha <= 0.01f) {
             return false;
         }
         GpuTextureView view = KawaseBlurRenderer.getBlurredTextureView();
@@ -115,6 +159,10 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
                 radius,
                 tintArgb,
                 overallAlpha,
+                distortStrength,
+                fresnelPower,
+                fresnelIntensity,
+                glassIntensity,
                 new Matrix3x2f(context.pose()),
                 guiCtx.opticume$peekScissor()
         );
@@ -160,10 +208,10 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
         float y0 = y;
         float x1 = x + w;
         float y1 = y + h;
-        vc.addVertexWith2DPose(pose, x0, y0).setUv(0.0f, 0.0f).setColor(tintArgb).setUv3(w, h).setLineWidth(packedAlphaRadius);
-        vc.addVertexWith2DPose(pose, x0, y1).setUv(0.0f, 1.0f).setColor(tintArgb).setUv3(w, h).setLineWidth(packedAlphaRadius);
-        vc.addVertexWith2DPose(pose, x1, y1).setUv(1.0f, 1.0f).setColor(tintArgb).setUv3(w, h).setLineWidth(packedAlphaRadius);
-        vc.addVertexWith2DPose(pose, x1, y0).setUv(1.0f, 0.0f).setColor(tintArgb).setUv3(w, h).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x0, y0).setUv(0.0f, 0.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x0, y1).setUv(0.0f, 1.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x1, y1).setUv(1.0f, 1.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x1, y0).setUv(1.0f, 0.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
     }
 
     @Override

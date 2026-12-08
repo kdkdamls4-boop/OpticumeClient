@@ -17,8 +17,11 @@ import dev.opticumeclient.client.setting.Setting;
 import dev.opticumeclient.client.setting.TextSetting;
 
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Serializes and deserializes OpticumeClient module states, settings, HUD widgets, and active theme to/from JSON.
@@ -40,7 +43,7 @@ public final class ConfigSerializer {
             mObj.addProperty("keyBind", m.getKeyBind());
 
             JsonObject settingsObj = new JsonObject();
-            for (Setting<?> s : m.getSettings()) {
+            for (Setting<?> s : m.getFlatSettings()) {
                 if (s instanceof BooleanSetting bs) {
                     settingsObj.addProperty(s.getName(), bs.isEnabled());
                 } else if (s instanceof NumberSetting ns) {
@@ -175,6 +178,52 @@ public final class ConfigSerializer {
         }
     }
 
+    public static List<String> deserializeSelectedModules(JsonObject root, Collection<String> requestedNames) {
+        List<String> loaded = new ArrayList<>();
+        if (root == null || requestedNames == null || requestedNames.isEmpty()) {
+            return loaded;
+        }
+        JsonObject modulesObj = (root.has("modules") && root.get("modules").isJsonObject())
+                ? root.getAsJsonObject("modules") : null;
+        if (modulesObj == null) {
+            return loaded;
+        }
+
+        ModuleManager mm = ModuleManager.getInstance();
+        Set<String> appliedCanonical = new LinkedHashSet<>();
+        for (String req : requestedNames) {
+            if (req == null || req.isBlank()) continue;
+            Module target = findModule(mm, req.trim());
+            if (target == null || !appliedCanonical.add(target.getName())) {
+                continue;
+            }
+            JsonObject mObj = findModuleJson(modulesObj, target.getName());
+            if (mObj == null) {
+                appliedCanonical.remove(target.getName());
+                continue;
+            }
+            applyModuleFromObject(target, mObj, null);
+            loaded.add(target.getName());
+        }
+        return loaded;
+    }
+
+    private static JsonObject findModuleJson(JsonObject modulesObj, String canonicalName) {
+        if (modulesObj.has(canonicalName) && modulesObj.get(canonicalName).isJsonObject()) {
+            return modulesObj.getAsJsonObject(canonicalName);
+        }
+        if ("OpticumeAura".equals(canonicalName) && modulesObj.has("OptimusAura")
+                && modulesObj.get("OptimusAura").isJsonObject()) {
+            return modulesObj.getAsJsonObject("OptimusAura");
+        }
+        for (Map.Entry<String, JsonElement> entry : modulesObj.entrySet()) {
+            if (entry.getKey().equalsIgnoreCase(canonicalName) && entry.getValue().isJsonObject()) {
+                return entry.getValue().getAsJsonObject();
+            }
+        }
+        return null;
+    }
+
     private static void applyModuleFromObject(Module m, JsonObject primary, JsonObject fallback) {
         if (primary.has("keyBind") && primary.get("keyBind").isJsonPrimitive()) {
             m.setKeyBind(primary.get("keyBind").getAsInt());
@@ -188,7 +237,7 @@ public final class ConfigSerializer {
                 ? fallback.getAsJsonObject("settings") : null;
 
         if (sObj != null || fallbackSObj != null) {
-            for (Setting<?> s : m.getSettings()) {
+            for (Setting<?> s : m.getFlatSettings()) {
                 JsonElement el = null;
                 if (sObj != null && sObj.has(s.getName())) {
                     el = sObj.get(s.getName());
@@ -215,7 +264,14 @@ public final class ConfigSerializer {
             } else if (s instanceof NumberSetting ns && el.isJsonPrimitive()) {
                 ns.setValueClamped(el.getAsDouble());
             } else if (s instanceof ModeSetting ms && el.isJsonPrimitive()) {
-                ms.setMode(el.getAsString());
+                if (el.getAsJsonPrimitive().isBoolean()) {
+                    boolean b = el.getAsBoolean();
+                    if (!ms.getModes().isEmpty()) {
+                        ms.setMode(b && ms.getModes().size() > 1 ? ms.getModes().get(1) : ms.getModes().get(0));
+                    }
+                } else {
+                    ms.setMode(el.getAsString());
+                }
             } else if (s instanceof MultiBoxSetting mbs && el.isJsonArray()) {
                 JsonArray arr = el.getAsJsonArray();
                 List<String> active = new ArrayList<>();
@@ -247,7 +303,7 @@ public final class ConfigSerializer {
     }
 
     public static void setModeSetting(Module m, String settingName, String modeVal) {
-        for (Setting<?> s : m.getSettings()) {
+        for (Setting<?> s : m.getFlatSettings()) {
             if (s instanceof ModeSetting ms && s.getName().equalsIgnoreCase(settingName)) {
                 ms.setMode(modeVal);
                 return;
@@ -256,7 +312,7 @@ public final class ConfigSerializer {
     }
 
     public static void setBoolSetting(Module m, String settingName, boolean val) {
-        for (Setting<?> s : m.getSettings()) {
+        for (Setting<?> s : m.getFlatSettings()) {
             if (s instanceof BooleanSetting bs && s.getName().equalsIgnoreCase(settingName)) {
                 bs.setValue(val);
                 return;
@@ -265,7 +321,7 @@ public final class ConfigSerializer {
     }
 
     public static void setNumberSetting(Module m, String settingName, double val) {
-        for (Setting<?> s : m.getSettings()) {
+        for (Setting<?> s : m.getFlatSettings()) {
             if (s instanceof NumberSetting ns && s.getName().equalsIgnoreCase(settingName)) {
                 ns.setValueClamped(val);
                 return;

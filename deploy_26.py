@@ -106,7 +106,7 @@ def deploy():
         classes_dir = os.path.abspath(argv[argv.index("--classes") + 1])
     if "--skip-compile" not in argv:
         print("Invoking compile_check_26.py...")
-        res = subprocess.run([sys.executable, os.path.join(ROOT, "compile_check_26.py")], capture_output=True, text=True)
+        res = subprocess.run([sys.executable, os.path.join(ROOT, "compile_check_26.py")], check=False, capture_output=True, text=True)
         if res.returncode != 0:
             print("Compilation check FAILED:")
             print(res.stdout or res.stderr)
@@ -124,7 +124,7 @@ def deploy():
     # Remove legacy optimusprime jars and duplicate opticumeclient jars to avoid Fabric Loader conflicts
     for f in os.listdir(MODS_DIR):
         low = f.lower()
-        if low.endswith(".jar") and ((low.startswith("optimusprime") or low.startswith("opticumeclient")) and f != JAR_NAME):
+        if low.endswith(".jar") and (low.startswith(("optimusprime", "opticumeclient")) and f != JAR_NAME):
             old_jar = os.path.join(MODS_DIR, f)
             os.remove(old_jar)
             print(f"REMOVED stale jar from mods dir: {f}")

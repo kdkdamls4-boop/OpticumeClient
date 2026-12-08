@@ -8,7 +8,14 @@ import os
 import subprocess
 import sys
 
-from compile_check_26 import BUILD, CLASSES, JAVAC, ROOT, build_classpath, compile_sources
+from compile_check_26 import (
+    BUILD,
+    CLASSES,
+    JAVAC,
+    ROOT,
+    build_classpath,
+    compile_sources,
+)
 
 TESTS_SRC = os.path.join(ROOT, "tests_java")
 TEST_CLASSES = os.path.join(BUILD, "test-classes")
@@ -71,7 +78,7 @@ def main():
         "dev.opticumeclient.tests.TestRunner",
     ]
     print("Running dev.opticumeclient.tests.TestRunner...")
-    run_res = subprocess.run(cmd, cwd=ROOT)
+    run_res = subprocess.run(cmd, check=False, cwd=ROOT)
     return run_res.returncode
 
 

@@ -8,12 +8,32 @@ import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Coerce;
+import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsExtractorMixin implements OpticumeGuiContext {
     @Shadow
     @Final
     private GuiRenderState guiRenderState;
+
+    @Unique
+    private ScissorStackAccessor opticume$scissorStack;
+
+    @Redirect(
+            method = "enableScissor(IIII)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor$ScissorStack;push(Lnet/minecraft/client/gui/navigation/ScreenRectangle;)V"
+            )
+    )
+    private void opticume$captureAndPush(@Coerce Object stack, ScreenRectangle rect) {
+        ScissorStackAccessor acc = (ScissorStackAccessor) stack;
+        this.opticume$scissorStack = acc;
+        acc.opticume$push(rect);
+    }
 
     @Override
     public void opticume$submitElement(GuiElementRenderState state) {
@@ -24,6 +44,6 @@ public abstract class GuiGraphicsExtractorMixin implements OpticumeGuiContext {
 
     @Override
     public ScreenRectangle opticume$peekScissor() {
-        return ScissorHelper.peek((GuiGraphicsExtractor) (Object) this);
+        return this.opticume$scissorStack != null ? this.opticume$scissorStack.opticume$peek() : null;
     }
 }

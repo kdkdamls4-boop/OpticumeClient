@@ -1,13 +1,18 @@
 package dev.opticumeclient.tests;
 
+import dev.opticumeclient.client.autobuy.AutoBuyConfig;
 import dev.opticumeclient.client.combat.neuro.GruRotationModel;
+import dev.opticumeclient.client.combat.neuro.NeuroDatasetRecorder;
+import dev.opticumeclient.client.command.CommandDataStore;
 import dev.opticumeclient.client.config.ConfigManager;
 import dev.opticumeclient.client.config.ServerAutoConfigManager;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.hud.HudAlertBus;
 import dev.opticumeclient.client.modules.other.PanicModule;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.script.ScriptManager;
 import dev.opticumeclient.client.services.auth.BanTrackerStore;
+import dev.opticumeclient.client.services.network.ProxyManager;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 
 import java.io.IOException;
@@ -186,11 +191,31 @@ public final class TestSupport {
         } catch (Throwable ignored) {
         }
         try {
+            SystemTheme.resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
             BanTrackerStore.getInstance().resetForTests();
         } catch (Throwable ignored) {
         }
         try {
+            ProxyManager.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
             GruRotationModel.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            NeuroDatasetRecorder.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            CommandDataStore.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            AutoBuyConfig.resetForTests();
         } catch (Throwable ignored) {
         }
     }

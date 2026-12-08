@@ -91,7 +91,7 @@ public final class ConfigMigrator {
             if (!modulesObj.has(visualName)) continue;
             Module m = ConfigSerializer.findModule(mm, visualName);
             if (m != null) {
-                for (Setting<?> s : m.getSettings()) {
+                for (Setting<?> s : m.getFlatSettings()) {
                     if (s instanceof MultiBoxSetting mbs && "Отображать".equals(s.getName())) {
                         mbs.set("Голых", true);
                     }
@@ -101,7 +101,7 @@ public final class ConfigMigrator {
 
         Module jumpCircles = ConfigSerializer.findModule(mm, "JumpCircles");
         if (jumpCircles != null) {
-            for (Setting<?> s : jumpCircles.getSettings()) {
+            for (Setting<?> s : jumpCircles.getFlatSettings()) {
                 if (s instanceof ModeSetting ms && "Style".equals(s.getName()) && ms.is("Double Wave")) {
                     ms.setMode("Desire Effect");
                 }
@@ -143,7 +143,7 @@ public final class ConfigMigrator {
                     for (String[] pair : renamed) {
                         if (!sObj.has(pair[0])) continue;
                         JsonElement el = sObj.get(pair[0]);
-                        for (Setting<?> s : ambience.getSettings()) {
+                        for (Setting<?> s : ambience.getFlatSettings()) {
                             if (!pair[1].equals(s.getName())) continue;
                             try {
                                 if (s instanceof ModeSetting ms && el.isJsonPrimitive()) ms.setMode(el.getAsString());
@@ -166,7 +166,7 @@ public final class ConfigMigrator {
                     for (String key : sameName) {
                         if (!sObj.has(key)) continue;
                         JsonElement el = sObj.get(key);
-                        for (Setting<?> s : ambience.getSettings()) {
+                        for (Setting<?> s : ambience.getFlatSettings()) {
                             if (!key.equals(s.getName())) continue;
                             try {
                                 if (s instanceof BooleanSetting bs && el.isJsonPrimitive()) bs.setValue(el.getAsBoolean());
@@ -199,7 +199,7 @@ public final class ConfigMigrator {
 
         Module betterTab = ConfigSerializer.findModule(mm, "BetterTab");
         if (betterTab != null) {
-            for (Setting<?> s : betterTab.getSettings()) {
+            for (Setting<?> s : betterTab.getFlatSettings()) {
                 if (s instanceof NumberSetting ns && "PosX".equalsIgnoreCase(s.getName())) {
                     if (Math.abs(ns.getValue() - 411.0) <= 1.5) {
                         ns.setValueClamped(-1.0);
@@ -216,7 +216,7 @@ public final class ConfigMigrator {
         Module watermark = ConfigSerializer.findModule(mm, "Watermark");
         if (watermark != null) {
             double wx = -1.0;
-            for (Setting<?> s : watermark.getSettings()) {
+            for (Setting<?> s : watermark.getFlatSettings()) {
                 if (s instanceof NumberSetting ns && "PosX".equalsIgnoreCase(s.getName())) {
                     wx = ns.getValue();
                     break;
@@ -235,7 +235,7 @@ public final class ConfigMigrator {
 
         Module iface = ConfigSerializer.findModule(mm, "Interface");
         if (iface != null) {
-            for (Setting<?> s : iface.getSettings()) {
+            for (Setting<?> s : iface.getFlatSettings()) {
                 if (s instanceof NumberSetting ns && "BlurPasses".equalsIgnoreCase(s.getName())
                         && Math.abs(ns.getValue() - 3.0) < 0.01) {
                     ns.setValueClamped(2.0);
@@ -320,7 +320,7 @@ public final class ConfigMigrator {
             if (auraSettings != null && auraSettings.has("Preset") && auraSettings.get("Preset").isJsonPrimitive()) {
                 savedPreset = auraSettings.get("Preset").getAsString().trim();
             } else {
-                for (Setting<?> s : aura.getSettings()) {
+                for (Setting<?> s : aura.getFlatSettings()) {
                     if (s instanceof ModeSetting ms && "Preset".equalsIgnoreCase(s.getName())) {
                         savedPreset = ms.getMode();
                         break;
@@ -328,7 +328,7 @@ public final class ConfigMigrator {
                 }
             }
             if (!"Custom".equalsIgnoreCase(savedPreset)) {
-                for (Setting<?> s : aura.getSettings()) {
+                for (Setting<?> s : aura.getFlatSettings()) {
                     if (s instanceof NumberSetting ns && "HitboxMargin".equalsIgnoreCase(s.getName())) {
                         if (ns.getValue() > 0.10) {
                             boolean strict = "HolyWorld".equalsIgnoreCase(savedPreset)

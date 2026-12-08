@@ -11,6 +11,7 @@ import net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl;
 import net.minecraft.network.Connection;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketProcessor;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ClientboundResourcePackPushPacket;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import org.spongepowered.asm.mixin.Final;
@@ -26,6 +27,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class ClientCommonPacketListenerMixin implements IBotListener {
     @Shadow @Final protected Minecraft minecraft;
     @Shadow @Final protected Connection connection;
+    @Shadow protected String serverBrand;
 
     @Override
     public BotSession opticume$getBotSession() {
@@ -88,5 +90,19 @@ public abstract class ClientCommonPacketListenerMixin implements IBotListener {
         this.connection.send(new ServerboundResourcePackPacket(packet.id(), ServerboundResourcePackPacket.Action.DOWNLOADED));
         this.connection.send(new ServerboundResourcePackPacket(packet.id(), ServerboundResourcePackPacket.Action.SUCCESSFULLY_LOADED));
         ci.cancel();
+    }
+
+    @Inject(method = "handleCustomPayload(Lnet/minecraft/network/protocol/common/ClientboundCustomPayloadPacket;)V", at = @At("RETURN"))
+    private void opticume$onCustomPayload(ClientboundCustomPayloadPacket packet, CallbackInfo ci) {
+        BotSession session = opticume$getBotSession();
+        if (session == null || session == BotSessionManager.getInstance().getMainSession()) {
+            if (this.serverBrand != null && !this.serverBrand.isBlank()) {
+                dev.opticumeclient.client.modules.other.AntiCheatDetectModule ac =
+                        dev.opticumeclient.client.modules.other.AntiCheatDetectModule.getInstance();
+                if (ac != null) {
+                    ac.onBrandReceived(this.serverBrand);
+                }
+            }
+        }
     }
 }

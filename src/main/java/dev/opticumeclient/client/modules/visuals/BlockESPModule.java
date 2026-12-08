@@ -18,13 +18,19 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ShulkerBoxBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Chunk-budgeted BlockESP highlighting chests, spawners, shulkers, ancient debris,
@@ -45,7 +51,25 @@ public class BlockESPModule extends Module {
     private final BooleanSetting customIds = new BooleanSetting("Custom (.blockesp)", "Блоки из команды .blockesp", true);
 
     private final Map<BlockPos, Integer> foundBlocks = new LinkedHashMap<>();
-    private int scanCursorY = 0;
+    private final Set<Block> cachedCustomBlocks = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Predicate<BlockState> sectionPredicate = this::matchesAnyEnabledBlock;
+    private final BlockPos.MutableBlockPos scanCursor = new BlockPos.MutableBlockPos();
+
+    private long cachedCustomVersion = -1L;
+    private int lastFilterMask = -1;
+    private int lastRange = -1;
+    private int scanChunkIdx = 0;
+    private int scanSecOffset = 0;
+    private int pruneCounter = 0;
+
+    private boolean fChests;
+    private boolean fEnderChests;
+    private boolean fShulkers;
+    private boolean fSpawners;
+    private boolean fDebris;
+    private boolean fDiamondOre;
+    private boolean fCustomIds;
+    private int cachedAccentColor = 0xFFFFFFFF;
 
     public BlockESPModule() {
         super("BlockESP", "Подсветка сундуков, спавнеров, шалкеров, руд и блоков из .blockesp", Category.VISUALS);
@@ -70,18 +94,79 @@ public class BlockESPModule extends Module {
     public void onDisable() {
         super.onDisable();
         foundBlocks.clear();
+        resetScanCursor();
+    }
+
+    private void resetScanCursor() {
+        scanChunkIdx = 0;
+        scanSecOffset = 0;
+    }
+
+    private boolean syncCustomBlockCache() {
+        long ver = CommandDataStore.getInstance().getBlockEspVersion();
+        if (ver == cachedCustomVersion) {
+            return false;
+        }
+        cachedCustomBlocks.clear();
+        for (String idStr : CommandDataStore.getInstance().getBlockEspIds()) {
+            Identifier id = Identifier.tryParse(idStr);
+            if (id != null && BuiltInRegistries.BLOCK.containsKey(id)) {
+                Block b = BuiltInRegistries.BLOCK.getValue(id);
+                if (b != null && b != Blocks.AIR) {
+                    cachedCustomBlocks.add(b);
+                }
+            }
+        }
+        cachedCustomVersion = ver;
+        resetScanCursor();
+        return true;
+    }
+
+    private boolean matchesAnyEnabledBlock(BlockState state) {
+        return state != null && !state.isAir() && classifyBlock(state) != 0;
     }
 
     @Override
     public void onTick() {
         if (mc.player == null || mc.level == null) {
             foundBlocks.clear();
+            resetScanCursor();
             return;
         }
 
+        fChests = chests.isEnabled();
+        fEnderChests = enderChests.isEnabled();
+        fShulkers = shulkers.isEnabled();
+        fSpawners = spawners.isEnabled();
+        fDebris = debris.isEnabled();
+        fDiamondOre = diamondOre.isEnabled();
+        fCustomIds = customIds.isEnabled();
+        cachedAccentColor = ThemeManager.getInstance().getAccentColor(0);
+
+        boolean versionChanged = syncCustomBlockCache();
+        int filterMask = (fChests ? 1 : 0)
+                | (fEnderChests ? 2 : 0)
+                | (fShulkers ? 4 : 0)
+                | (fSpawners ? 8 : 0)
+                | (fDebris ? 16 : 0)
+                | (fDiamondOre ? 32 : 0)
+                | (fCustomIds ? 64 : 0);
+
         int r = range.getIntValue();
+        boolean settingsChanged = (filterMask != lastFilterMask) || (r != lastRange);
+        if (settingsChanged) {
+            lastFilterMask = filterMask;
+            lastRange = r;
+            resetScanCursor();
+        }
+        if (filterMask == 0) {
+            foundBlocks.clear();
+            return;
+        }
+
         double maxDistSq = (r + 8.0) * (r + 8.0);
         BlockPos playerPos = mc.player.blockPosition();
+        boolean fullValidate = versionChanged || settingsChanged || ((pruneCounter++ & 1) == 0);
 
         // Prune out-of-range or broken blocks
         Iterator<Map.Entry<BlockPos, Integer>> it = foundBlocks.entrySet().iterator();
@@ -92,36 +177,115 @@ public class BlockESPModule extends Module {
                 it.remove();
                 continue;
             }
-            int color = classifyBlock(mc.level.getBlockState(bp));
-            if (color == 0) {
-                it.remove();
-            } else {
-                e.setValue(color);
+            if (fullValidate) {
+                int color = classifyBlock(mc.level.getBlockState(bp));
+                if (color == 0) {
+                    it.remove();
+                } else {
+                    e.setValue(color);
+                }
             }
         }
 
-        // Budgeted incremental Y-slice scan (zero frame hitches)
+        int cap = maxBoxes.getIntValue();
+        if (foundBlocks.size() >= cap) {
+            return;
+        }
+
+        // Budgeted LevelChunkSection scan (skips empty & non-matching palette sections)
         int minY = Math.max(mc.level.getMinY(), playerPos.getY() - 28);
         int maxY = Math.min(mc.level.getMaxY() - 1, playerPos.getY() + 28);
         if (maxY < minY) return;
 
-        int slicesPerTick = 3;
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        int cap = maxBoxes.getIntValue();
+        int minSecIdx = Math.max(0, mc.level.getSectionIndex(minY));
+        int maxSecIdx = Math.min(mc.level.getSectionsCount() - 1, mc.level.getSectionIndex(maxY));
+        if (maxSecIdx < minSecIdx) return;
 
-        for (int s = 0; s < slicesPerTick; s++) {
-            int y = minY + Math.floorMod(scanCursorY++, Math.max(1, maxY - minY + 1));
-            for (int dx = -r; dx <= r; dx += 1) {
-                for (int dz = -r; dz <= r; dz += 1) {
-                    if (dx * dx + dz * dz > r * r) continue;
-                    cursor.set(playerPos.getX() + dx, y, playerPos.getZ() + dz);
-                    BlockState state = mc.level.getBlockState(cursor);
-                    if (state.isAir()) continue;
-                    int color = classifyBlock(state);
-                    if (color != 0 && foundBlocks.size() < cap) {
-                        foundBlocks.putIfAbsent(cursor.immutable(), color);
+        int px = playerPos.getX();
+        int pz = playerPos.getZ();
+        int pChunkX = px >> 4;
+        int pChunkZ = pz >> 4;
+        int chunkRadius = (r + 15) >> 4;
+        int diameter = chunkRadius * 2 + 1;
+        int totalChunks = diameter * diameter;
+        int rSq = r * r;
+
+        int remainingBlockBudget = 4096;
+        int remainingSectionBudget = 24;
+        int scannedChunksThisTick = 0;
+
+        while (remainingBlockBudget > 0 && remainingSectionBudget > 0
+                && scannedChunksThisTick < totalChunks && foundBlocks.size() < cap) {
+            int idx = Math.floorMod(scanChunkIdx, totalChunks);
+            int cx = pChunkX + (idx % diameter) - chunkRadius;
+            int cz = pChunkZ + (idx / diameter) - chunkRadius;
+
+            int minBlockX = cx << 4;
+            int minBlockZ = cz << 4;
+            int nearX = Math.max(minBlockX, Math.min(px, minBlockX + 15));
+            int nearZ = Math.max(minBlockZ, Math.min(pz, minBlockZ + 15));
+            int cdx = nearX - px;
+            int cdz = nearZ - pz;
+            if (cdx * cdx + cdz * cdz > rSq) {
+                scanChunkIdx = (idx + 1) % totalChunks;
+                scanSecOffset = 0;
+                scannedChunksThisTick++;
+                continue;
+            }
+
+            LevelChunk chunk = mc.level.getChunkSource().getChunk(cx, cz, ChunkStatus.FULL, false);
+            if (chunk == null) {
+                scanChunkIdx = (idx + 1) % totalChunks;
+                scanSecOffset = 0;
+                scannedChunksThisTick++;
+                continue;
+            }
+
+            LevelChunkSection[] sections = chunk.getSections();
+            int chunkMaxSec = Math.min(maxSecIdx, sections.length - 1);
+            int curSec = minSecIdx + scanSecOffset;
+            while (curSec <= chunkMaxSec && remainingBlockBudget > 0
+                    && remainingSectionBudget > 0 && foundBlocks.size() < cap) {
+                remainingSectionBudget--;
+                LevelChunkSection sec = sections[curSec];
+                if (sec != null && !sec.hasOnlyAir() && sec.maybeHas(sectionPredicate)) {
+                    int secBaseY = chunk.getSectionYFromSectionIndex(curSec) << 4;
+                    int lyStart = Math.max(0, minY - secBaseY);
+                    int lyEnd = Math.min(15, maxY - secBaseY);
+                    for (int ly = lyStart; ly <= lyEnd && foundBlocks.size() < cap; ly++) {
+                        int wy = secBaseY + ly;
+                        for (int lx = 0; lx < 16 && foundBlocks.size() < cap; lx++) {
+                            int wx = minBlockX + lx;
+                            int dx = wx - px;
+                            int dxSq = dx * dx;
+                            if (dxSq > rSq) continue;
+                            for (int lz = 0; lz < 16; lz++) {
+                                int wz = minBlockZ + lz;
+                                int dz = wz - pz;
+                                if (dxSq + dz * dz > rSq) continue;
+                                BlockState state = sec.getBlockState(lx, ly, lz);
+                                if (state.isAir()) continue;
+                                int color = classifyBlock(state);
+                                if (color != 0) {
+                                    scanCursor.set(wx, wy, wz);
+                                    if (!foundBlocks.containsKey(scanCursor)) {
+                                        foundBlocks.put(scanCursor.immutable(), color);
+                                        if (foundBlocks.size() >= cap) break;
+                                    }
+                                }
+                            }
+                        }
                     }
+                    remainingBlockBudget -= (lyEnd - lyStart + 1) * 256;
                 }
+                curSec++;
+                scanSecOffset++;
+            }
+
+            if (curSec > chunkMaxSec) {
+                scanChunkIdx = (idx + 1) % totalChunks;
+                scanSecOffset = 0;
+                scannedChunksThisTick++;
             }
         }
     }
@@ -130,32 +294,26 @@ public class BlockESPModule extends Module {
         Block block = state.getBlock();
         if (block == Blocks.AIR || block == Blocks.CAVE_AIR || block == Blocks.VOID_AIR) return 0;
 
-        if (chests.isEnabled() && (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.BARREL)) {
+        if (fChests && (block == Blocks.CHEST || block == Blocks.TRAPPED_CHEST || block == Blocks.BARREL)) {
             return 0xFFF59E0B;
         }
-        if (enderChests.isEnabled() && block == Blocks.ENDER_CHEST) {
+        if (fEnderChests && block == Blocks.ENDER_CHEST) {
             return 0xFFA855F7;
         }
-        if (shulkers.isEnabled() && block instanceof ShulkerBoxBlock) {
+        if (fShulkers && block instanceof ShulkerBoxBlock) {
             return 0xFFEC4899;
         }
-        if (spawners.isEnabled() && block == Blocks.SPAWNER) {
+        if (fSpawners && block == Blocks.SPAWNER) {
             return 0xFFEF4444;
         }
-        if (debris.isEnabled() && block == Blocks.ANCIENT_DEBRIS) {
+        if (fDebris && block == Blocks.ANCIENT_DEBRIS) {
             return 0xFFFF6D28;
         }
-        if (diamondOre.isEnabled() && (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)) {
+        if (fDiamondOre && (block == Blocks.DIAMOND_ORE || block == Blocks.DEEPSLATE_DIAMOND_ORE)) {
             return 0xFF22D3EE;
         }
-        if (customIds.isEnabled()) {
-            Set<String> custom = CommandDataStore.getInstance().getBlockEspIds();
-            if (!custom.isEmpty()) {
-                Identifier key = BuiltInRegistries.BLOCK.getKey(block);
-                if (key != null && custom.contains(key.toString())) {
-                    return ThemeManager.getInstance().getAccentColor(0);
-                }
-            }
+        if (fCustomIds && !cachedCustomBlocks.isEmpty() && cachedCustomBlocks.contains(block)) {
+            return cachedAccentColor;
         }
         return 0;
     }

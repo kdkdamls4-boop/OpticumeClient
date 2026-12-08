@@ -38,6 +38,7 @@ Thumbs.db
 
 # Temporary agent state
 .agents/teamwork/
+_handoff/
 
 # Local diagnostic reporter mod
 build_reporter/

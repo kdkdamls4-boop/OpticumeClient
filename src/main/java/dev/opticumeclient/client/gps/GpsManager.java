@@ -44,6 +44,7 @@ public final class GpsManager {
     private Screen menuScreen = null;
     private float menuX, menuY, menuW, menuRowH;
     private boolean lookAtMarker = false;
+    private final float[] projPoint = new float[3];
 
     private GpsManager() {
     }
@@ -111,15 +112,14 @@ public final class GpsManager {
         int sh = mc.getWindow().getGuiScaledHeight();
 
         Vec3 worldPos = markerWorldPos();
-        float[] screen = Render3DHelper.worldToScreen(worldPos);
-        boolean inBounds = screen != null
-                && screen[0] >= 4.0f && screen[0] <= sw - 4.0f
-                && screen[1] >= 4.0f && screen[1] <= sh - 4.0f;
+        boolean inBounds = Render3DHelper.worldToScreen(worldPos.x, worldPos.y, worldPos.z, projPoint)
+                && projPoint[0] >= 4.0f && projPoint[0] <= sw - 4.0f
+                && projPoint[1] >= 4.0f && projPoint[1] <= sh - 4.0f;
 
         int accent = ThemeManager.getInstance().getAccentColor(0);
 
         if (inBounds) {
-            renderOnScreenMarker(context, mc, screen[0], screen[1], distance, accent, alpha);
+            renderOnScreenMarker(context, mc, projPoint[0], projPoint[1], distance, accent, alpha);
             renderContextMenu(context, mc);
         } else {
             closeMenu();
@@ -302,19 +302,24 @@ public final class GpsManager {
             if (gpsPosition != null && gpsPosition.x == w.x() && gpsPosition.y == w.y() && gpsPosition.z == w.z()) {
                 continue;
             }
-            Vec3 worldPos = new Vec3(w.x() + 0.5, w.y() + 1.0, w.z() + 0.5);
-            float[] screen = Render3DHelper.worldToScreen(worldPos);
-            if (screen == null || screen[0] < 8.0f || screen[0] > sw - 8.0f || screen[1] < 8.0f || screen[1] > sh - 8.0f) {
+            double wx = w.x() + 0.5;
+            double wy = w.y() + 1.0;
+            double wz = w.z() + 0.5;
+            if (!Render3DHelper.worldToScreen(wx, wy, wz, projPoint)
+                    || projPoint[0] < 8.0f || projPoint[0] > sw - 8.0f || projPoint[1] < 8.0f || projPoint[1] > sh - 8.0f) {
                 continue;
             }
-            float dist = Mth.sqrt((float) mc.player.distanceToSqr(worldPos));
+            double dx = mc.player.getX() - wx;
+            double dy = mc.player.getY() - wy;
+            double dz = mc.player.getZ() - wz;
+            float dist = Mth.sqrt((float) (dx * dx + dy * dy + dz * dz));
             String label = w.name() + " " + String.format(Locale.US, "%.0fm", dist);
             float fontSize = 6.8f;
             float lw = measureHud(label, fontSize);
             float pw = lw + 10.0f;
             float ph = 12.0f;
-            float px = screen[0] - pw * 0.5f;
-            float py = screen[1] - ph * 0.5f;
+            float px = projPoint[0] - pw * 0.5f;
+            float py = projPoint[1] - ph * 0.5f;
             Render2DHelper.drawRoundedRectFloat(context, px, py, pw, ph, 3.0f, 0xB80B0C16);
             Render2DHelper.drawRoundedOutlineFloat(context, px, py, pw, ph, 3.0f, 0.7f, ColorUtils.withAlpha(w.color(), 140));
             drawHudText(context, label, px + 5.0f, py + (ph - fontSize) * 0.5f, fontSize, 0xFFF2F4FA);

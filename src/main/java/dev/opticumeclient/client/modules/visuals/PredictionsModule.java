@@ -544,10 +544,10 @@ public class PredictionsModule extends Module {
         if (!infoBadgeSetting.isEnabled() || landingPoints.isEmpty()) return;
 
         Render3DHelper.setupRender3D();
+        float[] screen = new float[3];
 
         for (LandingPoint pt : landingPoints) {
-            float[] screen = Render3DHelper.worldToScreen(pt.pos);
-            if (screen == null) continue;
+            if (!Render3DHelper.worldToScreen(pt.pos, screen)) continue;
 
             float sx = screen[0];
             float sy = screen[1];

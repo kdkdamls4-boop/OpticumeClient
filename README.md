@@ -9,7 +9,7 @@
 Все команды выполняются из корня репозитория:
 
 ```powershell
-# 1. Проверить компиляцию (Java 25, 383 исходных Java-файлов из src/)
+# 1. Проверить компиляцию (Java 25, 422 исходных Java-файла из src/)
 python compile_check_26.py
 
 # 2. Собрать JAR и задеплоить в тестовый инстанс лаунчера (%APPDATA%\ElyPrismLauncher\instances\OPTIMUSPRIME\minecraft\mods)
@@ -18,13 +18,13 @@ python deploy_26.py
 # 3. Запустить полный набор автотестов (8/8 проверок)
 python test_suite_26.py
 
-# 4. Запустить автономные Java-юнит-тесты (7 сьютов, 27 проверок на JDK 25)
-python run_java_tests_26.py
+# 4. Запустить автономные Java-юнит-тесты (15 сьютов, 64 проверок на JDK 25)
+python run_java_tests_26.py --compile
 ```
 
-* **Главное меню и AltManager:** кастомное меню в стиле **Desire** поверх живой панорамы Minecraft (плюс выдвижная **Gallery** для выбора обоев), рабочий оффлайн-переключатель ников **AltManager** и стеклянный стиль для всех ванильных кнопок и слайдеров игры.
-* **Открыть ClickGUI в игре:** клавиша `Right Shift` (`Правый Shift`) — меню в стиле **System** со сворачиваемым сайдбаром / macOS Dock, тёмной/светлой темой, поиском `Ctrl+F`, 3-колоночной сеткой карточек, тултипами, страницами `Themes`, `Events`, `AutoBuy`, `Configs`, `Friends` и режимом `HUD Editor`.
-* **Перетаскивание виджетов HUD (Drag & Drop):** откройте чат (`T`) или нажмите `HUD Editor` в ClickGUI (правый клик по виджету открывает настройки фона/стекла).
+* **Главное меню и AltManager:** кастомное меню в стиле **osu! Lazer / Desire** поверх живой панорамы Minecraft (плюс выдвижная **Gallery** с 21 встроенным фоном), рабочий оффлайн + Microsoft OAuth **AltManager** (с трекером банов и **Proxy Manager**) и стеклянный стиль для всех ванильных кнопок и слайдеров игры.
+* **Открыть ClickGUI в игре:** клавиша `Right Shift` (`Правый Shift`) — меню с раздельными переключаемыми стилями **`System`** (Shadcn/Zinc, `1px` контуры, без лишнего world-blur) и **`Opticume`** (Kawase-блюр, Liquid Glass с Fresnel/преломлением и градиентами `ThemeManager`), сворачиваемым сайдбаром / macOS Dock со скользящей пилюлей, тёмной/светлой темой, `KeyHintBar`, поиском `Ctrl+F`, 3-колоночной кэшированной сеткой карточек с `GroupSetting` и плавными анимациями (`UiSpring`/`UiTween`), тултипами, страницами `Themes`, `Events`, `AutoBuy`, `Neuro`, `Configs`, `Friends`, `Scripts` и режимом `HUD Editor`.
+* **Перетаскивание виджетов HUD (Drag & Drop):** откройте чат (`T`) или нажмите `HUD Editor` в ClickGUI — магнитное выравнивание с отступом `8px` (`HudSnapEngine`) и плавно затухающими направляющими; правый клик по виджету открывает компактный оверлей `HudEditorOverlay` (вкл/выкл, масштаб, режим фона, сброс позиции).
 
 ---
 
@@ -34,10 +34,11 @@ python run_java_tests_26.py
 | :--- | :--- | :--- |
 | [`README.md`](README.md) | Обзор проекта, быстрый старт, структура папок, таблицы всех модулей и миксинов | Человек, GitHub, IDE, ИИ |
 | [`CHANGELOG.md`](CHANGELOG.md) | Подробная история версий и исправлений по релизам | Человек, GitHub |
+| [`FULLSYSTEM_SECURITY_AUDIT.md`](FULLSYSTEM_SECURITY_AUDIT.md) | Статический аудит безопасности `FullSystem`, исключение угроз (R1) и карта перенесённых чистых компонентов | Человек, Ревьюер, Аудитор |
 | [`AGENTS.md`](AGENTS.md) | Главный свод правил, ограничений безопасности, архитектуры и пайплайна сборки | Antigravity, Codex, Windsurf, Copilot |
 | [`CLAUDE.md`](CLAUDE.md) | Точка входа и инструкции для агентов Claude Code | Claude Code |
 | [`.cursorrules`](.cursorrules) | Системные правила для IDE Cursor | Cursor AI |
-| [`VISUAL_DATABASE.md`](VISUAL_DATABASE.md) | Полная визуальная база данных: палитры, координаты UI, рендер-пайплайн | Дизайнер / Разработчик |
+| [`VISUAL_DATABASE.md`](VISUAL_DATABASE.md) | Полная визуальная база данных: стили `System`/`Opticume`, палитры, координаты UI, рендер-пайплайн | Дизайнер / Разработчик |
 
 ---
 
@@ -45,7 +46,7 @@ python run_java_tests_26.py
 
 ```text
 OpticumeClient/
-├── src/                        # Единое дерево исходников (383 Java-файлов + 266 файлов ресурсов)
+├── src/                        # Единое дерево исходников (422 Java-файла + 266 файлов ресурсов)
 │   └── main/
 │       ├── java/dev/opticumeclient/
 │       │   ├── OpticumeClient.java         # Главная точка входа мода (ClientModInitializer, MOD_ID = opticumeclient)
@@ -57,20 +58,21 @@ OpticumeClient/
 │       │   │   ├── config/                 # ConfigManager, ServerAutoConfigManager, ClipboardCodec (Base64 OC_CFG1:/OC_THM1:, сброс baseline)
 │       │   │   ├── friend/                 # FriendManager (<gameDir>/opticumeclient/friends.json)
 │       │   │   ├── gps/                    # GPS-метки, вейпоинты (.way) и кликабельные координаты в чате
-│       │   │   ├── gui/                    # System ClickGUI, ViewModelEditorScreen (Bezier P1/P2), SystemSearchModal (RU->EN), ThemesPage, EventsPage, AutoBuyPage, NeuroPage, ScriptsPage, SystemPages
-│       │   │   ├── hud/                    # HudManager (scale + snap), HudAlertBus, HudPanelRenderer и 24 перетаскиваемых HUD-виджета
-│       │   │   ├── modules/                # 117 модулей по 7 категориям + ModuleManager + пакеты visuals/targetesp, killeffect, ambience, atmosphere, hands
-│       │   │   ├── render/                 # Render2DHelper, Render3DHelper, KawaseBlurRenderer, WorldPrimitiveRenderer, font/OpticumeFonts, TextureAssets, ThemeManager
+│       │   │   ├── gui/                    # ClickGUI (стили System / Opticume, ClickGuiStyle, KeyHintBar, SmoothScrollUtil, ModuleGridFilterCache), ViewModelEditorScreen, SystemSearchModal, ThemesPage, EventsPage, AutoBuyPage, NeuroPage, ScriptsPage, SystemPages
+│       │   │   ├── hud/                    # HudManager, HudSnapEngine (8px snap + fade guides), HudEditorOverlay, HudAlertBus, HudPanelRenderer и 24 перетаскиваемых HUD-виджета
+│       │   │   ├── modules/                # 142 модуля по 7 категориям + ModuleManager + пакеты visuals/targetesp, killeffect, ambience, atmosphere, hands
+│       │   │   ├── render/                 # Render2DHelper, Render3DHelper, KawaseBlurRenderer, RoundedRectRenderState, BlurredRectRenderState, UiSpring, UiTween, Easing, font/OpticumeFonts, TextureAssets, ThemeManager
 │       │   │   ├── script/                 # ScriptManager — hot-reload движок клиентских скриптов (.oc 2.0: on_totem_pop, on_hurt, on_kill, on_chat)
 │       │   │   ├── services/               # ServerEventsService, AnarchyReconnectService, media/ (SmtcBridge, LyricsService, CoverArtManager), network/ (ProxyManager), auth/ (MicrosoftOAuthService, BanTrackerStore), DiscordRpcService
-│       │   │   ├── setting/                # Настройки модулей (Boolean, Number, Mode, MultiBox, Color, Bind, Run, Text + visibleWhen)
-│       │   │   └── ui/                     # Главное меню Desire, Gallery, оффлайн AltManager, OpticumeButtonStyle, ScreenBots
-│       │   └── mixin/                      # 54 Mixin-класса (Official Mojang Mappings, JAVA_25)
+│       │   │   ├── setting/                # Настройки модулей (Boolean, Number, Mode, MultiBox, Color, Bind, Run, Text, GroupSetting + visibleWhen)
+│       │   │   └── ui/                     # Главное меню osu! Lazer / Desire, Gallery, AltManager, OpticumeButtonStyle, ScreenBots
+│       │   └── mixin/                      # 59 Mixin-классов (Official Mojang Mappings, JAVA_25)
 │       └── resources/
 │           ├── fabric.mod.json             # Метаданные мода OpticumeClient (id: opticumeclient)
-│           ├── opticumeclient.mixins.json  # Конфигурация 54 миксинов
-│           └── assets/opticumeclient/      # Иконка, локализации, шрифты MSDF, шейдеры TargetESP/UI/PostFX, звуки и текстуры Desire, обои
-├── tests_java/                 # Автономные JDK 25 Java-юнит-тесты (7 сьютов, 27 проверок)
+│           ├── opticumeclient.mixins.json  # Конфигурация 59 миксинов
+│           └── assets/opticumeclient/      # Иконка, локализации, шрифты MSDF, шейдеры TargetESP/UI (ui_liquid_glass, ui_rounded_rect)/PostFX, звуки и текстуры, обои
+├── tests_java/                 # Автономные JDK 25 Java-юнит-тесты (15 сьютов, 64 проверки)
+├── FULLSYSTEM_SECURITY_AUDIT.md # Полный отчёт статического аудита безопасности FullSystem (R1)
 ├── .github/workflows/ci.yml    # GitHub Actions CI (JDK 25, ruff, компиляция, test_suite, Java-тесты)
 ├── CHANGELOG.md                # История версий и изменений
 ├── compile_check_26.py         # Скрипт проверки компиляции (javac --release 25)
@@ -86,27 +88,27 @@ OpticumeClient/
 ```mermaid
 flowchart TD
     A["Minecraft 26.3 (Java 25 + SDL3 + Vulkan 1.4.323)"] --> B["OpticumeClient (onInitializeClient)"]
-    B --> C["ModuleManager (117 модулей) & RotationManager & CommandManager (19 команд)"]
-    B --> D["HudManager (24 HUD-модуля + Scale + HudAlertBus)"]
-    A --> E["54 Mixin (Official Mojang Mappings)"]
+    B --> C["ModuleManager (142 модулей) & RotationManager & CommandManager (19 команд)"]
+    B --> D["HudManager (24 HUD-модуля + Scale + HudSnapEngine + HudEditorOverlay)"]
+    A --> E["59 Mixin (Official Mojang Mappings)"]
     E -->|"GuiMixin / AbstractButtonMixin / AbstractSliderButtonMixin"| M["OpticumeMainMenuScreen, AltManager & Стеклянные кнопки"]
     E -->|"InGameHudMixin / GuiGraphicsExtractorMixin / PlayerTabOverlayMixin"| F["Render2DHelper, KawaseBlur, BetterTab & OpticumeFonts (MSDF)"]
     E -->|"GameRendererMixin / LevelRendererMixin / CameraMixin"| G["TargetEspRenderer, KillEffect 3D, MotionBlur, Atmosphere 2.0 & WorldPrimitiveRenderer"]
-    E -->|"MouseHandlerMixin / KeyboardHandlerMixin"| H["System ClickGuiScreen (SDL3 Input + RU->EN)"]
+    E -->|"MouseHandlerMixin / KeyboardHandlerMixin"| H["ClickGuiScreen (System / Opticume + UiSpring/UiTween + SDL3 Input + RU->EN)"]
 ```
 
 ---
 
-## 🧩 Полный список модулей (117 модулей)
+## 🧩 Полный список модулей (142 модуля)
 
 | Категория | Кол-во | Модули |
 | :--- | :---: | :--- |
-| **COMBAT** | 18 | `LegitAuraModule` *(Silent/Client + Neuro GRU)*, `OpticumeAuraModule` *(Silent/Client + MoveFix + Neuro GRU)*, `TriggerBotModule`, `AimAssistModule`, `AutoTotemModule` *(TNT/Anchor/Mace/Trident + SaveEnchanted + SwapBack)*, `AutoSwapModule` *(Toggle/Wheel + Head Swap)*, `ShieldBreakerModule`, `AntiBotModule`, `NoFriendDamageModule`, `MiddleClickPearlModule`, `AutoCrystalModule`, `AutoAnchorModule`, `MaceHelperModule`, `BackTrackModule`, `HitBoxesModule`, `AutoPotionModule`, `TargetPearlModule`, `BowAimBotModule` |
+| **COMBAT** | 22 | `LegitAuraModule` *(Silent/Client + Neuro GRU)*, `OpticumeAuraModule` *(Silent/Client + MoveFix + Neuro GRU + GroupSetting)*, `TriggerBotModule`, `AimAssistModule`, `AutoTotemModule` *(TNT/Anchor/Mace/Trident + SaveEnchanted + SwapBack)*, `AutoSwapModule` *(Toggle/Wheel + Head Swap)*, `ShieldBreakerModule`, `AntiBotModule`, `NoFriendDamageModule`, `MiddleClickPearlModule`, `AutoCrystalModule`, `AutoAnchorModule`, `MaceHelperModule`, `BackTrackModule`, `HitBoxesModule`, `AutoPotionModule`, `TargetPearlModule`, `BowAimBotModule`, `CriticalsModule`, `FakeLagModule`, `TickBaseModule`, `SpearKillModule` |
 | **FRIENDS** | 1 | `MiddleClickFriendModule` *(плюс страница `Friends` в ClickGUI и `.friend`)* |
-| **MOVEMENT** | 16 | `SprintModule`, `NoSlowModule`, `VelocityModule`, `NoPushModule`, `NoJumpDelayModule`, `GuiMoveModule`, `AutoToolModule`, `ItemScrollerModule`, `NoWebModule`, `ElytraHelperModule`, `JesusModule`, `SpiderModule`, `NoFallModule`, `AirStuckModule`, `SpeedModule`, `SuperFireworkModule` |
-| **VISUALS** | 41 | `PlayerEspModule`, `TargetEspModule` *(7 режимов Desire, 25 настроек)*, `ViewModelModule` *(+ ViewModelEditorScreen)*, `NameTagsModule`, `PopChamsModule`, `KillEffectModule` *(3D `Shatter / Dissolve / Soul / Ash` + `Hide Corpse`)*, `ItemEspModule`, `TracersModule`, `GlowEspModule`, `JumpCirclesModule` *(Desire Effect PostFX + 3D)*, `ParticlesModule`, `ChinaHatModule`, `HitBubblesModule`, `ArrowsModule`, `FullbrightModule`, `TrailsModule`, `CrosshairModule`, `SwingAnimationsModule` *(+ Bezier P1/P2 Editor)*, `CustomFontModule` *(MSDF)*, `ToggleSoundsModule`, `NoRenderModule`, `ZoomModule`, `PredictionsModule`, `AspectRatioModule`, `InterpolateF5Module`, `BlockOverlayModule`, `DamageTintModule`, `SeeInvisiblesModule`, `HandsModule`, `AmbienceModule` *(небо, время, туман, мокрые поверхности + Atmosphere 2.0 God Rays / 3D DDA / PostGrade)*, `FreeCamModule`, `FreeLookModule`, `ObjectInfoModule`, `BlockESPModule`, `TntTimerModule`, `PotsTimerModule`, `FireworkESPModule`, `ShulkerPreviewModule`, `ItemPhysicsModule`, `MotionBlurModule`, `BetterTabModule` |
+| **MOVEMENT** | 21 | `SprintModule`, `NoSlowModule`, `VelocityModule`, `NoPushModule`, `NoJumpDelayModule`, `GuiMoveModule`, `AutoToolModule`, `ItemScrollerModule`, `NoWebModule`, `ElytraHelperModule`, `JesusModule`, `SpiderModule`, `NoFallModule`, `AirStuckModule`, `SpeedModule`, `SuperFireworkModule`, `TargetStrafeModule`, `StrafeModule`, `SnapTapModule`, `ScaffoldModule`, `BlinkModule` |
+| **VISUALS** | 48 | `PlayerEspModule`, `TargetEspModule` *(7 режимов Desire, GroupSetting)*, `ViewModelModule` *(+ ViewModelEditorScreen)*, `NameTagsModule`, `PopChamsModule`, `KillEffectModule` *(3D `Shatter / Dissolve / Soul / Ash` + `Hide Corpse`)*, `ItemEspModule`, `TracersModule`, `GlowEspModule`, `JumpCirclesModule` *(Desire Effect PostFX + 3D)*, `ParticlesModule`, `ChinaHatModule`, `HitBubblesModule`, `ArrowsModule`, `FullbrightModule`, `TrailsModule`, `CrosshairModule`, `SwingAnimationsModule` *(+ Bezier P1/P2 Editor)*, `CustomFontModule` *(MSDF)*, `ToggleSoundsModule`, `NoRenderModule`, `ZoomModule`, `PredictionsModule`, `AspectRatioModule`, `InterpolateF5Module`, `BlockOverlayModule`, `DamageTintModule`, `SeeInvisiblesModule`, `HandsModule`, `AmbienceModule` *(небо, время, туман, мокрые поверхности + Atmosphere 2.0 God Rays / 3D DDA / PostGrade + GroupSetting)*, `FreeCamModule`, `FreeLookModule`, `ObjectInfoModule`, `BlockESPModule`, `TntTimerModule`, `PotsTimerModule`, `FireworkESPModule`, `ShulkerPreviewModule`, `ItemPhysicsModule`, `MotionBlurModule`, `BetterTabModule`, `BetterInventoryModule`, `NoFovModule`, `NoBobModule`, `PotionFXModule`, `TotemEffectModule`, `HitFXModule`, `BetterChatModule` |
 | **OPTIMIZATION** | 5 | `LowFireModule`, `MemoryCleanerModule`, `EntityCullingModule`, `FrameSyncModule`, `VideoOptimizerModule` |
-| **OTHER** | 12 | `AssistModule` *(Bundle + Shulker)*, `AutoBuyModule`, `BotsModule`, `AutoAcceptModule`, `LockSlotModule`, `NoInteractModule`, `ServerRPSpoofModule`, `AuctionHelperModule`, `NameProtectModule`, `PanicModule`, `CaptureBypassModule` *(Win32 JNA)*, `DiscordRpcModule` *(Win32 Named Pipe)* |
+| **OTHER** | 21 | `AssistModule` *(Bundle + Shulker)*, `AutoBuyModule`, `BotsModule`, `AutoAcceptModule`, `LockSlotModule`, `NoInteractModule`, `ServerRPSpoofModule`, `AuctionHelperModule`, `NameProtectModule`, `PanicModule`, `CaptureBypassModule` *(Win32 JNA)*, `DiscordRpcModule` *(Win32 Named Pipe)*, `AutoRespawnModule`, `FastUseModule`, `NoRotateSetModule`, `AntiCheatDetectModule`, `FlagCheckModule`, `AutoDisableModule`, `AntiStaffModule`, `PingSpoofModule`, `PacketLoggerModule` |
 | **HUD** | 24 | `InterfaceModule`, `TargetHudModule`, `WatermarkHud`, `DynamicIslandHud` *(+ Music Mode & Karaoke)*, `ArrayListHud`, `StaffListHud`, `RadarHud`, `BpsGraphHud`, `TotemCounterHud`, `CoordinatesHud`, `NotificationsHud`, `KeystrokesHud`, `ArmorHud`, `PotionHud`, `CooldownsHud`, `BindsHud`, `InventoryHud`, `AutoBuyReportHud`, `ServerKeybindsHud`, `SchedulesHud`, `CustomHotbarHud`, `MediaPlayerHud`, `ProfilerHud`, `RotationDebugHud` |
 
 ---

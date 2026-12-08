@@ -20,7 +20,7 @@ layout(location = 4) in float LineWidth;
 
 layout(location = 0) out vec2 fragCoord;
 layout(location = 1) out vec4 vertColor;
-layout(location = 2) out vec3 rectParams;
+layout(location = 2) flat out vec3 rectParams;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);

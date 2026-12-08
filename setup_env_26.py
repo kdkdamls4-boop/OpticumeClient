@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -56,9 +57,8 @@ def _sha1_file(path):
 
 
 def _download_file(url, dest, sha1=None):
-    if os.path.exists(dest) and os.path.getsize(dest) > 0:
-        if not sha1 or _sha1_file(dest) == sha1:
-            return "cached"
+    if os.path.exists(dest) and os.path.getsize(dest) > 0 and (not sha1 or _sha1_file(dest) == sha1):
+        return "cached"
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     data = _fetch_bytes(url)
     if sha1:
@@ -76,10 +76,10 @@ def _is_javac_25(javac_path):
     if not javac_path or not os.path.exists(javac_path):
         return False
     try:
-        res = subprocess.run([javac_path, "-version"], capture_output=True, text=True, timeout=10)
+        res = subprocess.run([javac_path, "-version"], check=False, capture_output=True, text=True, timeout=10)
         out = (res.stdout + res.stderr).strip()
         return "javac 25" in out
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return False
 
 
@@ -107,7 +107,7 @@ def ensure_jdk_25():
             with urllib.request.urlopen(req, timeout=180) as resp, open(archive, "wb") as out:
                 shutil.copyfileobj(resp, out)
             break
-        except Exception as exc:
+        except (OSError, urllib.error.URLError) as exc:
             last_err = exc
             if os.path.exists(archive):
                 os.remove(archive)

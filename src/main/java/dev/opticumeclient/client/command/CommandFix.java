@@ -70,6 +70,33 @@ public final class CommandFix {
         RU_SYNONYMS.put("руки", new String[]{"viewmodel", "hands", "swinganimations"});
         RU_SYNONYMS.put("прицел", new String[]{"crosshair"});
         RU_SYNONYMS.put("зум", new String[]{"zoom"});
+        RU_SYNONYMS.put("крит", new String[]{"criticals"});
+        RU_SYNONYMS.put("фейклаг", new String[]{"fakelag"});
+        RU_SYNONYMS.put("лаг", new String[]{"fakelag", "blink", "pingspoof"});
+        RU_SYNONYMS.put("тикбейс", new String[]{"tickbase"});
+        RU_SYNONYMS.put("копь", new String[]{"spearkill"});
+        RU_SYNONYMS.put("киппринт", new String[]{"sprint", "keepsprint"});
+        RU_SYNONYMS.put("стрейф", new String[]{"targetstrafe", "strafe", "snaptap"});
+        RU_SYNONYMS.put("снаптап", new String[]{"snaptap"});
+        RU_SYNONYMS.put("скаффолд", new String[]{"scaffold"});
+        RU_SYNONYMS.put("строй", new String[]{"scaffold"});
+        RU_SYNONYMS.put("блинк", new String[]{"blink"});
+        RU_SYNONYMS.put("возрожд", new String[]{"autorespawn"});
+        RU_SYNONYMS.put("респавн", new String[]{"autorespawn"});
+        RU_SYNONYMS.put("фаст", new String[]{"fastuse", "fastexp", "fastplace", "fastbreak"});
+        RU_SYNONYMS.put("быстр", new String[]{"fastuse", "fastexp", "fastplace", "fastbreak"});
+        RU_SYNONYMS.put("ротат", new String[]{"norotateset"});
+        RU_SYNONYMS.put("фоф", new String[]{"nofov"});
+        RU_SYNONYMS.put("качан", new String[]{"nobob"});
+        RU_SYNONYMS.put("хит", new String[]{"hitfx", "hitbubbles"});
+        RU_SYNONYMS.put("чат", new String[]{"betterchat"});
+        RU_SYNONYMS.put("античит", new String[]{"anticheatdetect", "flagcheck", "autodisable"});
+        RU_SYNONYMS.put("флаг", new String[]{"flagcheck"});
+        RU_SYNONYMS.put("стафф", new String[]{"antistaff", "stafflist"});
+        RU_SYNONYMS.put("пинг", new String[]{"pingspoof"});
+        RU_SYNONYMS.put("пакет", new String[]{"packetlogger", "fakelag", "blink"});
+        RU_SYNONYMS.put("инвент", new String[]{"betterinventory", "inventoryhud", "itemscroller"});
+        RU_SYNONYMS.put("камер", new String[]{"interpolatef5", "freelook", "freecam"});
     }
 
     private CommandFix() {

@@ -19,6 +19,7 @@ public class Theme {
     private final String name;
     private final boolean preset;
     private String storageFileName;
+    private int revision = 0;
     private final Map<String, Integer> elements = new LinkedHashMap<>();
 
     public Theme(String name, int primaryColor, int secondaryColor, int backgroundColor, int cardColor, int textColor, int mutedTextColor) {
@@ -63,10 +64,17 @@ public class Theme {
         return v != null ? v : fallback;
     }
 
+    public int getRevision() {
+        return revision;
+    }
+
     public void setElementColor(String key, int argb) {
         if (preset || key == null) return;
         if (elements.containsKey(key)) {
-            elements.put(key, argb);
+            Integer prev = elements.put(key, argb);
+            if (prev == null || prev.intValue() != argb) {
+                revision++;
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import dev.opticumeclient.client.modules.optimization.FrameSyncModule;
 import dev.opticumeclient.client.modules.optimization.OptimizationCoordinator;
 import dev.opticumeclient.client.modules.visuals.KillEffectModule;
 import dev.opticumeclient.client.modules.visuals.NoRenderModule;
+import dev.opticumeclient.client.modules.visuals.PotionFXModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.particle.Particle;
@@ -32,6 +33,14 @@ public abstract class ParticleEngineMixin {
         NoRenderModule noRender = NoRenderModule.getInstance();
         if (noRender != null && noRender.isExplosions() && !KillEffectModule.isSpawningClientExplosion()) {
             if (type != null && (type.getType() == ParticleTypes.EXPLOSION || type.getType() == ParticleTypes.EXPLOSION_EMITTER)) {
+                cir.setReturnValue(null);
+                return;
+            }
+        }
+
+        if (type != null && (type.getType() == ParticleTypes.ENTITY_EFFECT)) {
+            PotionFXModule potionFx = PotionFXModule.getInstance();
+            if (potionFx != null && potionFx.shouldCullOwnParticle(x, y, z)) {
                 cir.setReturnValue(null);
                 return;
             }
