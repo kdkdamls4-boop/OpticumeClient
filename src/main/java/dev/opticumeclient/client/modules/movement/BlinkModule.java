@@ -14,6 +14,7 @@ import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -97,6 +98,9 @@ public class BlinkModule extends Module {
     }
 
     public boolean onOutgoingPacket(Connection conn, Packet<?> packet) {
+        if (packet instanceof ServerboundResourcePackPacket) {
+            return false;
+        }
         if (!isEnabled() || flushing.get() || mc.player == null || mc.level == null) {
             return false;
         }
@@ -120,7 +124,11 @@ public class BlinkModule extends Module {
                     }
                 } else {
                     flushAllLocked();
-                    setEnabled(false);
+                    if (mc != null && !mc.isSameThread()) {
+                        mc.execute(() -> setEnabled(false));
+                    } else {
+                        setEnabled(false);
+                    }
                     return true;
                 }
             }

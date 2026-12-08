@@ -1,6 +1,5 @@
 package dev.opticumeclient.mixin;
 
-import dev.opticumeclient.client.autobuy.AutoBuyEngine;
 import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.bots.BotSessionManager;
 import dev.opticumeclient.client.bots.IBotConnection;
@@ -27,7 +26,6 @@ import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
-import net.minecraft.network.protocol.game.ClientboundBundlePacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import org.spongepowered.asm.mixin.Mixin;
@@ -129,7 +127,7 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
         }
     }
 
-    @Inject(method = "genericsFtw", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "genericsFtw", at = @At("HEAD"))
     private static void opticume$onReceivePacket(Packet<?> packet, PacketListener listener, CallbackInfo ci) {
         Minecraft mc = Minecraft.getInstance();
         BotSessionManager bots = BotSessionManager.getInstance();
@@ -147,18 +145,6 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
         PacketLoggerModule logger = PacketLoggerModule.getInstance();
         if (logger != null && logger.isEnabled()) {
             logger.logIncoming(packet);
-        }
-
-        if (packet instanceof ClientboundBundlePacket bundlePacket) {
-            for (Packet<?> inner : bundlePacket.subPackets()) {
-                if (AutoBuyEngine.INSTANCE.onReceivePacket(inner)) {
-                    ci.cancel();
-                    return;
-                }
-            }
-        } else if (AutoBuyEngine.INSTANCE.onReceivePacket(packet)) {
-            ci.cancel();
-            return;
         }
     }
 

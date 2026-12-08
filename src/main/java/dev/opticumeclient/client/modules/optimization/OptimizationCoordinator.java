@@ -12,18 +12,23 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * Connects {@link EntityCullingModule} and {@link FrameSyncModule} cleanly without duplicating logic.
  */
 public final class OptimizationCoordinator {
-    private static volatile boolean worldEntityExtract = false;
+    private static final ThreadLocal<Integer> WORLD_ENTITY_EXTRACT_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static int particleThinCounter = 0;
 
     private OptimizationCoordinator() {
     }
 
     public static void setWorldEntityExtract(boolean active) {
-        worldEntityExtract = active;
+        int depth = WORLD_ENTITY_EXTRACT_DEPTH.get();
+        WORLD_ENTITY_EXTRACT_DEPTH.set(active ? depth + 1 : Math.max(0, depth - 1));
+    }
+
+    public static boolean isWorldEntityExtractActive() {
+        return WORLD_ENTITY_EXTRACT_DEPTH.get() > 0;
     }
 
     public static boolean isPoolingEntityStates() {
-        if (!worldEntityExtract) return false;
+        if (!isWorldEntityExtractActive()) return false;
         EntityCullingModule culling = EntityCullingModule.getInstance();
         return culling != null && culling.isRenderStatePoolEnabled();
     }

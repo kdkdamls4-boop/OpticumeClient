@@ -20,9 +20,6 @@ public abstract class ClientConfigurationPacketListenerMixin {
     )
     private PacketProcessor opticume$botPacketProcessor(Minecraft instance) {
         BotSession session = ((IBotListener) this).opticume$getBotSession();
-        if (session != null && session.getPacketProcessor() != null) {
-            return session.getPacketProcessor();
-        }
-        return instance.packetProcessor();
+        return BotSession.resolvePacketProcessor(session, instance);
     }
 }

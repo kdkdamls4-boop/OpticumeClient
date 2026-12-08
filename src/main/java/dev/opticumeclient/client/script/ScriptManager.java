@@ -457,10 +457,9 @@ public final class ScriptManager {
         }
         prevHurtTime = curHurt;
 
-        if (scripts.isEmpty()) return;
-
         List<LoadedScript> snapshot;
         synchronized (this) {
+            if (scripts.isEmpty()) return;
             snapshot = new ArrayList<>(scripts.values());
         }
         int depth = execDepth.get();
@@ -595,11 +594,10 @@ public final class ScriptManager {
     private void fireEventOnMainThread(TriggerType trigger, EventContext ctx) {
         if (PanicModule.isPanicActive()) return;
         ensureLoaded();
-        if (scripts.isEmpty()) return;
-
         Minecraft mc = Minecraft.getInstance();
         List<LoadedScript> snapshot;
         synchronized (this) {
+            if (scripts.isEmpty()) return;
             snapshot = new ArrayList<>(scripts.values());
         }
 

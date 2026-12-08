@@ -1,7 +1,9 @@
 package dev.opticumeclient.mixin;
 
+import dev.opticumeclient.client.autobuy.AutoBuyEngine;
 import dev.opticumeclient.client.bots.BotContext;
 import dev.opticumeclient.client.bots.BotSession;
+import dev.opticumeclient.client.bots.BotSessionManager;
 import dev.opticumeclient.client.bots.IBotListener;
 import dev.opticumeclient.client.command.CommandManager;
 import dev.opticumeclient.client.modules.ModuleManager;
@@ -27,11 +29,13 @@ import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.PacketListener;
 import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
+import net.minecraft.network.protocol.game.ClientboundPlayerChatPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
@@ -63,10 +67,7 @@ public abstract class ClientPacketListenerMixin {
         BotSession session = ((Object) this instanceof IBotListener botListener)
                 ? botListener.opticume$getBotSession()
                 : null;
-        if (session != null && session.getPacketProcessor() != null) {
-            return session.getPacketProcessor();
-        }
-        return instance.packetProcessor();
+        return BotSession.resolvePacketProcessor(session, instance);
     }
 
     @Redirect(
@@ -90,8 +91,20 @@ public abstract class ClientPacketListenerMixin {
             cancellable = true
     )
     private void opticume$botActionBar(ClientboundSetActionBarTextPacket packet, CallbackInfo ci) {
-        if (BotContext.isBackgroundContextActive() && BotContext.current() != null) {
-            BotContext.current().setActionBar(packet.text().getString());
+        if (BotContext.isBackgroundContextActive()) {
+            if (BotContext.current() != null && packet != null && packet.text() != null) {
+                BotContext.current().setActionBar(packet.text().getString());
+            }
+            ci.cancel();
+            return;
+        }
+        BotSession session = ((Object) this instanceof IBotListener botListener)
+                ? botListener.opticume$getBotSession()
+                : null;
+        if (session != null && BotSessionManager.getInstance().isBackground(session)) {
+            return;
+        }
+        if (packet != null && AutoBuyEngine.INSTANCE.onReceivePacket(packet)) {
             ci.cancel();
         }
     }
@@ -128,16 +141,22 @@ public abstract class ClientPacketListenerMixin {
 
     @Inject(
             method = "handleSystemChat",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER)
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER),
+            cancellable = true
     )
     private void opticume$onSystemChat(ClientboundSystemChatPacket packet, CallbackInfo ci) {
-        if (BotContext.isBackgroundContextActive() || packet == null || packet.overlay()) return;
+        if (BotContext.isBackgroundContextActive() || packet == null) return;
         BotSession session = ((Object) this instanceof IBotListener botListener)
                 ? botListener.opticume$getBotSession()
                 : null;
-        if (session != null && dev.opticumeclient.client.bots.BotSessionManager.getInstance().isBackground(session)) {
+        if (session != null && BotSessionManager.getInstance().isBackground(session)) {
             return;
         }
+        if (AutoBuyEngine.INSTANCE.onReceivePacket(packet)) {
+            ci.cancel();
+            return;
+        }
+        if (packet.overlay()) return;
         AutoAcceptModule autoAccept = AutoAcceptModule.getInstance();
         if (autoAccept != null && autoAccept.isEnabled() && packet.content() != null) {
             autoAccept.onIncomingChat(packet.content().getString());
@@ -146,6 +165,42 @@ public abstract class ClientPacketListenerMixin {
                 dev.opticumeclient.client.modules.visuals.ObjectInfoModule.getInstance();
         if (objInfo != null && objInfo.isEnabled() && packet.content() != null) {
             objInfo.onChatMessage(packet.content().getString());
+        }
+    }
+
+    @Inject(
+            method = "handleDisguisedChat",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER),
+            cancellable = true
+    )
+    private void opticume$onAutoBuyDisguisedChat(ClientboundDisguisedChatPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive() || packet == null) return;
+        BotSession session = ((Object) this instanceof IBotListener botListener)
+                ? botListener.opticume$getBotSession()
+                : null;
+        if (session != null && BotSessionManager.getInstance().isBackground(session)) {
+            return;
+        }
+        if (AutoBuyEngine.INSTANCE.onReceivePacket(packet)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(
+            method = "handlePlayerChat",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER),
+            cancellable = true
+    )
+    private void opticume$onAutoBuyPlayerChat(ClientboundPlayerChatPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive() || packet == null) return;
+        BotSession session = ((Object) this instanceof IBotListener botListener)
+                ? botListener.opticume$getBotSession()
+                : null;
+        if (session != null && BotSessionManager.getInstance().isBackground(session)) {
+            return;
+        }
+        if (AutoBuyEngine.INSTANCE.onReceivePacket(packet)) {
+            ci.cancel();
         }
     }
 
@@ -269,6 +324,9 @@ public abstract class ClientPacketListenerMixin {
             if (bt != null && bt.isEnabled()) {
                 bt.onSelfTeleport();
             }
+            if (packet != null) {
+                AutoBuyEngine.INSTANCE.onReceivePacket(packet);
+            }
         }
     }
 
@@ -319,6 +377,9 @@ public abstract class ClientPacketListenerMixin {
         FlagCheckModule fc = FlagCheckModule.getInstance();
         if (fc != null) fc.onWorldReset();
         AutoDisableModule.onWorldChange();
+        if (packet != null) {
+            AutoBuyEngine.INSTANCE.onReceivePacket(packet);
+        }
     }
 
     @Inject(

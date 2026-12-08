@@ -206,6 +206,7 @@ public class OpticumeAuraModule extends Module {
 
         if (mc.gameMode != null) {
             int originalSlot = mc.player.getInventory().getSelectedSlot();
+            boolean swappedToAxe = false;
 
             // Shield breaker: switch to axe if target is blocking with shield
             if (shieldBreaker.isEnabled() && target.isBlocking()) {
@@ -215,6 +216,7 @@ public class OpticumeAuraModule extends Module {
                     if (mc.player.connection != null) {
                         mc.player.connection.send(new ServerboundSetCarriedItemPacket(axeSlot));
                     }
+                    swappedToAxe = true;
                 }
             }
 
@@ -231,7 +233,7 @@ public class OpticumeAuraModule extends Module {
             aimSession.onHitLanded(target);
 
             // Restore slot back if we swapped to axe
-            if (shieldBreaker.isEnabled() && target.isBlocking() && originalSlot != mc.player.getInventory().getSelectedSlot()) {
+            if (swappedToAxe && originalSlot != mc.player.getInventory().getSelectedSlot()) {
                 mc.player.getInventory().setSelectedSlot(originalSlot);
                 if (mc.player.connection != null) {
                     mc.player.connection.send(new ServerboundSetCarriedItemPacket(originalSlot));

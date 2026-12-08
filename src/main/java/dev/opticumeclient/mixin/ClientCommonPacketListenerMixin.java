@@ -40,10 +40,7 @@ public abstract class ClientCommonPacketListenerMixin implements IBotListener {
     )
     private PacketProcessor opticume$botPacketProcessor(Minecraft instance) {
         BotSession session = opticume$getBotSession();
-        if (session != null && session.getPacketProcessor() != null) {
-            return session.getPacketProcessor();
-        }
-        return instance.packetProcessor();
+        return BotSession.resolvePacketProcessor(session, instance);
     }
 
     @Inject(method = "onDisconnect", at = @At("HEAD"), cancellable = true)
@@ -69,7 +66,11 @@ public abstract class ClientCommonPacketListenerMixin implements IBotListener {
         ci.cancel();
     }
 
-    @Inject(method = "handleResourcePackPush", at = @At("HEAD"), cancellable = true)
+    @Inject(
+            method = "handleResourcePackPush",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER),
+            cancellable = true
+    )
     private void opticume$botResourcePack(ClientboundResourcePackPushPacket packet, CallbackInfo ci) {
         BotSession session = opticume$getBotSession();
         boolean isMain = (session == null || session == BotSessionManager.getInstance().getMainSession());

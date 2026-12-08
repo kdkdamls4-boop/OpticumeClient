@@ -35,7 +35,34 @@ public class BotSession {
     private ClientLevel world;
     private MultiPlayerGameMode interactionManager;
     private Screen screen;
-    private PacketProcessor packetProcessor;
+    private volatile PacketProcessor packetProcessor;
+
+    private static final PacketProcessor CLOSED_BOT_PROCESSOR = createClosedProcessor();
+
+    private static PacketProcessor createClosedProcessor() {
+        PacketProcessor p = new PacketProcessor(new Thread("opticume-closed-bot"));
+        p.close();
+        return p;
+    }
+
+    public static PacketProcessor getClosedProcessor() {
+        return CLOSED_BOT_PROCESSOR;
+    }
+
+    public static PacketProcessor resolvePacketProcessor(BotSession session, Minecraft instance) {
+        if (session == null) {
+            return instance != null ? instance.packetProcessor() : null;
+        }
+        PacketProcessor pp = session.getPacketProcessor();
+        if (pp != null) {
+            return pp;
+        }
+        if (session == BotSessionManager.getInstance().getMainSession()) {
+            return instance != null ? instance.packetProcessor() : null;
+        }
+        // Background bot is closing/closed: never leak its packets to the main Minecraft PacketProcessor
+        return CLOSED_BOT_PROCESSOR;
+    }
 
     private final Deque<String> chatLog = new ArrayDeque<>();
 
@@ -343,8 +370,9 @@ public class BotSession {
     }
 
     public void cleanup() {
-        if (this.packetProcessor != null) {
-            this.packetProcessor.close();
+        PacketProcessor pp = this.packetProcessor;
+        if (pp != null) {
+            pp.close();
             this.packetProcessor = null;
         }
         this.player = null;

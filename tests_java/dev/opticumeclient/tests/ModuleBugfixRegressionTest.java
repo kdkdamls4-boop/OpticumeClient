@@ -1,5 +1,6 @@
 package dev.opticumeclient.tests;
 
+import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.combat.RotationManager;
 import dev.opticumeclient.client.hud.HudAlertBus;
 import dev.opticumeclient.client.hud.HudManager;
@@ -8,6 +9,7 @@ import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.modules.combat.BackTrackModule;
 import dev.opticumeclient.client.modules.combat.FakeLagModule;
 import dev.opticumeclient.client.modules.movement.BlinkModule;
+import dev.opticumeclient.client.modules.optimization.OptimizationCoordinator;
 import dev.opticumeclient.client.modules.other.AntiCheatDetectModule;
 import dev.opticumeclient.client.modules.other.AntiStaffModule;
 import dev.opticumeclient.client.modules.other.FastUseModule;
@@ -16,9 +18,12 @@ import dev.opticumeclient.client.modules.other.PacketLoggerModule;
 import dev.opticumeclient.client.modules.other.PingSpoofModule;
 import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
 import dev.opticumeclient.client.modules.visuals.NoFovModule;
+import net.minecraft.network.PacketProcessor;
+import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -202,6 +207,39 @@ public final class ModuleBugfixRegressionTest {
             backTrack.onDisconnect();
             pingSpoof.onDisconnect();
             TestSupport.assertEquals("0", blink.getDisplaySuffix(), "Blink queue empty after disconnect");
+        });
+
+        TestSupport.test("BotSession closed PacketProcessor never leaks to main Minecraft processor", () -> {
+            BotSession bgSession = new BotSession("bg-bot");
+            bgSession.cleanup();
+            PacketProcessor resolved = BotSession.resolvePacketProcessor(bgSession, null);
+            TestSupport.assertNotNull(resolved, "closed background bot resolves to non-null closed processor");
+            TestSupport.assertTrue(resolved == BotSession.getClosedProcessor(), "must return CLOSED_BOT_PROCESSOR");
+            TestSupport.assertFalse(resolved.isSameThread(), "closed processor never runs on caller thread");
+        });
+
+        TestSupport.test("OptimizationCoordinator tracks nested entity extract depth safely", () -> {
+            TestSupport.assertFalse(OptimizationCoordinator.isWorldEntityExtractActive(), "initially inactive");
+            OptimizationCoordinator.setWorldEntityExtract(true);
+            TestSupport.assertTrue(OptimizationCoordinator.isWorldEntityExtractActive(), "depth 1 active");
+            OptimizationCoordinator.setWorldEntityExtract(true);
+            TestSupport.assertTrue(OptimizationCoordinator.isWorldEntityExtractActive(), "depth 2 active");
+            OptimizationCoordinator.setWorldEntityExtract(false);
+            TestSupport.assertTrue(OptimizationCoordinator.isWorldEntityExtractActive(), "still active after inner exit (depth 1)");
+            OptimizationCoordinator.setWorldEntityExtract(false);
+            TestSupport.assertFalse(OptimizationCoordinator.isWorldEntityExtractActive(), "inactive after outer exit (depth 0)");
+            OptimizationCoordinator.setWorldEntityExtract(false);
+            TestSupport.assertFalse(OptimizationCoordinator.isWorldEntityExtractActive(), "extra false does not underflow");
+            OptimizationCoordinator.setWorldEntityExtract(true);
+            TestSupport.assertTrue(OptimizationCoordinator.isWorldEntityExtractActive(), "next true reactivates immediately");
+            OptimizationCoordinator.setWorldEntityExtract(false);
+        });
+
+        TestSupport.test("BlinkModule never intercepts ServerboundResourcePackPacket", () -> {
+            BlinkModule blink = new BlinkModule();
+            ServerboundResourcePackPacket rp = new ServerboundResourcePackPacket(
+                    UUID.randomUUID(), ServerboundResourcePackPacket.Action.ACCEPTED);
+            TestSupport.assertFalse(blink.onOutgoingPacket(null, rp), "resource pack packet must bypass Blink");
         });
     }
 }
