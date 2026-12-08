@@ -18,6 +18,7 @@ import net.minecraft.client.Minecraft;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
@@ -282,20 +283,29 @@ public final class DiscordRpcService {
             pb.environment().put("OPTICUME_PIPE_EXE", exePath);
             pb.redirectErrorStream(true);
             proc = pb.start();
-            String output = "";
-            try (BufferedReader br = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = br.readLine()) != null) {
-                    if ("VALID_DISCORD".equals(line.trim())) {
-                        output = "VALID_DISCORD";
+            final Process startedProc = proc;
+            final StringBuilder output = new StringBuilder();
+            Thread reader = new Thread(() -> {
+                try (BufferedReader br = new BufferedReader(
+                        new InputStreamReader(startedProc.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        if ("VALID_DISCORD".equals(line.trim())) {
+                            output.setLength(0);
+                            output.append("VALID_DISCORD");
+                        }
                     }
+                } catch (IOException ignored) {
                 }
-            }
+            }, "Opticume-DiscordAuth-Reader");
+            reader.setDaemon(true);
+            reader.start();
             if (!proc.waitFor(4, TimeUnit.SECONDS)) {
                 proc.destroyForcibly();
                 return false;
             }
-            return proc.exitValue() == 0 && "VALID_DISCORD".equals(output);
+            reader.join(500);
+            return proc.exitValue() == 0 && "VALID_DISCORD".contentEquals(output);
         } catch (Throwable ignored) {
             return false;
         } finally {

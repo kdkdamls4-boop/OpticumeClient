@@ -329,9 +329,9 @@ public final class CommandDataStore {
                 for (JsonElement el : root.getAsJsonArray("macros")) {
                     if (!el.isJsonObject()) continue;
                     JsonObject obj = el.getAsJsonObject();
-                    int keyCode = obj.has("keyCode") ? obj.get("keyCode").getAsInt() : 0;
-                    String keyName = obj.has("keyName") ? obj.get("keyName").getAsString() : "";
-                    String message = obj.has("message") ? obj.get("message").getAsString() : "";
+                    int keyCode = getJsonInt(obj, "keyCode", 0);
+                    String keyName = getJsonString(obj, "keyName", "");
+                    String message = getJsonString(obj, "message", "");
                     if (keyCode > 0 && !message.isBlank()) {
                         tmpMacros.put(keyCode, new MacroEntry(keyCode, keyName, message));
                     }
@@ -351,12 +351,12 @@ public final class CommandDataStore {
                 for (JsonElement el : root.getAsJsonArray("waypoints")) {
                     if (!el.isJsonObject()) continue;
                     JsonObject obj = el.getAsJsonObject();
-                    String name = obj.has("name") ? obj.get("name").getAsString() : "";
+                    String name = getJsonString(obj, "name", "");
                     if (!name.isBlank()) {
-                        int x = obj.has("x") ? obj.get("x").getAsInt() : 0;
-                        int y = obj.has("y") ? obj.get("y").getAsInt() : 64;
-                        int z = obj.has("z") ? obj.get("z").getAsInt() : 0;
-                        int color = obj.has("color") ? obj.get("color").getAsInt() : 0xFF38BDF8;
+                        int x = getJsonInt(obj, "x", 0);
+                        int y = getJsonInt(obj, "y", 64);
+                        int z = getJsonInt(obj, "z", 0);
+                        int color = getJsonInt(obj, "color", 0xFF38BDF8);
                         tmpWaypoints.put(name.trim().toLowerCase(Locale.ROOT), new WaypointEntry(name.trim(), x, y, z, color));
                     }
                 }
@@ -430,6 +430,28 @@ public final class CommandDataStore {
             AtomicFileWriter.writeUtf8(storeFile, writer -> GSON.toJson(root, writer));
         } catch (Throwable t) {
             System.err.println("[OpticumeClient] Failed to save commands.json: " + t.getMessage());
+        }
+    }
+
+    private static int getJsonInt(JsonObject obj, String key, int fallback) {
+        if (obj == null || !obj.has(key)) return fallback;
+        JsonElement el = obj.get(key);
+        if (el == null || !el.isJsonPrimitive()) return fallback;
+        try {
+            return el.getAsInt();
+        } catch (Exception ignored) {
+            return fallback;
+        }
+    }
+
+    private static String getJsonString(JsonObject obj, String key, String fallback) {
+        if (obj == null || !obj.has(key)) return fallback;
+        JsonElement el = obj.get(key);
+        if (el == null || !el.isJsonPrimitive()) return fallback;
+        try {
+            return el.getAsString();
+        } catch (Exception ignored) {
+            return fallback;
         }
     }
 }

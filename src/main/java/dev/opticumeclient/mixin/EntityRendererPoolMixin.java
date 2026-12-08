@@ -38,8 +38,7 @@ public abstract class EntityRendererPoolMixin<T extends Entity, S extends Entity
 
     @Inject(
             method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V",
-            at = @At("HEAD"),
-            cancellable = true
+            at = @At("RETURN")
     )
     private void opticume$cullFarNameTags(T entity, S state, float partialTick, double nameRange, double scoreRange, CallbackInfo ci) {
         if (!OptimizationCoordinator.shouldCullNameTag(entity)) {
@@ -48,6 +47,5 @@ public abstract class EntityRendererPoolMixin<T extends Entity, S extends Entity
         state.nameTag = null;
         state.scoreText = null;
         state.nameTagAttachment = null;
-        ci.cancel();
     }
 }

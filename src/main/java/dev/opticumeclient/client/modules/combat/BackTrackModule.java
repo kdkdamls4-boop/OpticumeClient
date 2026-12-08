@@ -121,6 +121,9 @@ public class BackTrackModule extends Module {
 
         if (trackedEntityId == -1) return false;
         if (onlyDuringCombat.isEnabled() && System.currentTimeMillis() - lastCombatMs > 3000L) {
+            flushAll();
+            trackedEntityId = -1;
+            realServerPos = null;
             return false;
         }
 

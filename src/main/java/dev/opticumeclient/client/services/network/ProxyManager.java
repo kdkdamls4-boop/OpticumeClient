@@ -732,8 +732,11 @@ public final class ProxyManager {
                 super.channelRead(ctx, msg);
                 return;
             }
-            rxAccum.writeBytes(buf);
-            buf.release();
+            try {
+                rxAccum.writeBytes(buf);
+            } finally {
+                buf.release();
+            }
 
             try {
                 if (proxy.type() == ProxyType.SOCKS5) {
@@ -869,12 +872,17 @@ public final class ProxyManager {
                 ctx.write(pw.msg(), pw.promise());
             }
             ctx.flush();
-            if (rxAccum.isReadable()) {
-                ByteBuf leftover = rxAccum.readRetainedSlice(rxAccum.readableBytes());
-                super.channelRead(ctx, leftover);
-            }
+            ByteBuf leftover = rxAccum.isReadable() ? rxAccum.readRetainedSlice(rxAccum.readableBytes()) : null;
             releaseRxOnce();
-            ctx.pipeline().remove(this);
+            try {
+                if (leftover != null) {
+                    super.channelRead(ctx, leftover);
+                }
+            } finally {
+                if (ctx.pipeline().context(this) != null) {
+                    ctx.pipeline().remove(this);
+                }
+            }
         }
 
         private void releaseRxOnce() {
@@ -920,6 +928,17 @@ public final class ProxyManager {
                 releaseRxOnce();
             }
             super.channelInactive(ctx);
+        }
+
+        @Override
+        public void handlerRemoved(ChannelHandlerContext ctx) throws Exception {
+            if (state != State.CONNECTED && state != State.FAILED) {
+                state = State.FAILED;
+                cleanupPendingWritesAndRx(new ClosedChannelException());
+            } else {
+                releaseRxOnce();
+            }
+            super.handlerRemoved(ctx);
         }
     }
 }

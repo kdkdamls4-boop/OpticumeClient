@@ -478,14 +478,15 @@ public class Render2DHelper {
     public static void drawTextureFloat(GuiGraphicsExtractor context, Identifier texture, float x, float y, float width, float height, int color) {
         if (context == null || texture == null || width <= 0.1f || height <= 0.1f) return;
         final int texVirtual = 128;
+        Matrix3x2fStack pose = context.pose();
+        pose.pushMatrix();
         try {
-            Matrix3x2fStack pose = context.pose();
-            pose.pushMatrix();
             pose.translate(x, y);
             pose.scale(width / texVirtual, height / texVirtual);
             context.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0.0f, 0.0f, texVirtual, texVirtual, texVirtual, texVirtual, color);
-            pose.popMatrix();
         } catch (Throwable ignored) {
+        } finally {
+            pose.popMatrix();
         }
     }
 
@@ -529,14 +530,15 @@ public class Render2DHelper {
         final int virtualRegion = 256;
         int fullW = Math.max(1, Math.round(virtualRegion / safeUw));
         int fullH = Math.max(1, Math.round(virtualRegion / safeUh));
+        Matrix3x2fStack pose = context.pose();
+        pose.pushMatrix();
         try {
-            Matrix3x2fStack pose = context.pose();
-            pose.pushMatrix();
             pose.translate(x, y);
             pose.scale(width / virtualRegion, height / virtualRegion);
             context.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, u * fullW, v * fullH, virtualRegion, virtualRegion, fullW, fullH, color);
-            pose.popMatrix();
         } catch (Throwable ignored) {
+        } finally {
+            pose.popMatrix();
         }
     }
 

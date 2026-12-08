@@ -130,6 +130,10 @@ public class OpticumeClient implements ClientModInitializer {
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             if (isBackgroundOrBotConnection(handler)) return;
+            BotSessionManager.getInstance().onMainSessionDisconnect();
+            AutoBuyEngine.INSTANCE.resetRuntimeState();
+            AnarchyReconnectService.getInstance().stopQuietly();
+            dev.opticumeclient.client.command.FakePlayerManager.getInstance().remove();
             String restored = ServerAutoConfigManager.getInstance().onServerDisconnect();
             if (restored != null) {
                 ChatUtils.sendClientMessage("§7[AutoConfig] §fВосстановлен конфиг §b" + restored);
@@ -160,6 +164,7 @@ public class OpticumeClient implements ClientModInitializer {
         // Register client pre-tick event before LocalPlayer.applyInput() / aiStep() / sendPosition()
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             if (client.player == null || client.level == null) {
+                dev.opticumeclient.client.command.FakePlayerManager.getInstance().onTick();
                 if (lastTickPlayer != null) {
                     RotationManager.getInstance().reset();
                     lastTickPlayer = null;
@@ -191,6 +196,7 @@ public class OpticumeClient implements ClientModInitializer {
                 }
             }
             if (client.player == null || client.level == null) {
+                dev.opticumeclient.client.command.FakePlayerManager.getInstance().onTick();
                 if (lastTickPlayer != null) {
                     RotationManager.getInstance().reset();
                     lastTickPlayer = null;

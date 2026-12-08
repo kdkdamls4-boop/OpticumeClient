@@ -487,32 +487,36 @@ public final class TargetEspLightning {
     }
 
     private static void drawMesh(MeshData mesh, RenderPipeline pipeline, Matrix4f mvp, int screenWidth, int screenHeight, GpuTextureView colorView, GpuTextureView depthView, boolean clearColor) {
-        if (mesh != null && colorView != null) {
-            try (mesh) {
-                ByteBuffer vb = mesh.vertexBuffer();
-                int bytes = vb.remaining();
-                if (bytes <= 0) {
-                    return;
-                }
-                ensureVertexBuffer(bytes);
-                CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-                encoder.writeToBuffer(vertexBuffer.slice(0L, bytes), vb);
-                GpuBufferSlice uboSlice = lineUniforms.writeData(new LineUniformData(mvp, screenWidth, screenHeight));
-                try (RenderPass pass = encoder.createRenderPass(
-                        () -> "OpticumeClient TargetESP lightning",
-                        colorView,
-                        clearColor ? Optional.of(new Vector4f(0.0F)) : Optional.empty(),
-                        depthView,
-                        OptionalDouble.empty()
-                )) {
-                    pass.setPipeline(PipelineBuilder.compile(pipeline));
-                    pass.setUniform("LightningLine", uboSlice);
-                    pass.setVertexBuffer(0, vertexBuffer.slice());
-                    DrawState state = mesh.drawState();
-                    AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(state.primitiveTopology());
-                    pass.setIndexBuffer(seq.getBuffer(state.indexCount()), seq.type());
-                    pass.drawIndexed(state.indexCount(), 1, 0, 0, 0);
-                }
+        if (mesh == null) {
+            return;
+        }
+        try (mesh) {
+            if (colorView == null) {
+                return;
+            }
+            ByteBuffer vb = mesh.vertexBuffer();
+            int bytes = vb.remaining();
+            if (bytes <= 0) {
+                return;
+            }
+            ensureVertexBuffer(bytes);
+            CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
+            encoder.writeToBuffer(vertexBuffer.slice(0L, bytes), vb);
+            GpuBufferSlice uboSlice = lineUniforms.writeData(new LineUniformData(mvp, screenWidth, screenHeight));
+            try (RenderPass pass = encoder.createRenderPass(
+                    () -> "OpticumeClient TargetESP lightning",
+                    colorView,
+                    clearColor ? Optional.of(new Vector4f(0.0F)) : Optional.empty(),
+                    depthView,
+                    OptionalDouble.empty()
+            )) {
+                pass.setPipeline(PipelineBuilder.compile(pipeline));
+                pass.setUniform("LightningLine", uboSlice);
+                pass.setVertexBuffer(0, vertexBuffer.slice());
+                DrawState state = mesh.drawState();
+                AutoStorageIndexBuffer seq = RenderSystem.getSequentialBuffer(state.primitiveTopology());
+                pass.setIndexBuffer(seq.getBuffer(state.indexCount()), seq.type());
+                pass.drawIndexed(state.indexCount(), 1, 0, 0, 0);
             }
         }
     }

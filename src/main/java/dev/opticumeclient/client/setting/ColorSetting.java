@@ -4,6 +4,7 @@ import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.ThemeManager;
 
 public class ColorSetting extends Setting<Integer> {
+    private final boolean defaultThemeSync;
     private boolean themeSync;
     private boolean rainbow;
     private float hue;
@@ -16,6 +17,7 @@ public class ColorSetting extends Setting<Integer> {
 
     public ColorSetting(String name, String description, int defaultRgba, boolean defaultThemeSync) {
         super(name, description, defaultRgba);
+        this.defaultThemeSync = defaultThemeSync;
         this.themeSync = defaultThemeSync;
         this.rainbow = false;
         syncHsbFromInt(defaultRgba);
@@ -35,6 +37,14 @@ public class ColorSetting extends Setting<Integer> {
         if (value == null) return;
         super.setValue(value);
         syncHsbFromInt(value);
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        this.themeSync = defaultThemeSync;
+        this.rainbow = false;
+        syncHsbFromInt(getDefaultValue());
     }
 
     public void setFromHsb(float h, float s, float b, int alpha) {

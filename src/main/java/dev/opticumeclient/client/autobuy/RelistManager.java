@@ -30,6 +30,15 @@ public class RelistManager {
         this.triggered = true;
     }
 
+    public synchronized void stop() {
+        this.triggered = false;
+        this.state = State.IDLE;
+        this.tickDelay = 0;
+        this.waitTimeout = 0;
+        this.collectedCount = 0;
+        this.emptyChecksCount = 0;
+    }
+
     public boolean isActive() {
         return this.state != State.IDLE;
     }
@@ -39,8 +48,8 @@ public class RelistManager {
     }
 
     public synchronized void tick() {
-        if (mc.player == null || mc.gameMode == null) {
-            this.state = State.IDLE;
+        if (mc.player == null || mc.gameMode == null || mc.player.connection == null) {
+            this.stop();
             return;
         }
         if (this.tickDelay > 0) {

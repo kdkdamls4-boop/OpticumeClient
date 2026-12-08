@@ -253,6 +253,10 @@ public class BotSession {
     }
 
     void bindMain(Connection connection, ClientPacketListener handler) {
+        PacketProcessor old = this.packetProcessor;
+        if (old != null) {
+            old.close();
+        }
         this.connection = connection;
         this.networkHandler = handler;
         this.packetProcessor = new PacketProcessor(Minecraft.getInstance().getRunningThread());

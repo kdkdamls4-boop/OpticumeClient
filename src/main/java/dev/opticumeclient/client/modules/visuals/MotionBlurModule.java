@@ -43,5 +43,6 @@ public class MotionBlurModule extends Module {
     public void onDisable() {
         super.onDisable();
         MotionBlurRenderer.getInstance().reset();
+        MotionBlurRenderer.getInstance().releaseGpuResources();
     }
 }

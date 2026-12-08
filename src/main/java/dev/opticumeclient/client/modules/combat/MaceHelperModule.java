@@ -43,6 +43,7 @@ public class MaceHelperModule extends Module {
 
     private int cooldownTicks = 0;
     private int windCooldownTicks = 0;
+    private boolean inAutoAttack = false;
     private boolean pendingWindCombo = false;
     private int pendingWindSlot = -1;
     private LivingEntity pendingSmashTarget = null;
@@ -185,7 +186,12 @@ public class MaceHelperModule extends Module {
                     sendMaceKillFallPackets(maceKillFallHeight.getValue());
                 }
 
-                mc.gameMode.attack(mc.player, pendingSmashTarget);
+                inAutoAttack = true;
+                try {
+                    mc.gameMode.attack(mc.player, pendingSmashTarget);
+                } finally {
+                    inAutoAttack = false;
+                }
                 mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
 
                 if (swapBack.isEnabled() && prevSlot != pendingMaceSlot) {
@@ -203,7 +209,7 @@ public class MaceHelperModule extends Module {
     }
 
     public void onManualAttack(Player player, Entity target) {
-        if (!isEnabled() || !mode.is("MaceKill") || player == null || mc.player != player || !(target instanceof LivingEntity)) {
+        if (inAutoAttack || !isEnabled() || !mode.is("MaceKill") || player == null || mc.player != player || !(target instanceof LivingEntity)) {
             return;
         }
         if (!player.getMainHandItem().is(Items.MACE) || !player.onGround() || mc.level == null || mc.player.connection == null) {

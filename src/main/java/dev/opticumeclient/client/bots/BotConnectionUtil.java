@@ -29,6 +29,7 @@ public final class BotConnectionUtil {
         final Minecraft client = Minecraft.getInstance();
 
         Thread thread = new Thread(() -> {
+            Connection connection = null;
             try {
                 ServerAddress address = ServerAddress.parseString(serverAddress);
                 Optional<InetSocketAddress> resolved = ServerNameResolver.DEFAULT.resolveAddress(address)
@@ -39,7 +40,7 @@ public final class BotConnectionUtil {
                 }
                 InetSocketAddress inet = resolved.get();
 
-                Connection connection = new Connection(PacketFlow.CLIENTBOUND);
+                connection = new Connection(PacketFlow.CLIENTBOUND);
                 ((IBotConnection) (Object) connection).opticume$setBotSession(session);
 
                 ChannelFuture future = Connection.connect(
@@ -49,9 +50,12 @@ public final class BotConnectionUtil {
                 );
                 future.syncUninterruptibly();
 
-                if (session.getState() != SessionState.CONNECTING) {
-                    connection.disconnect(Component.literal("Cancelled"));
-                    return;
+                synchronized (session) {
+                    if (session.getState() != SessionState.CONNECTING) {
+                        connection.disconnect(Component.literal("Cancelled"));
+                        return;
+                    }
+                    session.setConnection(connection);
                 }
 
                 GameProfile profile = createOfflineProfile(session.getName());
@@ -80,8 +84,16 @@ public final class BotConnectionUtil {
                         false
                 );
                 connection.send(new ServerboundHelloPacket(profile.name(), profile.id()));
-                session.setConnection(connection);
             } catch (Exception e) {
+                if (connection != null) {
+                    try {
+                        if (connection.isConnected()) {
+                            connection.disconnect(Component.literal("Error"));
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    session.setConnection(null);
+                }
                 fail(session, "Ошибка подключения: " + e.getMessage());
             }
         }, "Opticume-Bot-Connector-" + session.getName());

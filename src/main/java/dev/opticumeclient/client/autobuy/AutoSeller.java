@@ -92,7 +92,12 @@ public class AutoSeller {
     }
 
     public synchronized void tick() {
-        if (mc.player == null) return;
+        if (mc.player == null || mc.player.connection == null) {
+            if (this.state != State.IDLE) {
+                this.stop();
+            }
+            return;
+        }
         if (this.tickDelay > 0) {
             this.tickDelay--;
             return;
@@ -243,6 +248,7 @@ public class AutoSeller {
     }
 
     private void setHeldSlot(int slot) {
+        if (mc.player == null || mc.player.connection == null || slot < 0 || slot > 8) return;
         mc.player.getInventory().setSelectedSlot(slot);
         mc.player.connection.send(new ServerboundSetCarriedItemPacket(slot));
     }

@@ -10,8 +10,19 @@ public class MultiBoxSetting extends Setting<Set<String>> {
     private final List<String> options;
 
     public MultiBoxSetting(String name, String description, String[] allOptions, String... defaultEnabled) {
-        super(name, description, new LinkedHashSet<>(Arrays.asList(defaultEnabled)));
+        super(name, description, Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(defaultEnabled))));
+        super.setValue(new LinkedHashSet<>(Arrays.asList(defaultEnabled)));
         this.options = Collections.unmodifiableList(Arrays.asList(allOptions));
+    }
+
+    @Override
+    public void setValue(Set<String> value) {
+        super.setValue(value == null ? new LinkedHashSet<>() : new LinkedHashSet<>(value));
+    }
+
+    @Override
+    public void reset() {
+        super.setValue(new LinkedHashSet<>(getDefaultValue()));
     }
 
     public List<String> getOptions() {

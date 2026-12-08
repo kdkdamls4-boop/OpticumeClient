@@ -155,13 +155,16 @@ public class MediaPlayerHud extends Module {
         String[] glyphs = {"<", playing ? "||" : ">", ">"};
         float mx = interactive ? (float) mc.mouseHandler.getScaledXPos(mc.getWindow()) : -100.0f;
         float my = interactive ? (float) mc.mouseHandler.getScaledYPos(mc.getWindow()) : -100.0f;
+        float sc = Math.max(0.1f, dragWidget.getScale());
+        float lmx = interactive ? dragWidget.getX() + (mx - dragWidget.getX()) / sc : -100.0f;
+        float lmy = interactive ? dragWidget.getY() + (my - dragWidget.getY()) / sc : -100.0f;
         boolean lmb = interactive && mc.mouseHandler.isLeftPressed();
         boolean clickEdge = lmb && !wasMouseDown;
         wasMouseDown = lmb;
 
         for (int i = 0; i < 3; i++) {
             float bx = x + i * 13.0f;
-            boolean hov = interactive && mx >= bx && mx <= bx + 11.0f && my >= y && my <= y + 11.0f;
+            boolean hov = interactive && lmx >= bx && lmx <= bx + 11.0f && lmy >= y && lmy <= y + 11.0f;
             int bg = hov ? ColorUtils.withAlpha(accent, 90) : 0x26FFFFFF;
             Render2DHelper.drawRoundedRectFloat(context, bx, y, 11.0f, 11.0f, 3.0f, bg);
             Render2DHelper.drawCenteredText(context, glyphs[i], bx + 5.5f, y + 2.2f,

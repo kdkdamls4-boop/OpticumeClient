@@ -136,10 +136,8 @@ public final class CommandManager {
         if (raw.isEmpty()) return null;
         int spaceIdx = raw.indexOf(' ');
         String head = (spaceIdx > 0 ? raw.substring(0, spaceIdx) : raw).toLowerCase(java.util.Locale.ROOT);
-        for (ClientCommand cmd : commands) {
-            if (cmd.getName().equalsIgnoreCase(head)) {
-                return translated;
-            }
+        if (matchesCommandOrAlias(head)) {
+            return translated;
         }
         return null;
     }
@@ -149,13 +147,32 @@ public final class CommandManager {
         int spaceIdx = raw.indexOf(' ');
         String first = spaceIdx > 0 ? raw.substring(0, spaceIdx) : raw;
         String translatedFirst = CommandFix.translateRuToEn(first);
-        if (!translatedFirst.equals(first)) {
-            for (ClientCommand cmd : commands) {
-                if (cmd.getName().equalsIgnoreCase(translatedFirst)) {
-                    return CommandFix.translateRuToEn(raw);
+        if (!translatedFirst.equals(first) && matchesCommandOrAlias(translatedFirst)) {
+            return CommandFix.translateRuToEn(raw);
+        }
+        return raw;
+    }
+
+    public boolean matchesCommandOrAlias(String candidate) {
+        if (candidate == null || candidate.isEmpty()) return false;
+        for (ClientCommand cmd : commands) {
+            if (cmd.getName().equalsIgnoreCase(candidate)) {
+                return true;
+            }
+            for (String alias : cmd.getAliases()) {
+                if (alias != null && alias.equalsIgnoreCase(candidate)) {
+                    return true;
                 }
             }
         }
-        return raw;
+        return false;
+    }
+
+    public String fixPrefixLayoutForTest(String message, String pfx) {
+        return fixPrefixLayout(message, pfx);
+    }
+
+    public String maybeTranslateCommandKeywordForTest(String raw) {
+        return maybeTranslateCommandKeyword(raw);
     }
 }

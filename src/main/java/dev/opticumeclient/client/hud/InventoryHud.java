@@ -52,15 +52,18 @@ public class InventoryHud extends Module {
         float w = pad * 2.0f + 9 * cell + 8 * gap;
         float h = headerH + pad + 3 * cell + 2 * gap;
 
+        dragWidget.setBounds(w, h);
+        float scaledW = dragWidget.getScaledWidth();
+        float scaledH = dragWidget.getScaledHeight();
+
         float screenW = mc.getWindow() != null ? mc.getWindow().getGuiScaledWidth() : 960.0f;
         float screenH = mc.getWindow() != null ? mc.getWindow().getGuiScaledHeight() : 540.0f;
-        float clampedX = Math.max(4.0f, Math.min(Math.max(4.0f, screenW - w - 4.0f), posX.getFloatValue()));
-        float clampedY = Math.max(4.0f, Math.min(Math.max(4.0f, screenH - h - 4.0f), posY.getFloatValue()));
+        float clampedX = Math.max(4.0f, Math.min(Math.max(4.0f, screenW - scaledW - 4.0f), posX.getFloatValue()));
+        float clampedY = Math.max(4.0f, Math.min(Math.max(4.0f, screenH - scaledH - 4.0f), posY.getFloatValue()));
 
         if (!dragWidget.isDragging()) {
             dragWidget.syncExternalPosition(clampedX, clampedY);
         }
-        dragWidget.setBounds(w, h);
 
         float x = dragWidget.getX();
         float y = dragWidget.getY();

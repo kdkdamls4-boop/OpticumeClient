@@ -300,6 +300,9 @@ public final class TargetEspGeometry {
                 }
 
                 RenderTarget mainTarget = MC.gameRenderer.mainRenderTarget();
+                if (mainTarget == null || mainTarget.getColorTextureView() == null || mainTarget.getDepthTextureView() == null) {
+                    return;
+                }
                 CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
                 AbstractTexture tex = MC.getTextureManager().getTexture(texture);
                 try (RenderPass pass = encoder.createRenderPass(
@@ -334,6 +337,9 @@ public final class TargetEspGeometry {
                 }
 
                 RenderTarget mainTarget = MC.gameRenderer.mainRenderTarget();
+                if (mainTarget == null || mainTarget.getColorTextureView() == null || mainTarget.getDepthTextureView() == null) {
+                    return;
+                }
                 CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
                 try (RenderPass pass = encoder.createRenderPass(
                         () -> "targetEspColor", mainTarget.getColorTextureView(), Optional.empty(), mainTarget.getDepthTextureView(), OptionalDouble.empty())) {

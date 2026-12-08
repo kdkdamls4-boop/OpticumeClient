@@ -179,6 +179,10 @@ public final class AnarchyReconnectService {
         reset();
     }
 
+    public void stopQuietly() {
+        reset();
+    }
+
     public void onTick() {
         if (!running || mc.player == null || mc.level == null) return;
         if (System.currentTimeMillis() - startedAtMs > TIMEOUT_MS) {

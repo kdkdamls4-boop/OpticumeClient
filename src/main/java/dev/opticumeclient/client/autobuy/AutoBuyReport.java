@@ -35,6 +35,13 @@ public final class AutoBuyReport {
         AutoBuyConfig.cfg().addEarned(amount);
     }
 
+    private static final String NUM_EXPR = "([0-9]+(?:[\\s\\u00A0.,][0-9]{3})*(?:[.,][0-9]+)?|[0-9]+(?:[.,][0-9]+)?)";
+    private static final String SUFFIX_EXPR = "(?:\\s*(кк|kk|млн|тыс|k|к|m|м)(?!\\p{L}))?";
+    private static final Pattern P_ZA = Pattern.compile("(?iu)за\\s*" + NUM_EXPR + SUFFIX_EXPR);
+    private static final Pattern P_SIGN = Pattern.compile(
+            "(?iu)(?:\\$|€|₽)\\s*" + NUM_EXPR + SUFFIX_EXPR + "|" + NUM_EXPR + SUFFIX_EXPR + "\\s*(?:\\$|монет|руб)"
+    );
+
     public static Long parseSalePrice(String rawMessage) {
         if (rawMessage == null || rawMessage.isBlank()) return null;
         String clean = rawMessage.replaceAll("§[0-9a-fk-orA-FK-OR]", "").trim();
@@ -51,21 +58,7 @@ public final class AutoBuyReport {
                 || (lower.contains("предмет") && lower.contains("куплен"));
         if (!isSale) return null;
 
-        Pattern pZa = Pattern.compile("(?i)за\\s*([\\d\\s\\u00A0.,]+)\\s*(?:\\$|монет|руб|кк|k|m)?");
-        Matcher mZa = pZa.matcher(clean);
-        if (mZa.find()) {
-            Long val = parseMoneyString(mZa.group(1), clean.substring(mZa.start()));
-            if (val != null && val > 0L) return val;
-        }
-
-        Pattern pSign = Pattern.compile("(?i)(?:\\$|€|₽)\\s*([\\d\\s\\u00A0.,]{2,})|([\\d\\s\\u00A0.,]{2,})\\s*(?:\\$|монет|руб)");
-        Matcher mSign = pSign.matcher(clean);
-        if (mSign.find()) {
-            String num = mSign.group(1) != null ? mSign.group(1) : mSign.group(2);
-            Long val = parseMoneyString(num, clean.substring(mSign.start()));
-            if (val != null && val > 0L) return val;
-        }
-        return null;
+        return extractPriceFromClean(clean);
     }
 
     public static Long parseBuyPrice(String rawMessage) {
@@ -80,18 +73,21 @@ public final class AutoBuyReport {
                 || (lower.contains("куплено") && lower.contains("autobuy"));
         if (!isBuy) return null;
 
-        Pattern pZa = Pattern.compile("(?i)за\\s*([\\d\\s\\u00A0.,]+)\\s*(?:\\$|монет|руб|кк|k|m)?");
-        Matcher mZa = pZa.matcher(clean);
+        return extractPriceFromClean(clean);
+    }
+
+    private static Long extractPriceFromClean(String clean) {
+        Matcher mZa = P_ZA.matcher(clean);
         if (mZa.find()) {
-            Long val = parseMoneyString(mZa.group(1), clean.substring(mZa.start()));
+            Long val = parseMoneyString(mZa.group(1), mZa.group(2));
             if (val != null && val > 0L) return val;
         }
 
-        Pattern pSign = Pattern.compile("(?i)(?:\\$|€|₽)\\s*([\\d\\s\\u00A0.,]{2,})|([\\d\\s\\u00A0.,]{2,})\\s*(?:\\$|монет|руб)");
-        Matcher mSign = pSign.matcher(clean);
+        Matcher mSign = P_SIGN.matcher(clean);
         if (mSign.find()) {
-            String num = mSign.group(1) != null ? mSign.group(1) : mSign.group(2);
-            Long val = parseMoneyString(num, clean.substring(mSign.start()));
+            String num = mSign.group(1) != null ? mSign.group(1) : mSign.group(3);
+            String suf = mSign.group(1) != null ? mSign.group(2) : mSign.group(4);
+            Long val = parseMoneyString(num, suf);
             if (val != null && val > 0L) return val;
         }
         return null;
@@ -103,12 +99,12 @@ public final class AutoBuyReport {
         if (s.isEmpty()) return null;
 
         long multiplier = 1L;
-        if (context != null) {
-            String ctxLower = context.toLowerCase(Locale.ROOT);
-            if (ctxLower.contains("кк") || ctxLower.contains("kk") || ctxLower.contains("млн")
-                    || ctxLower.matches(".*\\d\\s*m(?![a-z]).*")) {
+        if (context != null && !context.isBlank()) {
+            String ctxLower = context.trim().toLowerCase(Locale.ROOT);
+            if (ctxLower.equals("кк") || ctxLower.equals("kk") || ctxLower.equals("млн")
+                    || ctxLower.equals("m") || ctxLower.equals("м")) {
                 multiplier = 1_000_000L;
-            } else if (ctxLower.contains("тыс") || ctxLower.matches(".*\\d\\s*k(?![a-z]).*")) {
+            } else if (ctxLower.equals("тыс") || ctxLower.equals("k") || ctxLower.equals("к")) {
                 multiplier = 1_000L;
             }
         }

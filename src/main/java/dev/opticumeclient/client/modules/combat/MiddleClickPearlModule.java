@@ -35,6 +35,20 @@ public class MiddleClickPearlModule extends Module {
 
     @Override
     public void onDisable() {
+        if ((state == State.THROW || state == State.SWAP_BACK)
+                && swapBack.isEnabled()
+                && mc.player != null && mc.gameMode != null) {
+            if (swappedFromInv && invContainerSlot != -1 && prevSlot >= 0 && prevSlot < 9
+                    && mc.player.containerMenu == mc.player.inventoryMenu) {
+                mc.gameMode.handleContainerInput(
+                        mc.player.inventoryMenu.containerId, invContainerSlot, prevSlot, ContainerInput.SWAP, mc.player);
+            } else if (!swappedFromInv && prevSlot >= 0 && prevSlot < 9 && pearlSlot != prevSlot) {
+                mc.player.getInventory().setSelectedSlot(prevSlot);
+                if (mc.player.connection != null) {
+                    mc.player.connection.send(new ServerboundSetCarriedItemPacket(prevSlot));
+                }
+            }
+        }
         resetState();
         wasPressed = false;
     }
@@ -118,6 +132,10 @@ public class MiddleClickPearlModule extends Module {
         switch (state) {
             case SWAP_IN -> {
                 if (swappedFromInv) {
+                    if (mc.player.containerMenu != mc.player.inventoryMenu) {
+                        resetState();
+                        return;
+                    }
                     mc.gameMode.handleContainerInput(
                             mc.player.inventoryMenu.containerId,
                             invContainerSlot,
@@ -135,21 +153,31 @@ public class MiddleClickPearlModule extends Module {
                 stepDelay = 1; // 1-tick delay before useItem
             }
             case THROW -> {
-                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
-                mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                if (pearlSlot >= 0 && pearlSlot < 9 && mc.player.getInventory().getSelectedSlot() != pearlSlot) {
+                    mc.player.getInventory().setSelectedSlot(pearlSlot);
+                    if (mc.player.connection != null) {
+                        mc.player.connection.send(new ServerboundSetCarriedItemPacket(pearlSlot));
+                    }
+                }
+                if (mc.player.getMainHandItem().is(Items.ENDER_PEARL)) {
+                    mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+                    mc.player.swing(InteractionHand.MAIN_HAND, net.minecraft.world.item.component.SwingAnimation.DEFAULT, false);
+                }
                 state = State.SWAP_BACK;
                 stepDelay = 1; // 1-tick delay before reverting slot
             }
             case SWAP_BACK -> {
                 if (swapBack.isEnabled()) {
                     if (swappedFromInv) {
-                        mc.gameMode.handleContainerInput(
-                                mc.player.inventoryMenu.containerId,
-                                invContainerSlot,
-                                prevSlot,
-                                ContainerInput.SWAP,
-                                mc.player
-                        );
+                        if (mc.player.containerMenu == mc.player.inventoryMenu) {
+                            mc.gameMode.handleContainerInput(
+                                    mc.player.inventoryMenu.containerId,
+                                    invContainerSlot,
+                                    prevSlot,
+                                    ContainerInput.SWAP,
+                                    mc.player
+                            );
+                        }
                     } else if (pearlSlot != prevSlot) {
                         mc.player.getInventory().setSelectedSlot(prevSlot);
                         if (mc.player.connection != null) {

@@ -14,9 +14,11 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class HitBubblesModule extends Module {
     private final NumberSetting maxScale = new NumberSetting("Scale", "Максимальный размер 3D портала удара", 1.4, 0.7, 2.4, 0.1);
@@ -24,6 +26,7 @@ public class HitBubblesModule extends Module {
 
     private final List<HitBubble> bubbles = new ArrayList<>();
     private final Map<Integer, Integer> prevHurtMap = new HashMap<>();
+    private final Set<Integer> seenEntityIds = new HashSet<>();
 
     public HitBubblesModule() {
         super("HitBubbles", "3D волновые порталы HitBubble на теле врага при попадании", Category.VISUALS);
@@ -33,21 +36,32 @@ public class HitBubblesModule extends Module {
     }
 
     @Override
+    public void onDisable() {
+        bubbles.clear();
+        prevHurtMap.clear();
+        seenEntityIds.clear();
+    }
+
+    @Override
     public void onTick() {
         if (mc.player == null || mc.level == null) {
             bubbles.clear();
             prevHurtMap.clear();
+            seenEntityIds.clear();
             return;
         }
 
         long now = System.currentTimeMillis();
+        seenEntityIds.clear();
         for (Entity entity : mc.level.entitiesForRendering()) {
             if (!(entity instanceof LivingEntity living) || entity == mc.player || !living.isAlive()) continue;
             if (mc.player.distanceTo(living) > 10.0f) continue;
 
-            int lastHurt = prevHurtMap.getOrDefault(living.getId(), 0);
+            int id = living.getId();
+            seenEntityIds.add(id);
+            int lastHurt = prevHurtMap.getOrDefault(id, 0);
             int currHurt = living.hurtTime;
-            prevHurtMap.put(living.getId(), currHurt);
+            prevHurtMap.put(id, currHurt);
 
             if (currHurt == 9 && lastHurt < 9) {
                 Vec3 chestPos = living.position().add(0.0, living.getBbHeight() * 0.55, 0.0);
@@ -57,6 +71,7 @@ public class HitBubblesModule extends Module {
                 }
             }
         }
+        prevHurtMap.keySet().retainAll(seenEntityIds);
 
         long maxLife = durationMs.getIntValue();
         bubbles.removeIf(b -> now - b.spawnTime > maxLife);

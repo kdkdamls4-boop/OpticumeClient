@@ -121,8 +121,7 @@ public final class AutoBuyCommand extends ClientCommand {
                     return SINGLE_SUCCESS;
                 }))
                 .then(literal("clear").executes(ctx -> {
-                    AutoBuyConfig.cfg().banList.clear();
-                    AutoBuyConfig.save();
+                    AutoBuyConfig.cfg().clearBans();
                     ChatUtils.sendClientMessage("§6[AutoBuy] §aЧёрный список очищен!");
                     return SINGLE_SUCCESS;
                 }))

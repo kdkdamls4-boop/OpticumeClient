@@ -101,7 +101,8 @@ public class BlinkModule extends Module {
         if (packet instanceof ServerboundResourcePackPacket) {
             return false;
         }
-        if (!isEnabled() || flushing.get() || mc.player == null || mc.level == null) {
+        net.minecraft.client.player.LocalPlayer player = mc.player;
+        if (!isEnabled() || flushing.get() || player == null || mc.level == null) {
             return false;
         }
         if (cancelMoveOnly.isEnabled() && !(packet instanceof ServerboundMovePlayerPacket)) {
@@ -109,14 +110,14 @@ public class BlinkModule extends Module {
         }
         activeConnection = conn;
         if (originPos == null) {
-            originPos = mc.player.position();
+            originPos = player.position();
         }
         synchronized (packetQueue) {
             packetQueue.addLast(packet);
             if (packetQueue.size() >= maxPackets.getIntValue()) {
                 if (pulse.isEnabled()) {
                     flushAllLocked();
-                    Vec3 pos = mc.player.position();
+                    Vec3 pos = player.position();
                     originPos = pos;
                     synchronized (trailPoints) {
                         trailPoints.clear();

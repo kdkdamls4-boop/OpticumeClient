@@ -173,11 +173,10 @@ public class AutoPay {
         if (!kwMatcher.find()) return null;
 
         String afterKw = clean.substring(kwMatcher.end());
-        Pattern numPattern = Pattern.compile("(?iu)([0-9]+(?:[.,][0-9]+)?(?:[\\s\\u00A0._,][0-9]{3})*(?:[.,][0-9]+)?)\\s*(кк|kk|млн|m|м|k|к|тыс)?");
+        Pattern numPattern = Pattern.compile("(?iu)([0-9]+(?:[.,][0-9]+)?(?:[\\s\\u00A0._,][0-9]{3})*(?:[.,][0-9]+)?)(?:\\s*(кк|kk|млн|m|м|k|к|тыс)(?!\\p{L}))?");
         Matcher m = numPattern.matcher(afterKw);
         if (!m.find()) {
-            m = numPattern.matcher(clean);
-            if (!m.find()) return null;
+            return null;
         }
 
         String numStr = m.group(1);
@@ -197,7 +196,23 @@ public class AutoPay {
         try {
             String numClean = numStr.replace('\u00A0', ' ').trim();
             if (multiplier > 1L) {
-                String normalized = numClean.replaceAll("[\\s]", "").replace(',', '.');
+                String compact = numClean.replaceAll("[\\s_]+", "");
+                String normalized;
+                int lastDot = compact.lastIndexOf('.');
+                int lastComma = compact.lastIndexOf(',');
+                int lastSep = Math.max(lastDot, lastComma);
+                if (lastSep >= 0) {
+                    String afterSep = compact.substring(lastSep + 1);
+                    long sepCount = compact.chars().filter(ch -> ch == '.' || ch == ',').count();
+                    if (afterSep.length() <= 2 || sepCount == 1 && afterSep.length() != 3) {
+                        String intPart = compact.substring(0, lastSep).replace(".", "").replace(",", "");
+                        normalized = intPart + "." + afterSep;
+                    } else {
+                        normalized = compact.replace(".", "").replace(",", "");
+                    }
+                } else {
+                    normalized = compact;
+                }
                 return (long) Math.floor(Double.parseDouble(normalized) * multiplier);
             } else {
                 String integerPart = numClean.replaceAll("[.,]\\d{1,2}$", "").replaceAll("[^0-9]", "");

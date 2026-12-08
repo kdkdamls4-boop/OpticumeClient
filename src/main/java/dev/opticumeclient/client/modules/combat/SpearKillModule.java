@@ -76,6 +76,10 @@ public class SpearKillModule extends Module {
     @Override
     public void onPreTick() {
         if (mc.player == null || mc.level == null) return;
+        if (mc.gui != null && mc.gui.screen() != null) {
+            releaseAutoCharge();
+            return;
+        }
         if (lungeCooldown > 0) lungeCooldown--;
 
         ItemStack held = mc.player.getMainHandItem();
@@ -99,7 +103,8 @@ public class SpearKillModule extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) {
+        if (mc.player == null || mc.level == null || mc.gameMode == null
+                || (mc.gui != null && mc.gui.screen() != null)) {
             releaseAutoCharge();
             return;
         }

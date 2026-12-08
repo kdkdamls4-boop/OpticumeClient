@@ -53,11 +53,36 @@ public class ModeSetting extends Setting<String> {
         cycle(true);
     }
 
-    public void setMode(String mode) {
-        int idx = modes.indexOf(mode);
+    @Override
+    public void setValue(String value) {
+        if (modes == null) {
+            super.setValue(value);
+            return;
+        }
+        if (value == null) return;
+        int idx = modes.indexOf(value);
+        if (idx == -1) {
+            for (int i = 0; i < modes.size(); i++) {
+                if (modes.get(i).equalsIgnoreCase(value)) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
         if (idx != -1) {
             this.index = idx;
-            setValue(mode);
+            super.setValue(modes.get(idx));
         }
+    }
+
+    @Override
+    public void reset() {
+        super.reset();
+        int idx = modes.indexOf(getValue());
+        this.index = Math.max(0, idx);
+    }
+
+    public void setMode(String mode) {
+        setValue(mode);
     }
 }

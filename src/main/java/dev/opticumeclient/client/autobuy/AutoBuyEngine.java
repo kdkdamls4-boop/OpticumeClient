@@ -52,7 +52,12 @@ public class AutoBuyEngine {
     }
 
     public void onTick() {
-        if (mc.player == null || mc.gameMode == null) return;
+        if (mc.player == null || mc.gameMode == null) {
+            if (this.parser.isActive() || this.seller.isActive() || this.relist.isActive()) {
+                this.resetRuntimeState();
+            }
+            return;
+        }
 
         try {
             AutoBuyModule mod = AutoBuyModule.getInstance();
@@ -79,6 +84,7 @@ public class AutoBuyEngine {
         try {
             this.parser.tick();
         } catch (Throwable ignored) {
+            this.parser.stop(false);
         }
         if (wasParserActive && !this.parser.isActive()) {
             this.lastAutoParseMs = System.currentTimeMillis();
@@ -233,20 +239,29 @@ public class AutoBuyEngine {
         this.pauseBeforeActionTicks = Math.max(0, AutoBuyFilter.calcPreActionDelayTicks(cfg) - 1);
     }
 
+    public void resetRuntimeState() {
+        this.parser.stop(false);
+        this.seller.stop();
+        this.relist.stop();
+        this.confirmProcessor.resetPendingPurchase();
+        this.confirmProcessor.clearTarget();
+        this.pauseBeforeActionTicks = 0;
+        this.randomMicroPauseTicks = 0;
+    }
+
     public void onPlayerTeleport() {
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         AutoBuyModule mod = AutoBuyModule.getInstance();
         boolean parserWasActive = this.parser.isActive();
-        if (parserWasActive) {
-            this.parser.stop(false);
-        }
-        if (cfg.enabled || parserWasActive || (mod != null && mod.isEnabled())) {
+        boolean activeRuntime = cfg.enabled || parserWasActive || this.seller.isActive() || this.relist.isActive()
+                || (mod != null && mod.isEnabled());
+        this.resetRuntimeState();
+        if (activeRuntime) {
             cfg.enabled = false;
             if (mod != null) {
                 mc.execute(() -> mod.setEnabled(false));
             }
             AutoBuyConfig.save();
-            this.confirmProcessor.resetPendingPurchase();
             if (mc.player != null) {
                 ChatUtils.sendClientMessage("§c[AutoBuy] Персонаж телепортировался — AutoBuy отключён!");
             }

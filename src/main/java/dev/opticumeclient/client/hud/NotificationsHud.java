@@ -41,8 +41,9 @@ public class NotificationsHud extends Module {
     public void onTick() {
         if (mc.player == null) return;
         float screenH = mc.getWindow() != null ? (float) mc.getWindow().getGuiScaledHeight() : 540.0f;
-        float startY = Math.max(4.0f, Math.min(screenH - 34.0f, posY.getFloatValue()));
-        int maxVisible = Math.max(1, Math.min(4, (int) ((screenH - startY - 12.0f) / 30.0f)));
+        float sc = Math.max(0.25f, dragWidget.getScale());
+        float startY = Math.max(4.0f, Math.min(Math.max(4.0f, screenH - 34.0f * sc), posY.getFloatValue()));
+        int maxVisible = Math.max(1, Math.min(4, (int) ((screenH - startY - 12.0f) / (30.0f * sc))));
         HudAlertBus.getInstance().setMaxVisible(maxVisible);
     }
 
@@ -66,12 +67,15 @@ public class NotificationsHud extends Module {
         float w = 156.0f;
         float cardH = 26.0f;
 
-        dragWidget.syncExternalPosition(posX.getFloatValue(), posY.getFloatValue());
-        float startX = Math.max(4.0f, Math.min(screenW - w - 4.0f, dragWidget.getX()));
-        float startY = Math.max(4.0f, Math.min(screenH - cardH - 8.0f, dragWidget.getY()));
-
         int count = Math.max(1, alerts.size());
         dragWidget.setBounds(w, count * (cardH + 4.0f));
+        float sc = Math.max(0.25f, dragWidget.getScale());
+        float scaledW = dragWidget.getScaledWidth();
+        float scaledCardH = cardH * sc;
+
+        dragWidget.syncExternalPosition(posX.getFloatValue(), posY.getFloatValue());
+        float startX = Math.max(4.0f, Math.min(Math.max(4.0f, screenW - scaledW - 4.0f), dragWidget.getX()));
+        float startY = Math.max(4.0f, Math.min(Math.max(4.0f, screenH - scaledCardH - 8.0f), dragWidget.getY()));
 
         HudPanelRenderer.beginWidget("Notifications");
         try {

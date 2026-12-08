@@ -162,6 +162,9 @@ public final class InventoryUtil {
             }
         }
 
+        if (mc.player.containerMenu != mc.player.inventoryMenu) {
+            return false;
+        }
         mc.player.setSprinting(false);
         int containerId = mc.player.inventoryMenu.containerId;
 
@@ -192,7 +195,8 @@ public final class InventoryUtil {
         if (mc == null || mc.player == null || mc.gameMode == null || mc.player.connection == null) {
             return false;
         }
-        if (mc.player.inventoryMenu == null || !mc.player.inventoryMenu.getCarried().isEmpty()) {
+        if (mc.player.inventoryMenu == null || mc.player.containerMenu != mc.player.inventoryMenu
+                || !mc.player.inventoryMenu.getCarried().isEmpty()) {
             return false;
         }
         BundleMatch bm = findInBundles(match);
@@ -233,6 +237,7 @@ public final class InventoryUtil {
                 ? freeMainInv
                 : bm.containerSlot();
 
+        mc.player.inventoryMenu.setSelectedBundleItemIndex(bundleContainerSlot, bm.bundleItemIndex());
         mc.player.connection.send(new ServerboundSelectBundleItemPacket(bundleContainerSlot, bm.bundleItemIndex()));
         // Right-click bundle slot to extract selected item onto cursor, then left-click empty hotbar slot
         mc.gameMode.handleContainerInput(containerId, bundleContainerSlot, 1, ContainerInput.PICKUP, mc.player);

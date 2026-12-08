@@ -100,7 +100,7 @@ public class PriceAutoParser {
 
     public synchronized void tick() {
         if (this.state == State.IDLE) return;
-        if (mc.player == null) {
+        if (mc.player == null || mc.player.connection == null) {
             this.stop();
             return;
         }
@@ -252,7 +252,13 @@ public class PriceAutoParser {
             mc.player.closeContainer();
             this.tickDelay = 4;
         } else {
-            String query = entry.query().replaceAll("[«»\"']", "").trim();
+            String rawQuery = entry.query();
+            String query = rawQuery == null ? "" : rawQuery.replaceAll("[«»\"']", "").trim();
+            if (query.isEmpty()) {
+                this.currentIndex++;
+                this.tickDelay = 2;
+                return;
+            }
             mc.player.connection.sendCommand("ah search " + query);
             this.state = State.WAIT_SCREEN;
             this.tickDelay = 0;

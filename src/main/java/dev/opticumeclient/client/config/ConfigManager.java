@@ -360,7 +360,10 @@ public class ConfigManager {
         File file = getConfigFile(clean);
         if (file.exists() && file.delete()) {
             if (activeConfigName.equalsIgnoreCase(clean)) {
-                activeConfigName = "Default";
+                if (!loadConfig("Default")) {
+                    activeConfigName = "Default";
+                    activeConfigWritable = false;
+                }
             }
             if (autoLoadConfigName.equalsIgnoreCase(clean)) {
                 setAutoLoadConfig("Default");

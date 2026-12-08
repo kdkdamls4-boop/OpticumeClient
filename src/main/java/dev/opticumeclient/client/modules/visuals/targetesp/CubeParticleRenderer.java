@@ -124,6 +124,9 @@ public final class CubeParticleRenderer {
                 AutoStorageIndexBuffer indexSeq = RenderSystem.getSequentialBuffer(state.primitiveTopology());
                 GpuBuffer indexBuffer = indexSeq.getBuffer(state.indexCount());
                 RenderTarget mainTarget = mc.gameRenderer.mainRenderTarget();
+                if (mainTarget == null || mainTarget.getColorTextureView() == null || mainTarget.getDepthTextureView() == null) {
+                    return;
+                }
                 AbstractTexture tex = texture != null ? mc.getTextureManager().getTexture(texture) : null;
                 try (RenderPass pass = RenderSystem.getDevice()
                         .createCommandEncoder()

@@ -73,6 +73,15 @@ public class AutoTotemModule extends Module {
 
     @Override
     public void onDisable() {
+        if (currentState != SwapState.IDLE
+                && mc.player != null && mc.gameMode != null
+                && mc.player.inventoryMenu != null
+                && mc.player.containerMenu == mc.player.inventoryMenu
+                && !mc.player.inventoryMenu.getCarried().isEmpty()
+                && activeTotemSlot >= 0) {
+            mc.gameMode.handleContainerInput(
+                    mc.player.inventoryMenu.containerId, activeTotemSlot, 0, ContainerInput.PICKUP, mc.player);
+        }
         resetState();
         savedOffhandItem = null;
         safeTicks = 0;
@@ -88,6 +97,9 @@ public class AutoTotemModule extends Module {
     public void onTick() {
         if (mc.player == null || mc.gameMode == null || mc.level == null) {
             resetState();
+            return;
+        }
+        if (mc.player.containerMenu != mc.player.inventoryMenu) {
             return;
         }
 
@@ -232,10 +244,16 @@ public class AutoTotemModule extends Module {
     }
 
     private void executeInstantSwap(int slot) {
+        if (mc.player == null || mc.gameMode == null || mc.player.containerMenu != mc.player.inventoryMenu) {
+            return;
+        }
         mc.gameMode.handleContainerInput(mc.player.inventoryMenu.containerId, slot, 40, ContainerInput.SWAP, mc.player);
     }
 
     private void handlePacedSwap() {
+        if (mc.player == null || mc.gameMode == null || mc.player.containerMenu != mc.player.inventoryMenu) {
+            return;
+        }
         if (delayTimer > 0) {
             delayTimer--;
             return;

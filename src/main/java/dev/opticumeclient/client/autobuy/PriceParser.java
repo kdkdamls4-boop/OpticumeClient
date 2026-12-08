@@ -123,26 +123,22 @@ public final class PriceParser {
         return new long[]{unitPrice, totalPrice};
     }
 
-    private static long parseTrailingPrice(String line) {
-        int colon = line.lastIndexOf(':');
+    private static final Pattern TRAILING_PRICE_NUM = Pattern.compile("([0-9]+(?:[\\s\\u00A0.,_][0-9]{3})*(?:[.,][0-9]{1,2})?)");
+
+    public static long parseTrailingPrice(String line) {
+        if (line == null || line.isBlank()) return -1L;
+        int colon = line.indexOf(':');
         String after = (colon >= 0 && colon < line.length() - 1) ? line.substring(colon + 1) : line;
 
-        int dollar = after.indexOf('$');
-        if (dollar >= 0 && dollar < after.length() - 1) {
-            String afterDollar = after.substring(dollar + 1).replaceAll("[^0-9]", "");
-            if (!afterDollar.isEmpty()) {
+        Matcher m = TRAILING_PRICE_NUM.matcher(after);
+        if (m.find()) {
+            String rawNum = m.group(1).replace('\u00A0', ' ').trim();
+            String intPart = rawNum.replaceAll("[.,]\\d{1,2}$", "").replaceAll("[^0-9]", "");
+            if (!intPart.isEmpty()) {
                 try {
-                    return Long.parseLong(afterDollar);
+                    return Long.parseLong(intPart);
                 } catch (NumberFormatException ignored) {
                 }
-            }
-        }
-
-        String digits = after.replaceAll("[^0-9]", "");
-        if (!digits.isEmpty()) {
-            try {
-                return Long.parseLong(digits);
-            } catch (NumberFormatException ignored) {
             }
         }
 

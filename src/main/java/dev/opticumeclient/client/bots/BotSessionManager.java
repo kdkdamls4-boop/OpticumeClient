@@ -186,10 +186,23 @@ public class BotSessionManager {
 
     public void disconnectBot(BotSession session) {
         if (session == null || session == mainSession) return;
-        if (activeSession == session) switchToMain();
+        if (activeSession == session) {
+            if (BotContext.current() != null) {
+                Minecraft.getInstance().execute(() -> disconnectBot(session));
+                return;
+            }
+            switchToMain();
+        }
         reconnectAtMs.remove(session.getName());
         session.disconnect();
         unregisterListenersOf(session);
+    }
+
+    public void onMainSessionDisconnect() {
+        if (activeSession == null) {
+            mainSession.cleanup();
+            mainSession.setState(SessionState.DISCONNECTED);
+        }
     }
 
     public void updateBot(BotSession session, String serverIp, String password, boolean autoReconnect) {

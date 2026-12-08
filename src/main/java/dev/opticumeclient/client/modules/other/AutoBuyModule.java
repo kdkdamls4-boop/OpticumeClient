@@ -99,6 +99,7 @@ public class AutoBuyModule extends Module {
     public void onDisable() {
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         cfg.enabled = false;
+        AutoBuyEngine.INSTANCE.resetRuntimeState();
         AutoBuyConfig.save();
     }
 

@@ -3,7 +3,10 @@ package dev.opticumeclient.client.modules.visuals;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
+import dev.opticumeclient.client.modules.visuals.ambience.AmbienceSaturationProgram;
+import dev.opticumeclient.client.modules.visuals.ambience.FogBlurRenderer;
 import dev.opticumeclient.client.modules.visuals.ambience.SkyPipelines;
+import dev.opticumeclient.client.modules.visuals.ambience.WetShaderRenderer;
 import dev.opticumeclient.client.modules.visuals.atmosphere.AtmosphereRenderer;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
@@ -642,6 +645,10 @@ public class AmbienceModule extends Module {
     @Override
     public void onDisable() {
         SkyPipelines.getInstance().releaseGpuResources();
+        FogBlurRenderer.getInstance().releaseGpuResources();
+        WetShaderRenderer.getInstance().releaseGpuResources();
+        AmbienceSaturationProgram.getInstance().releaseGpuResources();
+        AtmosphereRenderer.getInstance().releaseGpuResources();
         AtmosphereRenderer.getInstance().reset();
     }
 }

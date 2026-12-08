@@ -58,7 +58,12 @@ public class TickBaseModule extends Module {
      * Returns scaled deltaTicks without breaking vanilla pause/freeze states.
      */
     public float adjustDeltaTicks(float baseDeltaTicks) {
-        if (!isEnabled() || mc.player == null || mc.level == null || baseDeltaTicks <= 0.0f) {
+        if (mc.player == null || mc.level == null) {
+            storedTicks = 0.0f;
+            currentTimerMultiplier = 1.0f;
+            return baseDeltaTicks;
+        }
+        if (!isEnabled() || baseDeltaTicks <= 0.0f) {
             currentTimerMultiplier = 1.0f;
             return baseDeltaTicks;
         }

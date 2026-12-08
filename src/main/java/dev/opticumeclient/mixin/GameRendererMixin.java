@@ -69,6 +69,10 @@ public abstract class GameRendererMixin {
 
     @Unique
     private final Matrix4f opticume$worldProjection = new Matrix4f();
+    @Unique
+    private float opticume$savedBob = Float.NaN;
+    @Unique
+    private CameraRenderState opticume$savedBobState = null;
 
     @Inject(method = "shouldRenderBlockOutline", at = @At("HEAD"), cancellable = true)
     private void opticume$hideVanillaBlockOutline(CallbackInfoReturnable<Boolean> cir) {
@@ -340,6 +344,8 @@ public abstract class GameRendererMixin {
 
     @Inject(method = "bobView", at = @At("HEAD"), cancellable = true)
     private void opticume$onBobView(CameraRenderState state, PoseStack matrices, CallbackInfo ci) {
+        opticume$savedBob = Float.NaN;
+        opticume$savedBobState = null;
         NoBobModule noBob = NoBobModule.getInstance();
         if (noBob == null || !noBob.isEnabled()) return;
         if (noBob.shouldCancelBob()) {
@@ -348,8 +354,19 @@ public abstract class GameRendererMixin {
         }
         float scale = noBob.getBobScale();
         if (state != null && state.entityRenderState != null) {
+            opticume$savedBob = state.entityRenderState.bob;
+            opticume$savedBobState = state;
             state.entityRenderState.bob *= scale;
         }
+    }
+
+    @Inject(method = "bobView", at = @At("RETURN"))
+    private void opticume$afterBobView(CameraRenderState state, PoseStack matrices, CallbackInfo ci) {
+        if (opticume$savedBobState == state && state != null && state.entityRenderState != null && !Float.isNaN(opticume$savedBob)) {
+            state.entityRenderState.bob = opticume$savedBob;
+        }
+        opticume$savedBob = Float.NaN;
+        opticume$savedBobState = null;
     }
 
     @ModifyArg(

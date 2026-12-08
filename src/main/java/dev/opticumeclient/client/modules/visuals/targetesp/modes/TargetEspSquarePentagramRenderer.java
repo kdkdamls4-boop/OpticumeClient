@@ -27,7 +27,7 @@ public final class TargetEspSquarePentagramRenderer {
         Vec3 rel = targetPos.subtract(MC.gameRenderer.mainCamera().position());
         boolean type2 = "Тип 2".equals(TargetEspSettings.squareType);
         float hurt = target.hurtDuration <= 0 ? 0.0F : Mth.clamp((float) target.hurtTime / target.hurtDuration, 0.0F, 1.0F);
-        float size = Mth.lerpInt(TargetEspState.fade, 2, 1) * (type2 ? 1.5F : 1.2F);
+        float size = Mth.lerp(TargetEspState.fade, 2.0F, 1.0F) * (type2 ? 1.5F : 1.2F);
         float spin = (float) Math.sin(TargetEspState.elapsed * 1.667) * 180.0F;
         int col = color;
         if (type2) {
