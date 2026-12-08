@@ -1,0 +1,207 @@
+package dev.opticumeclient.tests;
+
+import dev.opticumeclient.client.combat.RotationManager;
+import dev.opticumeclient.client.hud.HudAlertBus;
+import dev.opticumeclient.client.hud.HudManager;
+import dev.opticumeclient.client.hud.WatermarkHud;
+import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.combat.BackTrackModule;
+import dev.opticumeclient.client.modules.combat.FakeLagModule;
+import dev.opticumeclient.client.modules.movement.BlinkModule;
+import dev.opticumeclient.client.modules.other.AntiCheatDetectModule;
+import dev.opticumeclient.client.modules.other.AntiStaffModule;
+import dev.opticumeclient.client.modules.other.FastUseModule;
+import dev.opticumeclient.client.modules.other.FlagCheckModule;
+import dev.opticumeclient.client.modules.other.PacketLoggerModule;
+import dev.opticumeclient.client.modules.other.PingSpoofModule;
+import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
+import dev.opticumeclient.client.modules.visuals.NoFovModule;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
+
+public final class ModuleBugfixRegressionTest {
+    private ModuleBugfixRegressionTest() {
+    }
+
+    public static void runAll() {
+        TestSupport.test("AntiCheatDetectModule is thread-safe under concurrent Netty/Main calls and detects Grim", () -> {
+            HudAlertBus.setSuppressAlerts(true);
+            try {
+                AntiCheatDetectModule ac = new AntiCheatDetectModule();
+                ac.setEnabled(true);
+                CountDownLatch start = new CountDownLatch(1);
+                AtomicReference<Throwable> failure = new AtomicReference<>();
+                List<Thread> threads = new ArrayList<>();
+
+                for (int t = 0; t < 4; t++) {
+                    final int tid = t;
+                    threads.add(new Thread(() -> {
+                        try {
+                            start.await();
+                            for (int i = 0; i < 400; i++) {
+                                if (tid == 0) {
+                                    ac.onPingPacket(-10 - (i % 5));
+                                } else if (tid == 1) {
+                                    ac.onBrandReceived(i % 2 == 0 ? "GrimAC" : "vanilla");
+                                } else if (tid == 2) {
+                                    if (i % 15 == 0) ac.onServerReset();
+                                } else {
+                                    TestSupport.assertNotNull(ac.getDetectedAntiCheat(), "detectedAntiCheat non-null");
+                                }
+                            }
+                        } catch (Throwable ex) {
+                            failure.compareAndSet(null, ex);
+                        }
+                    }));
+                }
+                threads.forEach(Thread::start);
+                start.countDown();
+                for (Thread th : threads) {
+                    try {
+                        th.join(5000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        TestSupport.fail("Interrupted while waiting for worker thread");
+                    }
+                }
+                TestSupport.assertNull(failure.get(), "concurrent AntiCheatDetect calls must not throw");
+
+                ac.onServerReset();
+                ac.onPingPacket(-10);
+                ac.onPingPacket(-11);
+                ac.onPingPacket(-12);
+                TestSupport.assertEquals("Grim", ac.getDetectedAntiCheat(), "sequential negative pings detect Grim");
+                ac.setEnabled(false);
+            } finally {
+                HudAlertBus.setSuppressAlerts(false);
+            }
+        });
+
+        TestSupport.test("FlagCheckModule grace period expires by wall-clock even when disabled", () -> {
+            FlagCheckModule fc = new FlagCheckModule();
+            fc.setEnabled(false);
+            long now = System.currentTimeMillis();
+            fc.setWorldResetAtMsForTest(now - 500L); // 10 ticks < default 40 ticks (2000 ms)
+            TestSupport.assertTrue(fc.isWithinGracePeriod(now), "within grace period at 500 ms");
+
+            fc.setWorldResetAtMsForTest(now - 2500L); // > 40 ticks (2000 ms)
+            TestSupport.assertFalse(fc.isWithinGracePeriod(now), "grace period expired at 2500 ms without onTick()");
+        });
+
+        TestSupport.test("AntiStaffModule triggers STAFF_NEAR even when staff appears in Tab and near simultaneously", () -> {
+            TestSupport.assertEquals(
+                    AntiStaffModule.AlertKind.STAFF_NEAR,
+                    AntiStaffModule.decideAlert(true, true, true, false),
+                    "simultaneous new staff + near must trigger STAFF_NEAR"
+            );
+            TestSupport.assertEquals(
+                    AntiStaffModule.AlertKind.STAFF,
+                    AntiStaffModule.decideAlert(true, false, true, false),
+                    "new staff far away triggers STAFF"
+            );
+            TestSupport.assertEquals(
+                    AntiStaffModule.AlertKind.STAFF,
+                    AntiStaffModule.decideAlert(true, true, false, false),
+                    "detectNear=false falls back to STAFF"
+            );
+            TestSupport.assertEquals(
+                    AntiStaffModule.AlertKind.NONE,
+                    AntiStaffModule.decideAlert(false, true, true, true),
+                    "already known near staff triggers NONE"
+            );
+        });
+
+        TestSupport.test("FastUseModule uses active RotationManager server yaw/pitch", () -> {
+            RotationManager rm = RotationManager.getInstance();
+            rm.enableHeadlessForTests(10.0f, 5.0f, 0.5);
+            try {
+                float[] inactive = FastUseModule.resolvePacketRotation(15.0f, -8.0f);
+                TestSupport.assertNear(15.0f, inactive[0], 1e-4, "inactive RM keeps client yaw");
+                TestSupport.assertNear(-8.0f, inactive[1], 1e-4, "inactive RM keeps client pitch");
+
+                rm.requestImmediate("TestAura", 125.0f, -32.0f, 80, RotationManager.MoveFixMode.FREE, true);
+                TestSupport.assertTrue(rm.isActive(), "RM active");
+                float[] active = FastUseModule.resolvePacketRotation(15.0f, -8.0f);
+                TestSupport.assertNear(rm.getServerYaw(), active[0], 1e-4, "active RM overrides yaw");
+                TestSupport.assertNear(rm.getServerPitch(), active[1], 1e-4, "active RM overrides pitch");
+            } finally {
+                rm.disableHeadlessForTests();
+            }
+        });
+
+        TestSupport.test("NoFovModule Static mode honors IgnoreBow=false bow zoom", () -> {
+            float fullZoom = NoFovModule.computeStaticBowFov(false, true, 20, 1.0f);
+            TestSupport.assertNear(0.85f, fullZoom, 1e-4, "full bow pull zooms to 0.85 in Static mode");
+
+            float halfScale = NoFovModule.computeStaticBowFov(false, true, 20, 0.5f);
+            TestSupport.assertNear(0.925f, halfScale, 1e-4, "fovEffectScale=0.5 scales bow zoom");
+
+            float ignored = NoFovModule.computeStaticBowFov(true, true, 20, 1.0f);
+            TestSupport.assertNear(1.0f, ignored, 1e-4, "ignoreBow=true returns 1.0f");
+
+            float notBow = NoFovModule.computeStaticBowFov(false, false, 20, 1.0f);
+            TestSupport.assertNear(1.0f, notBow, 1e-4, "not using bow returns 1.0f");
+        });
+
+        TestSupport.test("WatermarkHud Corner non-drag position update disables Auto Center", () -> {
+            WatermarkHud wm = ModuleManager.getInstance().getModule(WatermarkHud.class);
+            TestSupport.assertNotNull(wm, "WatermarkHud registered");
+            HudManager.DraggableWidget widget = HudManager.getInstance().getWidget("Watermark");
+            TestSupport.assertNotNull(widget, "Watermark DraggableWidget registered");
+
+            boolean prevAutoCenter = wm.isAutoCenterEnabled();
+            float prevX = widget.getX();
+            float prevY = widget.getY();
+            try {
+                wm.setAutoCenter(true);
+                TestSupport.assertTrue(wm.isAutoCenterEnabled(), "autoCenter enabled");
+                widget.setPosition(6.0f, 6.0f);
+                TestSupport.assertFalse(wm.isAutoCenterEnabled(), "Corner setPosition disables autoCenter even when not dragging");
+
+                wm.setAutoCenter(true);
+                TestSupport.assertTrue(wm.isAutoCenterEnabled(), "setAutoCenter(true) re-enables autoCenter");
+            } finally {
+                widget.setPosition(prevX, prevY);
+                wm.setAutoCenter(prevAutoCenter);
+            }
+        });
+
+        TestSupport.test("BetterInventoryModule animates independently of FPS and cleans up onDisable", () -> {
+            BetterInventoryModule bi = new BetterInventoryModule();
+            // 2 frames of 0.025s vs 1 frame of 0.050s should advance equally
+            float twoFrames = BetterInventoryModule.advanceOpenProgress(0.86f, 0.22f, 0.025f);
+            twoFrames = BetterInventoryModule.advanceOpenProgress(twoFrames, 0.22f, 0.025f);
+            float oneFrame = BetterInventoryModule.advanceOpenProgress(0.86f, 0.22f, 0.050f);
+            TestSupport.assertNear(oneFrame, twoFrames, 1e-5, "dt-based progress is FPS-independent");
+            TestSupport.assertTrue(oneFrame > 0.86f && oneFrame <= 1.0f, "progress advances");
+
+            bi.onDisable();
+            TestSupport.assertFalse(bi.hasCachedScreenForTest(), "onDisable clears screen reference");
+        });
+
+        TestSupport.test("PacketLogger bounded queue and network module onDisconnect safety", () -> {
+            PacketLoggerModule pl = new PacketLoggerModule();
+            for (int i = 0; i < 600; i++) {
+                pl.enqueueFileLine("line-" + i + "\n");
+            }
+            String first = pl.drainPendingFileLines(10);
+            TestSupport.assertTrue(first.contains("line-0") && first.contains("line-9"), "FIFO drain works");
+            String rest = pl.drainPendingFileLines(1000);
+            TestSupport.assertFalse(rest.contains("line-599"), "queue enforces 512-line cap");
+
+            BlinkModule blink = new BlinkModule();
+            FakeLagModule fakeLag = new FakeLagModule();
+            BackTrackModule backTrack = new BackTrackModule();
+            PingSpoofModule pingSpoof = new PingSpoofModule();
+
+            blink.onDisconnect();
+            fakeLag.onDisconnect();
+            backTrack.onDisconnect();
+            pingSpoof.onDisconnect();
+            TestSupport.assertEquals("0", blink.getDisplaySuffix(), "Blink queue empty after disconnect");
+        });
+    }
+}

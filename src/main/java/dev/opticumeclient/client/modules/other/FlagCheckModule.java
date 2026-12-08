@@ -22,7 +22,7 @@ public class FlagCheckModule extends Module {
     private final NumberSetting graceTicks = new NumberSetting("GraceTicks", "Игнор тиков после входа/телепорта", 40.0, 10.0, 100.0, 5.0);
 
     private int flagCount = 0;
-    private int ticksSinceWorldJoin = 0;
+    private volatile long worldResetAtMs = System.currentTimeMillis();
 
     public FlagCheckModule() {
         super("FlagCheck", "Счётчик и уведомления о флагах (откатах позиции от античита)", Category.OTHER);
@@ -48,23 +48,27 @@ public class FlagCheckModule extends Module {
     }
 
     public void onWorldReset() {
-        ticksSinceWorldJoin = 0;
+        worldResetAtMs = System.currentTimeMillis();
+    }
+
+    public boolean isWithinGracePeriod(long nowMs) {
+        return nowMs - worldResetAtMs < graceTicks.getIntValue() * 50L;
+    }
+
+    public void setWorldResetAtMsForTest(long ts) {
+        this.worldResetAtMs = ts;
     }
 
     @Override
     public void onTick() {
-        if (mc.player != null && mc.level != null) {
-            if (ticksSinceWorldJoin < 10000) {
-                ticksSinceWorldJoin++;
-            }
-        } else {
-            ticksSinceWorldJoin = 0;
+        if (mc.player == null || mc.level == null) {
+            worldResetAtMs = System.currentTimeMillis();
         }
     }
 
     public void onSetbackPacket(double serverX, double serverY, double serverZ) {
         if (mc.player == null || mc.level == null) return;
-        if (ticksSinceWorldJoin < graceTicks.getIntValue()) {
+        if (isWithinGracePeriod(System.currentTimeMillis())) {
             return;
         }
         double dist = mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(serverX, serverY, serverZ));

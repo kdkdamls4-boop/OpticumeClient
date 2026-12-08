@@ -54,8 +54,9 @@ public class NoFovModule extends Module {
         if (firstPerson && player.isScoping()) {
             return vanillaValue;
         }
-        if (mode.is("Static") && (!player.isUsingItem() || !player.getUseItem().is(Items.BOW) || ignoreBow.isEnabled())) {
-            return 1.0f;
+        if (mode.is("Static")) {
+            boolean usingBow = player.isUsingItem() && player.getUseItem().is(Items.BOW);
+            return computeStaticBowFov(ignoreBow.isEnabled(), usingBow, player.getTicksUsingItem(), fovEffectScale);
         }
 
         float modifier = 1.0f;
@@ -87,5 +88,14 @@ public class NoFovModule extends Module {
 
         float scale = mode.is("Scaled") ? dynamicScale.getFloatValue() * fovEffectScale : 0.0f;
         return 1.0f + (modifier - 1.0f) * scale;
+    }
+
+    public static float computeStaticBowFov(boolean ignoreBow, boolean usingBow, int ticksUsing, float fovEffectScale) {
+        if (ignoreBow || !usingBow) {
+            return 1.0f;
+        }
+        float pull = Math.min(1.0f, Math.max(0, ticksUsing) / 20.0f);
+        float bowMod = 1.0f - pull * pull * 0.15f;
+        return 1.0f + (bowMod - 1.0f) * fovEffectScale;
     }
 }

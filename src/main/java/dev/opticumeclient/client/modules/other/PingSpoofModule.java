@@ -28,7 +28,7 @@ public class PingSpoofModule extends Module {
 
     private final Deque<DelayedPing> queue = new ArrayDeque<>();
     private final ThreadLocal<Boolean> flushing = ThreadLocal.withInitial(() -> false);
-    private Connection activeConnection = null;
+    private volatile Connection activeConnection = null;
 
     public PingSpoofModule() {
         super("PingSpoof", "Увеличение отображаемого пинга за счёт задержки KeepAlive пакетов", Category.OTHER);
@@ -50,6 +50,14 @@ public class PingSpoofModule extends Module {
     @Override
     public void onDisable() {
         flushAll();
+        activeConnection = null;
+    }
+
+    public void onDisconnect() {
+        synchronized (queue) {
+            queue.clear();
+        }
+        activeConnection = null;
     }
 
     public boolean onOutgoingPacket(Connection conn, Packet<?> packet) {
@@ -76,6 +84,7 @@ public class PingSpoofModule extends Module {
     public void onTick() {
         if (mc.player == null || mc.level == null) {
             flushAll();
+            activeConnection = null;
             return;
         }
         long now = System.currentTimeMillis();

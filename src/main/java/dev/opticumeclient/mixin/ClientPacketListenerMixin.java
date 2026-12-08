@@ -5,7 +5,9 @@ import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.bots.IBotListener;
 import dev.opticumeclient.client.command.CommandManager;
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.combat.BackTrackModule;
 import dev.opticumeclient.client.modules.combat.FakeLagModule;
+import dev.opticumeclient.client.modules.movement.BlinkModule;
 import dev.opticumeclient.client.modules.movement.VelocityModule;
 import dev.opticumeclient.client.modules.other.AntiCheatDetectModule;
 import dev.opticumeclient.client.modules.other.AuctionHelperModule;
@@ -22,11 +24,14 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.PacketListener;
 import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundExplodePacket;
 import net.minecraft.network.protocol.game.ClientboundLoginPacket;
+import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ClientboundRespawnPacket;
 import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
@@ -252,6 +257,44 @@ public abstract class ClientPacketListenerMixin {
                     fc.onSetbackPacket(this.opticume$preTpX, this.opticume$preTpY, this.opticume$preTpZ);
                 }
             }
+            FakeLagModule fl = FakeLagModule.getInstance();
+            if (fl != null && fl.isEnabled()) {
+                fl.onServerTeleport();
+            }
+            BlinkModule blink = BlinkModule.getInstance();
+            if (blink != null && blink.isEnabled()) {
+                blink.onServerTeleport();
+            }
+            BackTrackModule bt = BackTrackModule.getInstance();
+            if (bt != null && bt.isEnabled()) {
+                bt.onSelfTeleport();
+            }
+        }
+    }
+
+    @Inject(
+            method = "handleEntityPositionSync",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER),
+            cancellable = true
+    )
+    private void opticume$onBackTrackPositionSync(ClientboundEntityPositionSyncPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive()) return;
+        BackTrackModule bt = BackTrackModule.getInstance();
+        if (bt != null && bt.onReceivePacket(packet, (PacketListener) (Object) this)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(
+            method = "handleMoveEntity",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/network/protocol/PacketUtils;ensureRunningOnSameThread(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;Lnet/minecraft/network/PacketProcessor;)V", shift = At.Shift.AFTER),
+            cancellable = true
+    )
+    private void opticume$onBackTrackMoveEntity(ClientboundMoveEntityPacket packet, CallbackInfo ci) {
+        if (BotContext.isBackgroundContextActive()) return;
+        BackTrackModule bt = BackTrackModule.getInstance();
+        if (bt != null && bt.onReceivePacket(packet, (PacketListener) (Object) this)) {
+            ci.cancel();
         }
     }
 

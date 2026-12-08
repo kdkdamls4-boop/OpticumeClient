@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.modules.other;
 
+import dev.opticumeclient.client.combat.RotationManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.setting.BooleanSetting;
@@ -119,13 +120,22 @@ public class FastUseModule extends Module {
         };
 
         if (packets <= 0) return;
-        float yaw = mc.player.getYRot();
-        float pitch = mc.player.getXRot();
+        float[] rot = resolvePacketRotation(mc.player.getYRot(), mc.player.getXRot());
+        float yaw = rot[0];
+        float pitch = rot[1];
         boolean ground = mc.player.onGround();
         boolean hCol = mc.player.horizontalCollision;
 
         for (int i = 0; i < packets; i++) {
             mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(yaw, pitch, ground, hCol));
         }
+    }
+
+    public static float[] resolvePacketRotation(float clientYaw, float clientPitch) {
+        RotationManager rm = RotationManager.getInstance();
+        if (rm != null && rm.isActive()) {
+            return new float[]{rm.getServerYaw(), rm.getServerPitch()};
+        }
+        return new float[]{clientYaw, clientPitch};
     }
 }

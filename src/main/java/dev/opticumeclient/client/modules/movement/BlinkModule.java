@@ -14,7 +14,6 @@ import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -44,8 +43,8 @@ public class BlinkModule extends Module {
     private final Deque<Packet<?>> packetQueue = new ArrayDeque<>();
     private final List<Vec3> trailPoints = new ArrayList<>();
     private final ThreadLocal<Boolean> flushing = ThreadLocal.withInitial(() -> false);
-    private Connection activeConnection = null;
-    private Vec3 originPos = null;
+    private volatile Connection activeConnection = null;
+    private volatile Vec3 originPos = null;
     private long lastPulseMs = 0L;
 
     public BlinkModule() {
@@ -66,7 +65,9 @@ public class BlinkModule extends Module {
 
     @Override
     public String getDisplaySuffix() {
-        return String.valueOf(packetQueue.size());
+        synchronized (packetQueue) {
+            return String.valueOf(packetQueue.size());
+        }
     }
 
     @Override
@@ -74,10 +75,13 @@ public class BlinkModule extends Module {
         synchronized (packetQueue) {
             packetQueue.clear();
         }
-        trailPoints.clear();
-        originPos = mc.player != null ? mc.player.position() : null;
-        if (originPos != null) {
-            trailPoints.add(originPos);
+        Vec3 pos = mc.player != null ? mc.player.position() : null;
+        originPos = pos;
+        synchronized (trailPoints) {
+            trailPoints.clear();
+            if (pos != null) {
+                trailPoints.add(pos);
+            }
         }
         lastPulseMs = System.currentTimeMillis();
     }
@@ -85,8 +89,11 @@ public class BlinkModule extends Module {
     @Override
     public void onDisable() {
         flushAll();
-        trailPoints.clear();
+        synchronized (trailPoints) {
+            trailPoints.clear();
+        }
         originPos = null;
+        activeConnection = null;
     }
 
     public boolean onOutgoingPacket(Connection conn, Packet<?> packet) {
@@ -105,29 +112,50 @@ public class BlinkModule extends Module {
             if (packetQueue.size() >= maxPackets.getIntValue()) {
                 if (pulse.isEnabled()) {
                     flushAllLocked();
-                    originPos = mc.player.position();
-                    trailPoints.clear();
-                    trailPoints.add(originPos);
+                    Vec3 pos = mc.player.position();
+                    originPos = pos;
+                    synchronized (trailPoints) {
+                        trailPoints.clear();
+                        trailPoints.add(pos);
+                    }
                 } else {
                     flushAllLocked();
                     setEnabled(false);
-                    return false;
+                    return true;
                 }
             }
         }
         return true;
     }
 
-    public void onReceivePacket(Packet<?> packet) {
-        if (isEnabled() && packet instanceof ClientboundPlayerPositionPacket) {
-            mc.execute(() -> {
-                flushAll();
-                if (mc.player != null) {
-                    originPos = mc.player.position();
-                    trailPoints.clear();
-                    trailPoints.add(originPos);
-                }
-            });
+    public void onServerTeleport() {
+        if (!isEnabled()) return;
+        flushAll();
+        if (mc.player != null) {
+            Vec3 pos = mc.player.position();
+            originPos = pos;
+            synchronized (trailPoints) {
+                trailPoints.clear();
+                trailPoints.add(pos);
+            }
+        }
+    }
+
+    public void onDisconnect() {
+        synchronized (packetQueue) {
+            packetQueue.clear();
+        }
+        synchronized (trailPoints) {
+            trailPoints.clear();
+        }
+        originPos = null;
+        activeConnection = null;
+        if (isEnabled()) {
+            if (mc != null && !mc.isSameThread()) {
+                mc.execute(() -> setEnabled(false));
+            } else {
+                setEnabled(false);
+            }
         }
     }
 
@@ -144,10 +172,12 @@ public class BlinkModule extends Module {
             return;
         }
         Vec3 pos = mc.player.position();
-        if (trailPoints.isEmpty() || trailPoints.get(trailPoints.size() - 1).distanceToSqr(pos) > 0.04) {
-            trailPoints.add(pos);
-            if (trailPoints.size() > 200) {
-                trailPoints.remove(0);
+        synchronized (trailPoints) {
+            if (trailPoints.isEmpty() || trailPoints.get(trailPoints.size() - 1).distanceToSqr(pos) > 0.04) {
+                trailPoints.add(pos);
+                if (trailPoints.size() > 200) {
+                    trailPoints.remove(0);
+                }
             }
         }
 
@@ -156,8 +186,10 @@ public class BlinkModule extends Module {
             if (now - lastPulseMs >= pulseDelayMs.getIntValue()) {
                 flushAll();
                 originPos = pos;
-                trailPoints.clear();
-                trailPoints.add(pos);
+                synchronized (trailPoints) {
+                    trailPoints.clear();
+                    trailPoints.add(pos);
+                }
                 lastPulseMs = now;
             }
         }
@@ -167,22 +199,28 @@ public class BlinkModule extends Module {
         if (!isEnabled() || mc.player == null) return;
         int accent = ThemeManager.getInstance().getAccentColor(0);
 
-        if (renderGhost.isEnabled() && originPos != null) {
+        Vec3 ghostOrigin = this.originPos;
+        if (renderGhost.isEnabled() && ghostOrigin != null) {
             float hw = mc.player.getBbWidth() * 0.5f;
             float h = mc.player.getBbHeight();
-            AABB box = new AABB(originPos.x - hw, originPos.y, originPos.z - hw,
-                    originPos.x + hw, originPos.y + h, originPos.z + hw);
+            AABB box = new AABB(ghostOrigin.x - hw, ghostOrigin.y, ghostOrigin.z - hw,
+                    ghostOrigin.x + hw, ghostOrigin.y + h, ghostOrigin.z + hw);
             Render3DHelper.drawBoxColor(box, ColorUtils.withAlpha(accent, 210), 1.8f, true);
         }
 
-        if (renderTrail.isEnabled() && trailPoints.size() >= 2 && frame != null) {
+        if (renderTrail.isEnabled() && frame != null) {
+            List<Vec3> snapshot;
+            synchronized (trailPoints) {
+                if (trailPoints.size() < 2) return;
+                snapshot = new ArrayList<>(trailPoints);
+            }
             Vec3 cam = frame.cameraPos();
             Matrix4f pose = frame.poseStack().last().pose();
             BufferBuilder buf = WorldPrimitiveRenderer.beginLines();
             int lineCol = ColorUtils.withAlpha(accent, 190);
-            for (int i = 1; i < trailPoints.size(); i++) {
-                Vec3 a = trailPoints.get(i - 1);
-                Vec3 b = trailPoints.get(i);
+            for (int i = 1; i < snapshot.size(); i++) {
+                Vec3 a = snapshot.get(i - 1);
+                Vec3 b = snapshot.get(i);
                 buf.addVertex(pose, (float) (a.x - cam.x), (float) (a.y + 0.08 - cam.y), (float) (a.z - cam.z)).setColor(lineCol);
                 buf.addVertex(pose, (float) (b.x - cam.x), (float) (b.y + 0.08 - cam.y), (float) (b.z - cam.z)).setColor(lineCol);
             }

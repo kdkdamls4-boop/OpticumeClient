@@ -18,6 +18,8 @@ import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 
+import java.lang.ref.WeakReference;
+
 /**
  * Container & Inventory UX enhancements:
  * - Smooth opening animation & glass themed container backdrop
@@ -36,8 +38,9 @@ public class BetterInventoryModule extends Module {
     private final BooleanSetting durabilityPercent = new BooleanSetting("Durability%", "Процент прочности на повреждённых предметах", true);
     private final BooleanSetting armorUpgradeHint = new BooleanSetting("ArmorHint", "Стрелка ▲ на более сильной броне в инвентаре", true);
 
-    private AbstractContainerScreen<?> lastScreen = null;
+    private WeakReference<AbstractContainerScreen<?>> lastScreenRef = null;
     private float openProgress = 1.0f;
+    private long lastRenderNs = 0L;
 
     public BetterInventoryModule() {
         super("BetterInventory", "Плавное открытие инвентаря, проценты прочности, подсветка слота и подсказка апгрейда брони", Category.VISUALS);
@@ -54,15 +57,37 @@ public class BetterInventoryModule extends Module {
         return INSTANCE;
     }
 
+    @Override
+    public void onDisable() {
+        lastScreenRef = null;
+        openProgress = 1.0f;
+        lastRenderNs = 0L;
+    }
+
+    public boolean hasCachedScreenForTest() {
+        return lastScreenRef != null && lastScreenRef.get() != null;
+    }
+
+    public static float advanceOpenProgress(float current, float speed, float dtSeconds) {
+        float clampedDt = Math.max(0.0f, Math.min(0.05f, dtSeconds));
+        return Math.min(1.0f, current + speed * clampedDt * 15.0f);
+    }
+
     public void onScreenRenderPre(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                   int leftPos, int topPos, int imageWidth, int imageHeight) {
         if (!isEnabled() || graphics == null) return;
-        if (screen != lastScreen) {
-            lastScreen = screen;
+        AbstractContainerScreen<?> prev = lastScreenRef != null ? lastScreenRef.get() : null;
+        long nowNs = System.nanoTime();
+        if (screen != prev) {
+            lastScreenRef = screen != null ? new WeakReference<>(screen) : null;
+            lastRenderNs = nowNs;
             openProgress = openAnimation.isEnabled() ? 0.86f : 1.0f;
         } else if (openAnimation.isEnabled() && openProgress < 1.0f) {
-            openProgress = Math.min(1.0f, openProgress + animSpeed.getFloatValue() * 0.25f);
+            float dt = lastRenderNs > 0L ? (nowNs - lastRenderNs) * 1.0e-9f : 1.0f / 60.0f;
+            lastRenderNs = nowNs;
+            openProgress = advanceOpenProgress(openProgress, animSpeed.getFloatValue(), dt);
         } else {
+            lastRenderNs = nowNs;
             openProgress = 1.0f;
         }
 

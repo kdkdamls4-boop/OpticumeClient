@@ -36,6 +36,7 @@ public class SpearKillModule extends Module {
     private final BooleanSetting playersOnly = new BooleanSetting("PlayersOnly", "Атаковать только игроков", true);
 
     private int lungeCooldown = 0;
+    private boolean autoCharging = false;
 
     public SpearKillModule() {
         super("SpearKill", "Усиление боя копьём (MC 26.3 KineticWeapon: рывок и автозарядка)", Category.COMBAT);
@@ -60,8 +61,15 @@ public class SpearKillModule extends Module {
     @Override
     public void onDisable() {
         lungeCooldown = 0;
-        if (mc.options != null) {
-            mc.options.keyUse.setDown(false);
+        releaseAutoCharge();
+    }
+
+    private void releaseAutoCharge() {
+        if (autoCharging) {
+            if (mc.options != null) {
+                mc.options.keyUse.setDown(false);
+            }
+            autoCharging = false;
         }
     }
 
@@ -91,7 +99,10 @@ public class SpearKillModule extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (mc.player == null || mc.level == null || mc.gameMode == null) {
+            releaseAutoCharge();
+            return;
+        }
 
         LivingEntity target = findTarget();
         ItemStack held = mc.player.getMainHandItem();
@@ -103,19 +114,36 @@ public class SpearKillModule extends Module {
                     held = mc.player.getMainHandItem();
                 }
             }
-            if (!isSpear(held)) return;
+            if (!isSpear(held)) {
+                releaseAutoCharge();
+                return;
+            }
         }
 
-        if (target == null || !target.isAlive()) return;
+        if (target == null || !target.isAlive()) {
+            releaseAutoCharge();
+            return;
+        }
         double dist = OpticumeAuraModule.getDistanceToBox(mc.player.getEyePosition(), target.getBoundingBox());
-        if (dist > range.getValue()) return;
+        if (dist > range.getValue()) {
+            releaseAutoCharge();
+            return;
+        }
 
         KineticWeapon kw = held.get(DataComponents.KINETIC_WEAPON);
         boolean doCharge = mode.is("AutoCharge") || mode.is("Both");
         boolean doLunge = mode.is("KineticLunge") || mode.is("Both");
 
-        if (doCharge && kw != null && !mc.player.isUsingItem() && !mc.player.getCooldowns().isOnCooldown(held)) {
-            mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+        if (doCharge && kw != null && !mc.player.getCooldowns().isOnCooldown(held)) {
+            if (mc.options != null) {
+                mc.options.keyUse.setDown(true);
+                autoCharging = true;
+            }
+            if (!mc.player.isUsingItem()) {
+                mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
+            }
+        } else {
+            releaseAutoCharge();
         }
 
         if (doLunge && lungeCooldown <= 0 && dist > 1.35) {

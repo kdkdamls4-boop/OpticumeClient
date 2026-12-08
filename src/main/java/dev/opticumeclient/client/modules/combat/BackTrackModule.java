@@ -12,7 +12,6 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundEntityPositionSyncPacket;
 import net.minecraft.network.protocol.game.ClientboundMoveEntityPacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.VecDeltaCodec;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -69,29 +68,39 @@ public class BackTrackModule extends Module {
         realServerPos = null;
     }
 
+    public void onSelfTeleport() {
+        if (isEnabled()) {
+            flushAll();
+        }
+    }
+
+    public void onDisconnect() {
+        synchronized (queue) {
+            queue.clear();
+        }
+        trackedEntityId = -1;
+        realServerPos = null;
+    }
+
     public void onAttackTarget(Entity target) {
         if (!isEnabled() || !(target instanceof LivingEntity)) return;
         if (trackedEntityId != target.getId()) {
             flushAll();
             trackedEntityId = target.getId();
             realServerPos = target.position();
-            realPosCodec.setBase(realServerPos);
+            synchronized (realPosCodec) {
+                realPosCodec.setBase(realServerPos);
+            }
         }
         lastCombatMs = System.currentTimeMillis();
     }
 
     /**
-     * Called from ClientConnectionMixin on S2C packet receipt.
+     * Called from ClientPacketListenerMixin on Main client thread after ensureRunningOnSameThread.
      * Returns true if the packet was buffered and should be cancelled for now.
      */
     public boolean onReceivePacket(Packet<?> packet, PacketListener listener) {
         if (!isEnabled() || replaying.get() || mc.player == null || mc.level == null) {
-            return false;
-        }
-
-        // Always flush on self teleport to avoid desync
-        if (packet instanceof ClientboundPlayerPositionPacket) {
-            mc.execute(this::flushAll);
             return false;
         }
 
@@ -100,10 +109,12 @@ public class BackTrackModule extends Module {
         if (aura != null && aura.isEnabled() && aura.getTarget() != null) {
             Entity t = aura.getTarget();
             if (trackedEntityId != t.getId()) {
-                mc.execute(this::flushAll);
+                flushAll();
                 trackedEntityId = t.getId();
                 realServerPos = t.position();
-                realPosCodec.setBase(realServerPos);
+                synchronized (realPosCodec) {
+                    realPosCodec.setBase(realServerPos);
+                }
             }
             lastCombatMs = System.currentTimeMillis();
         }
@@ -121,7 +132,7 @@ public class BackTrackModule extends Module {
                 realPosCodec.setBase(newPos);
             }
             if (mc.player.position().distanceTo(newPos) > maxRange.getValue()) {
-                mc.execute(this::flushAll);
+                flushAll();
                 return false;
             }
             boolean overflow;
@@ -153,7 +164,7 @@ public class BackTrackModule extends Module {
             }
             realServerPos = base;
             if (mc.player.position().distanceTo(base) > maxRange.getValue()) {
-                mc.execute(this::flushAll);
+                flushAll();
                 return false;
             }
             boolean overflow;

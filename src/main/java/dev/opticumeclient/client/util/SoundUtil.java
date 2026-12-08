@@ -69,12 +69,17 @@ public final class SoundUtil {
     }
 
     public static void playUiSound(SoundEvent sound, float volume) {
+        playUiSound(sound, volume, 1.0f);
+    }
+
+    public static void playUiSound(SoundEvent sound, float volume, float pitch) {
         if (sound == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.getSoundManager() == null) return;
-        float clamped = Math.max(0.01f, Math.min(1.0f, volume));
+        float clampedVol = Math.max(0.01f, Math.min(1.0f, volume));
+        float clampedPitch = Math.max(0.5f, Math.min(2.0f, pitch));
         try {
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, 1.0f, clamped));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(sound, clampedPitch, clampedVol));
         } catch (Throwable ignored) {
         }
     }

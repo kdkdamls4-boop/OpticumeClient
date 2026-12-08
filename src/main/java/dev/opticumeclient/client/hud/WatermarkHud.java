@@ -94,17 +94,25 @@ public class WatermarkHud extends Module {
         ));
     }
 
+    public boolean isAutoCenterEnabled() {
+        return autoCenter.isEnabled();
+    }
+
+    public void setAutoCenter(boolean enabled) {
+        autoCenter.setValue(enabled);
+    }
+
     private void onWidgetMoved(float newX, float newY) {
         posY.setValue((double) Math.round(newY));
         float newCenterX = newX + dragWidget.getScaledWidth() * 0.5f;
-        if (dragWidget.isDragging() && autoCenter.isEnabled()) {
+        if (autoCenter.isEnabled()) {
             Minecraft m = Minecraft.getInstance();
             float screenW = (m != null && m.getWindow() != null) ? m.getWindow().getGuiScaledWidth() : 960.0f;
             if (Math.abs(newCenterX - screenW * 0.5f) > 14.0f) {
                 autoCenter.setValue(false);
                 posX.setValue((double) Math.round(newX));
             }
-        } else if (!autoCenter.isEnabled()) {
+        } else {
             posX.setValue((double) Math.round(newX));
         }
     }

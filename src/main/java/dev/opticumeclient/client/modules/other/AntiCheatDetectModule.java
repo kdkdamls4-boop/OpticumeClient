@@ -22,7 +22,8 @@ public class AntiCheatDetectModule extends Module {
     private final BooleanSetting toastNotify = new BooleanSetting("ToastNotify", "Показывать уведомление в HUD", true);
     private final BooleanSetting autoSuggestPreset = new BooleanSetting("SuggestPreset", "Подсказывать подходящий пресет ауры", true);
 
-    private String detectedAntiCheat = "Unknown";
+    private final Object stateLock = new Object();
+    private volatile String detectedAntiCheat = "Unknown";
     private String lastBrand = "";
     private final List<Integer> recentPingIds = new ArrayList<>(12);
     private boolean reportedForSession = false;
@@ -49,29 +50,39 @@ public class AntiCheatDetectModule extends Module {
     }
 
     public void onServerReset() {
-        recentPingIds.clear();
-        lastBrand = "";
-        detectedAntiCheat = "Unknown";
-        reportedForSession = false;
+        synchronized (stateLock) {
+            recentPingIds.clear();
+            lastBrand = "";
+            detectedAntiCheat = "Unknown";
+            reportedForSession = false;
+        }
     }
 
     public void onBrandReceived(String brand) {
         if (brand == null) return;
-        lastBrand = brand.toLowerCase(Locale.ROOT);
-        evaluateHeuristic();
+        String[] alert;
+        synchronized (stateLock) {
+            lastBrand = brand.toLowerCase(Locale.ROOT);
+            alert = evaluateHeuristicLocked();
+        }
+        dispatchAlert(alert);
     }
 
     public void onPingPacket(int pingId) {
-        if (recentPingIds.size() >= 10) {
-            recentPingIds.remove(0);
+        String[] alert = null;
+        synchronized (stateLock) {
+            if (recentPingIds.size() >= 10) {
+                recentPingIds.remove(0);
+            }
+            recentPingIds.add(pingId);
+            if (isEnabled()) {
+                alert = evaluateHeuristicLocked();
+            }
         }
-        recentPingIds.add(pingId);
-        if (isEnabled()) {
-            evaluateHeuristic();
-        }
+        dispatchAlert(alert);
     }
 
-    private void evaluateHeuristic() {
+    private String[] evaluateHeuristicLocked() {
         String candidate = "Unknown";
 
         if (ServerDetection.isFunTime() || ServerDetection.isHolyWorld() || ServerDetection.isSpooky()) {
@@ -107,13 +118,28 @@ public class AntiCheatDetectModule extends Module {
             if (!reportedForSession && isEnabled()) {
                 reportedForSession = true;
                 String hint = autoSuggestPreset.isEnabled() ? " (пресет: " + suggestPresetName(candidate) + ")" : "";
-                if (toastNotify.isEnabled()) {
-                    HudAlertBus.getInstance().addCustomAlert("AntiCheatDetect", detectedAntiCheat + hint, true);
-                }
-                if (chatNotify.isEnabled()) {
-                    ChatUtils.sendClientMessage("Обнаружен античит: §b" + detectedAntiCheat + "§7" + hint);
-                }
+                return new String[]{candidate, hint};
             }
+        }
+        return null;
+    }
+
+    private void dispatchAlert(String[] alert) {
+        if (alert == null || !isEnabled()) return;
+        String ac = alert[0];
+        String hint = alert[1];
+        Runnable task = () -> {
+            if (toastNotify.isEnabled()) {
+                HudAlertBus.getInstance().addCustomAlert("AntiCheatDetect", ac + hint, true);
+            }
+            if (chatNotify.isEnabled()) {
+                ChatUtils.sendClientMessage("Обнаружен античит: §b" + ac + "§7" + hint);
+            }
+        };
+        if (mc != null && !mc.isSameThread()) {
+            mc.execute(task);
+        } else {
+            task.run();
         }
     }
 

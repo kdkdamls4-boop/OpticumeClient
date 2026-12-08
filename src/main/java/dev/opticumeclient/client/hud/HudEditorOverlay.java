@@ -4,6 +4,7 @@ import dev.opticumeclient.client.config.ConfigManager;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Module;
+import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
 import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.render.ColorUtils;
@@ -417,12 +418,15 @@ public final class HudEditorOverlay {
             float wmY = by + 123.0f;
             float wmH = 17.0f;
             float wmW = (iw - 4.0f) * 0.5f;
+            WatermarkHud wm = ModuleManager.getInstance().getModule(WatermarkHud.class);
             if (isInside(mx, my, ix, wmY, wmW, wmH)) {
+                if (wm != null) wm.setAutoCenter(true);
                 w.setPosition((screenW - w.getScaledWidth()) * 0.5f, 6.0f);
                 ConfigManager.getInstance().saveHudChangeQuietly();
                 return true;
             }
             if (isInside(mx, my, ix + wmW + 4.0f, wmY, wmW, wmH)) {
+                if (wm != null) wm.setAutoCenter(false);
                 w.setPosition(6.0f, 6.0f);
                 ConfigManager.getInstance().saveHudChangeQuietly();
                 return true;

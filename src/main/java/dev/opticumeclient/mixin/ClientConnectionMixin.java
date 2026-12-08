@@ -28,7 +28,6 @@ import net.minecraft.network.PacketListener;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.common.ClientboundPingPacket;
 import net.minecraft.network.protocol.game.ClientboundBundlePacket;
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.network.EventLoopGroupHolder;
 import org.spongepowered.asm.mixin.Mixin;
@@ -116,9 +115,13 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
                 BanTrackerStore.getInstance().onDisconnectReason(details.reason().getString());
             }
             FakeLagModule fakeLag = FakeLagModule.getInstance();
-            if (fakeLag != null) fakeLag.flushAll();
+            if (fakeLag != null) fakeLag.onDisconnect();
             PingSpoofModule pingSpoof = PingSpoofModule.getInstance();
-            if (pingSpoof != null) pingSpoof.flushAll();
+            if (pingSpoof != null) pingSpoof.onDisconnect();
+            BlinkModule blink = BlinkModule.getInstance();
+            if (blink != null) blink.onDisconnect();
+            BackTrackModule backTrack = BackTrackModule.getInstance();
+            if (backTrack != null) backTrack.onDisconnect();
             AntiCheatDetectModule acDetect = AntiCheatDetectModule.getInstance();
             if (acDetect != null) acDetect.onServerReset();
             FlagCheckModule flagCheck = FlagCheckModule.getInstance();
@@ -146,18 +149,6 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
             logger.logIncoming(packet);
         }
 
-        if (packet instanceof ClientboundPlayerPositionPacket) {
-            FakeLagModule fl = FakeLagModule.getInstance();
-            if (fl != null && fl.isEnabled()) {
-                fl.onServerTeleport();
-            }
-        }
-
-        BlinkModule blink = BlinkModule.getInstance();
-        if (blink != null && blink.isEnabled()) {
-            blink.onReceivePacket(packet);
-        }
-
         if (packet instanceof ClientboundBundlePacket bundlePacket) {
             for (Packet<?> inner : bundlePacket.subPackets()) {
                 if (AutoBuyEngine.INSTANCE.onReceivePacket(inner)) {
@@ -168,11 +159,6 @@ public abstract class ClientConnectionMixin implements IBotConnection, ProxyMana
         } else if (AutoBuyEngine.INSTANCE.onReceivePacket(packet)) {
             ci.cancel();
             return;
-        }
-
-        BackTrackModule bt = BackTrackModule.getInstance();
-        if (bt != null && bt.onReceivePacket(packet, listener)) {
-            ci.cancel();
         }
     }
 

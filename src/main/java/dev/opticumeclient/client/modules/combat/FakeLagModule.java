@@ -44,9 +44,9 @@ public class FakeLagModule extends Module {
 
     private final Deque<DelayedPacket> queue = new ArrayDeque<>();
     private final ThreadLocal<Boolean> flushing = ThreadLocal.withInitial(() -> false);
-    private Connection activeConnection = null;
-    private Vec3 serverPos = null;
-    private boolean holding = false;
+    private volatile Connection activeConnection = null;
+    private volatile Vec3 serverPos = null;
+    private volatile boolean holding = false;
 
     public FakeLagModule() {
         super("FakeLag", "Буферизация исходящего движения рядом с врагом с рендером серверной позиции", Category.COMBAT);
@@ -74,6 +74,16 @@ public class FakeLagModule extends Module {
         flushAll();
         serverPos = null;
         holding = false;
+        activeConnection = null;
+    }
+
+    public void onDisconnect() {
+        synchronized (queue) {
+            queue.clear();
+        }
+        serverPos = null;
+        holding = false;
+        activeConnection = null;
     }
 
     public boolean onOutgoingPacket(Connection conn, Packet<?> packet) {
@@ -127,6 +137,7 @@ public class FakeLagModule extends Module {
             flushAll();
             serverPos = null;
             holding = false;
+            activeConnection = null;
             return;
         }
         if (!shouldLagNow()) {
@@ -146,13 +157,14 @@ public class FakeLagModule extends Module {
     }
 
     public void renderWorld(TargetEspFrame frame) {
-        if (!isEnabled() || !renderServerBox.isEnabled() || mc.player == null || !holding || serverPos == null) {
+        Vec3 pos = this.serverPos;
+        if (!isEnabled() || !renderServerBox.isEnabled() || mc.player == null || !holding || pos == null) {
             return;
         }
         float hw = mc.player.getBbWidth() * 0.5f;
         float h = mc.player.getBbHeight();
-        AABB box = new AABB(serverPos.x - hw, serverPos.y, serverPos.z - hw,
-                serverPos.x + hw, serverPos.y + h, serverPos.z + hw);
+        AABB box = new AABB(pos.x - hw, pos.y, pos.z - hw,
+                pos.x + hw, pos.y + h, pos.z + hw);
         int col = ColorUtils.withAlpha(ThemeManager.getInstance().getAccentColor(0), 210);
         Render3DHelper.drawBoxColor(box, col, 1.8f, true);
     }

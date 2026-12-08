@@ -62,7 +62,7 @@ public class TotemEffectModule extends Module {
         if (showAlert.isEnabled()) {
             HudAlertBus.getInstance().addCustomAlert("Totem Popped!", "Сработал Тотем Бессмертия", false);
         }
-        SoundUtil.playUiSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.55f);
+        SoundUtil.playUiSound(SoundEvents.EXPERIENCE_ORB_PICKUP, 0.55f, soundPitch.getFloatValue());
     }
 
     public float getSoundPitch() {

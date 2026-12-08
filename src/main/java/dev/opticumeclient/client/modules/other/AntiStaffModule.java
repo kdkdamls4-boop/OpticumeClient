@@ -22,6 +22,12 @@ import java.util.Set;
  * AutoDisable integration, and optional emergency /hub escape.
  */
 public class AntiStaffModule extends Module {
+    public enum AlertKind {
+        NONE,
+        STAFF,
+        STAFF_NEAR
+    }
+
     private static AntiStaffModule INSTANCE;
 
     private static final String[] STAFF_KEYWORDS = {
@@ -118,10 +124,11 @@ public class AntiStaffModule extends Module {
                     currentNear.add(name);
                 }
 
-                if (!knownStaff.contains(name)) {
+                AlertKind kind = decideAlert(!knownStaff.contains(name), near, detectNear.isEnabled(), knownNearStaff.contains(name));
+                if (kind == AlertKind.STAFF_NEAR) {
+                    emitAlert("Staff Near!", name + (isSpec ? " [SPEC]" : "") + " появился рядом!", true);
+                } else if (kind == AlertKind.STAFF) {
                     emitAlert("AntiStaff", name + (isSpec ? " [SPEC]" : " [STAFF]"), false);
-                } else if (near && detectNear.isEnabled() && !knownNearStaff.contains(name)) {
-                    emitAlert("Staff Near!", name + " появился рядом!", true);
                 }
             }
         }
@@ -130,6 +137,16 @@ public class AntiStaffModule extends Module {
         knownStaff.addAll(currentStaff);
         knownNearStaff.clear();
         knownNearStaff.addAll(currentNear);
+    }
+
+    public static AlertKind decideAlert(boolean isNewStaff, boolean near, boolean detectNear, boolean alreadyNear) {
+        if (near && detectNear && !alreadyNear) {
+            return AlertKind.STAFF_NEAR;
+        }
+        if (isNewStaff) {
+            return AlertKind.STAFF;
+        }
+        return AlertKind.NONE;
     }
 
     private void emitAlert(String title, String body, boolean highPriority) {
