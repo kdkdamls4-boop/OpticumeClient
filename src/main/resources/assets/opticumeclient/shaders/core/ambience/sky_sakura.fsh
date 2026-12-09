@@ -13,16 +13,24 @@ layout(std140) uniform AmbienceSkyUniforms {
     vec4 uOutlineColor;
 };
 
-#define u_Time  (uShape.x)
-#define u_Scale (uShape.w)
-#define u_Night (uBottomRightColor.w)
-#define u_Color (uTopLeftColor)
+#define u_Time      (uShape.x)
+#define u_Scale     (uShape.w)
+#define u_Intensity (uBottomRightColor.y)
+#define u_Speed     (uBottomRightColor.z)
+#define u_Night     (uBottomRightColor.w)
+#define u_ThemeMix  (uTopRightColor.z)
+#define u_Color     (uTopLeftColor)
+#define u_Color2    (uBottomLeftColor.rgb)
 
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
+const mat3 OCT_ROT3 = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
+
 float hash31(vec3 p) {
-    return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453123);
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
 }
 
 float noise(vec3 p) {
@@ -51,22 +59,24 @@ float fbm(vec3 p) {
     float a = 0.5;
     for (int i = 0; i < 4; i++) {
         s += a * noise(p);
-        p *= 2.03;
+        p = OCT_ROT3 * p * 2.03 + vec3(5.7, 2.9, 8.3);
         a *= 0.5;
     }
     return s;
 }
 
 vec3 skyRay() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 void main() {
     vec3 rd = skyRay();
-    float t = u_Time;
+    float t = u_Time * u_Speed;
     float n = clamp(u_Night, 0.0, 1.0);
-    float sc = max(0.35, u_Scale);
+    float sc = mix(1.2, 3.6, clamp((u_Scale - 1.0) / 19.0, 0.0, 1.0));
+    float energy = 0.65 + clamp(u_Intensity, 0.05, 1.5) * 1.1;
 
     vec3 col = mix(vec3(0.005, 0.01, 0.03), vec3(0.01, 0.02, 0.06), smoothstep(-0.8, 0.9, rd.y));
 
@@ -77,25 +87,25 @@ void main() {
     float bandWide = exp(-axisDot * axisDot * 7.2);
     float bandCore = exp(-axisDot * axisDot * 42.0);
 
-    vec3 nebulaP = rd * (4.45 * sc) + vec3(t * 0.03, -t * 0.018, t * 0.022);
+    vec3 nebulaP = rd * sc + vec3(t * 0.03, -t * 0.018, t * 0.022);
     float neb1 = fbm(nebulaP);
     float neb2 = fbm(nebulaP * 1.8 + vec3(9.3, 2.1, -4.7));
     float dust = fbm(nebulaP * 2.6 + vec3(-2.7, 7.9, 5.4));
     float neb = smoothstep(0.32, 0.86, neb1 * 0.62 + neb2 * 0.38);
     float darkLanes = smoothstep(0.25, 0.72, dust);
 
-    vec3 nebulaColA = vec3(0.23, 0.35, 0.9);
-    vec3 nebulaColB = vec3(0.86, 0.44, 0.92);
-    vec3 nebulaColC = vec3(0.45, 0.76, 1.0);
-    vec3 nebula = mix(mix(nebulaColA, nebulaColB, neb2), nebulaColC, neb1 * 0.35);
+    vec3 themePrimary = mix(vec3(0.23, 0.35, 0.90), u_Color.rgb, 0.5 * u_ThemeMix);
+    vec3 themeSecondary = mix(vec3(0.86, 0.44, 0.92), u_Color2, 0.5 * u_ThemeMix);
+    vec3 themeLight = vec3(0.45, 0.76, 1.0);
+    vec3 nebula = mix(mix(themePrimary, themeSecondary, neb2), themeLight, neb1 * 0.35);
     nebula *= bandWide * (0.45 + 0.55 * neb);
     nebula *= (1.0 - darkLanes * 0.58);
 
     float pulse = 0.88 + 0.12 * sin(t * 0.65 + neb2 * 4.0);
-    col += nebula * (1.0 + 0.2 * pulse);
+    col += nebula * (1.0 + 0.2 * pulse) * energy;
 
     vec3 core = vec3(1.0, 0.93, 0.79) * band * (0.46 + 0.54 * neb) * (1.0 - darkLanes * 0.4);
-    col += core * 0.74;
+    col += core * 0.74 * energy;
 
     vec3 halo = vec3(0.5, 0.62, 1.0) * bandWide * 0.26;
     halo += vec3(1.0, 0.72, 0.92) * bandCore * 0.18;
@@ -117,7 +127,6 @@ void main() {
     float stars2 = smoothstep(0.997, 0.9998, sh2) * (1.0 - smoothstep(0.0, 0.28, length(sfr2)));
     col += vec3(0.72, 0.82, 1.0) * stars2 * (0.6 + 0.4 * bandWide);
 
-    col *= mix(vec3(1.0), clamp(u_Color.rgb, 0.0, 1.0), 0.1);
     col *= mix(1.0, 1.08, n);
     col = col / (col + vec3(0.95));
     col = pow(clamp(col, 0.0, 1.0), vec3(0.93));

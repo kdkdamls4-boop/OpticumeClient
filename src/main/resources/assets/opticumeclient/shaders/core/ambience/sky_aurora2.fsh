@@ -66,8 +66,9 @@ float dAuroraNoise(vec2 p, float time) {
 }
 
 vec3 divineRayDir() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 vec3 dAuroraColor(vec3 rd, float time, float scale, vec3 colorA, vec3 colorB) {
@@ -116,16 +117,17 @@ void main() {
     vec3 horizonBg = mix(vec3(0.055, 0.030, 0.105), uColorB.rgb * 0.16, 0.45);
     vec3 nadirBg = mix(vec3(0.016, 0.016, 0.045), uColorA.rgb * 0.07, 0.35);
 
-    vec3 bg = rd.y >= 0.0
-            ? mix(horizonBg, zenithBg, smoothstep(0.0, 0.85, rd.y))
-            : mix(horizonBg, nadirBg, smoothstep(0.0, 0.85, -rd.y));
+    vec3 bg = mix(
+            mix(horizonBg, nadirBg, smoothstep(0.0, 0.85, -rd.y)),
+            mix(horizonBg, zenithBg, smoothstep(0.0, 0.85, rd.y)),
+            smoothstep(-0.08, 0.08, rd.y));
 
     vec3 aur = dAuroraColor(rd, animatedTime, max(uScale, 1.0), uColorA.rgb, uColorB.rgb);
-    float lowerAtten = rd.y >= 0.0 ? 1.0 : mix(0.82, 0.52, smoothstep(0.0, 0.9, -rd.y));
+    float lowerAtten = mix(0.50, 1.0, smoothstep(-0.45, 0.20, rd.y));
     vec3 starField = dStars(rd) * mix(0.55, 0.95, smoothstep(0.0, 0.5, abs(rd.y)));
 
     vec3 col = bg + (aur * lowerAtten) + starField * (0.45 + 0.35 * skyGradient);
-    col = clamp(col, 0.0, 1.25);
+    col = vec3(1.0) - exp(-max(col, vec3(0.0)) * 1.1);
 
-    fragColor = vec4(col, uColorA.a);
+    fragColor = vec4(clamp(col, 0.0, 1.0), uColorA.a);
 }

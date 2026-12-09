@@ -440,7 +440,13 @@ public final class SystemModuleCard {
         float knobX = switchX + 2.0f + toggleAnim * (switchW - knobSize - 4.0f);
         float knobY = switchY + (switchH - knobSize) * 0.5f;
         int knobCol = ColorUtils.interpolateColor(SystemTheme.mutedFg(), 0xFFFFFFFF, toggleAnim);
-        Render2DHelper.drawCircle(context, knobX + knobSize * 0.5f, knobY + knobSize * 0.5f, knobSize * 0.5f,
+        float knobCx = knobX + knobSize * 0.5f;
+        float knobCy = knobY + knobSize * 0.5f;
+        if (toggleAnim > 0.05f) {
+            Render2DHelper.drawGlowingDot(context, knobCx, knobCy, knobSize * 0.5f, knobSize * 1.05f,
+                    ColorUtils.withAlphaFactor(accent, alpha * toggleAnim * 0.55f));
+        }
+        Render2DHelper.drawCircle(context, knobCx, knobCy, knobSize * 0.5f,
                 ColorUtils.withAlphaFactor(knobCol, alpha));
 
         float nameScale = 0.86f;

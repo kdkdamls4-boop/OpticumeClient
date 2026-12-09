@@ -102,7 +102,7 @@ public class BpsGraphHud extends Module {
             float graphH = h - 22.0f;
             float maxScale = Math.max(12.0f, (float) peakBps + 2.0f);
 
-            Render2DHelper.drawRoundedRect(context, graphX, graphY, graphW, graphH, 3.0f, 0x4407090E);
+            Render2DHelper.drawRoundedRectFloat(context, graphX, graphY, graphW, graphH, 3.0f, 0x4407090E);
 
             float stepW = graphW / (BPS_SAMPLES - 1);
             int step = 3;

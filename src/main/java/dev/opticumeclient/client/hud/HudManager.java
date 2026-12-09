@@ -139,7 +139,7 @@ public class HudManager {
                     ? accent2
                     : ColorUtils.withAlpha(accent, baseOutlineAlpha);
 
-            Render2DHelper.drawRoundedOutline(
+            Render2DHelper.drawRoundedOutlineFloat(
                     context,
                     x - 2.0f,
                     y - 2.0f,
@@ -168,8 +168,8 @@ public class HudManager {
                 float pillY = (y > 16.0f) ? (y - pillH - 3.5f) : (y + sh + 3.5f);
 
                 int badgeBg = ColorUtils.withAlpha(theme.getBackgroundColor(), (int) (225 * Math.max(0.6f, anim)));
-                Render2DHelper.drawRoundedRect(context, pillX, pillY, pillW, pillH, 3.0f, badgeBg);
-                Render2DHelper.drawRoundedOutline(context, pillX, pillY, pillW, pillH, 3.0f, 1.0f, outlineColor);
+                Render2DHelper.drawRoundedRectFloat(context, pillX, pillY, pillW, pillH, 3.0f, badgeBg);
+                Render2DHelper.drawRoundedOutlineFloat(context, pillX, pillY, pillW, pillH, 3.0f, 1.0f, outlineColor);
                 Render2DHelper.drawScaledText(context, badge, pillX + 4.0f, pillY + 2.5f,
                         ColorUtils.withAlpha(0xFFFFFFFF, (int) (255 * Math.max(0.65f, anim))), badgeScale, false);
             }
@@ -522,9 +522,9 @@ public class HudManager {
         float boxY = screenH - 36.0f;
 
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        Render2DHelper.drawRoundedRect(context, boxX, boxY, boxW, boxH, 4.0f,
+        Render2DHelper.drawRoundedRectFloat(context, boxX, boxY, boxW, boxH, 4.0f,
                 ColorUtils.withAlpha(theme.getBackgroundColor(), 200));
-        Render2DHelper.drawRoundedOutline(context, boxX, boxY, boxW, boxH, 4.0f, 1.0f,
+        Render2DHelper.drawRoundedOutlineFloat(context, boxX, boxY, boxW, boxH, 4.0f, 1.0f,
                 ColorUtils.withAlpha(theme.getPrimaryColor(), 110));
         Render2DHelper.drawScaledText(context, hint, boxX + 8.0f, boxY + 3.5f, theme.getTextColor(), scale, false);
     }

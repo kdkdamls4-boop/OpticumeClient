@@ -39,6 +39,7 @@ public final class SkyPipelines {
     private GpuBuffer uniformBuffer;
     private final Matrix4f invViewProjScratch = new Matrix4f();
     private boolean initialized = false;
+    private static volatile boolean errorLogged = false;
 
     private SkyPipelines() {
     }
@@ -110,7 +111,8 @@ public final class SkyPipelines {
         String mode = module.getSkyModeName();
         float resScale = module.getSkyResolutionScale();
         boolean useHalfRes = resScale < 0.99f && target.width > 4 && target.height > 4;
-        RenderPipeline pipeline = useHalfRes ? offscreenPipelines.get(mode) : pipelines.get(mode);
+        boolean opaque = !useHalfRes && module.getSkyOpacity() >= 0.995f;
+        RenderPipeline pipeline = (useHalfRes || opaque) ? offscreenPipelines.get(mode) : pipelines.get(mode);
         if (pipeline == null) {
             return;
         }
@@ -177,7 +179,8 @@ public final class SkyPipelines {
             pass.setPipeline(PipelineBuilder.compile(pipeline));
             pass.setUniform(UNIFORM_NAME, uniformBuffer);
             pass.draw(3, 1, 0, 0);
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            logOnce(t);
             return;
         }
 
@@ -190,8 +193,16 @@ public final class SkyPipelines {
                 blit.setPipeline(PipelineBuilder.compile(blitPipeline));
                 blit.setUniform("SkySampler", passTargetView, WorldRenderBridge.linearSampler());
                 blit.draw(3, 1, 0, 0);
-            } catch (Throwable ignored) {
+            } catch (Throwable t) {
+                logOnce(t);
             }
+        }
+    }
+
+    private static void logOnce(Throwable t) {
+        if (!errorLogged) {
+            errorLogged = true;
+            System.err.println("[OpticumeClient] SkyPipelines render error: " + t);
         }
     }
 

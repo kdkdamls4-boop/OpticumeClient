@@ -36,6 +36,7 @@ public final class TestRunner {
         TestSupport.runSuite("ModuleBugfixRegressionTest", ModuleBugfixRegressionTest::runAll);
         TestSupport.runSuite("FivePartAuditRegressionTest", FivePartAuditRegressionTest::runAll);
         TestSupport.runSuite("SingleAuditRegressionTest", SingleAuditRegressionTest::runAll);
+        TestSupport.runSuite("VisualPolishRegressionTest", VisualPolishRegressionTest::runAll);
 
         int passed = TestSupport.getTotalPassed();
         int failed = TestSupport.getTotalFailed();

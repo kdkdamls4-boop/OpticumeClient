@@ -120,9 +120,8 @@ public class PotionHud extends Module {
 
         float curY = y + headerH + 3.0f;
         for (PotionLine line : lines) {
-            // Glowing potion color dot
-            Render2DHelper.drawCircle(context, x + 10.0f, curY + 5.0f, 3.0f, ColorUtils.withAlpha(line.color(), 80));
-            Render2DHelper.drawCircle(context, x + 10.0f, curY + 5.0f, 1.8f, line.color());
+            // Glowing potion color dot (smooth bilinear halo + SDF core)
+            Render2DHelper.drawGlowingDot(context, x + 10.0f, curY + 5.0f, 1.9f, 5.2f, line.color());
 
             // Effect Name + Roman Numeral
             Render2DHelper.drawScaledText(context, line.label(), x + 17.0f, curY + 1.5f, line.color(), 0.74f, true);

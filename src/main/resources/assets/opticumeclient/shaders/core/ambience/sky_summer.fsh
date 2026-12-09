@@ -28,8 +28,12 @@ layout(std140) uniform AmbienceSkyUniforms {
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
+const mat2 OCT_ROT = mat2(0.80, -0.60, 0.60, 0.80);
+
 float hash(vec2 p) {
-    return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
 }
 
 float hash13(vec3 p3) {
@@ -51,15 +55,16 @@ float fbm(vec2 p) {
     float a = 0.5;
     for (int i = 0; i < 5; i++) {
         v += noise(p) * a;
-        p = p * 2.0 + vec2(1.7, 3.1);
+        p = OCT_ROT * p * 2.0 + vec2(1.7, 3.1);
         a *= 0.5;
     }
     return v;
 }
 
 vec3 skyRay() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 float roundStars(vec3 dir, float t) {
@@ -117,10 +122,13 @@ void main() {
     float haze = smoothstep(-0.6, 0.08, height) * (1.0 - smoothstep(0.08, 0.45, height));
     vec3 dayHaze = mix(vec3(1.0, 0.55, 0.22), themeTint, uThemeMix);
     vec3 nightHaze = mix(vec3(0.14, 0.20, 0.40), themeTint * 0.5, uThemeMix);
-    sky += mix(dayHaze, nightHaze, night) * haze * (0.22 + uIntensity * 14.0);
+    sky += mix(dayHaze, nightHaze, night) * haze * (0.20 + clamp(uIntensity, 0.05, 1.5) * 0.55);
 
     vec3 overcast = mix(vec3(0.34, 0.38, 0.48), vec3(0.06, 0.08, 0.14), night);
     sky = mix(sky, overcast, clamp(uRain + uThunder, 0.0, 1.0) * 0.35);
 
+    sky = max(sky, vec3(0.0));
+    vec3 hi = max(sky - vec3(0.75), vec3(0.0));
+    sky = min(sky, vec3(0.75)) + 0.25 * (vec3(1.0) - exp(-hi * 4.0));
     fragColor = vec4(clamp(sky, 0.0, 1.0), uAlpha_Sky);
 }

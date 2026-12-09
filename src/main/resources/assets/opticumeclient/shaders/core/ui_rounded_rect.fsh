@@ -20,7 +20,7 @@ void main() {
     vec2 localPos = (fragCoord - 0.5) * size;
     vec2 q = abs(localPos) - halfSize + vec2(radius);
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-    float aa = max(fwidth(dist), 0.75);
+    float aa = clamp(fwidth(dist) * 1.15, 0.25, 0.90);
 
     float mask;
     if (isOutline) {

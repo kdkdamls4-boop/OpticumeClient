@@ -87,8 +87,8 @@ public class RadarHud extends Module {
         try {
             HudPanelRenderer.drawSurface(context, "2D Radar", x, y, size, size, 8.0f, 222, 42);
 
-            Render2DHelper.drawRoundedOutline(context, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, radius, 1.0f, 0x26FFFFFF);
-            Render2DHelper.drawRoundedOutline(context, cx - radius * 0.5f, cy - radius * 0.5f, radius, radius, radius * 0.5f, 1.0f, 0x1AFFFFFF);
+            Render2DHelper.drawRoundedOutlineFloat(context, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, radius, 1.0f, 0x26FFFFFF);
+            Render2DHelper.drawRoundedOutlineFloat(context, cx - radius * 0.5f, cy - radius * 0.5f, radius, radius, radius * 0.5f, 1.0f, 0x1AFFFFFF);
 
             Render2DHelper.drawRect(context, cx - radius, cy, radius * 2.0f, 1.0f, 0x20FFFFFF);
             Render2DHelper.drawRect(context, cx, cy - radius, 1.0f, radius * 2.0f, 0x20FFFFFF);
@@ -123,8 +123,7 @@ public class RadarHud extends Module {
                     float py = cy + (float) (ry / maxRange) * (radius - 3.0f);
 
                     int dotCol = pt.isFriend() ? 0xFF00E676 : 0xFFFF2E54;
-                    Render2DHelper.drawCircle(context, px, py, 2.8f, ColorUtils.withAlpha(dotCol, 90));
-                    Render2DHelper.drawCircle(context, px, py, 1.8f, dotCol);
+                    Render2DHelper.drawGlowingDot(context, px, py, 1.8f, 4.6f, dotCol);
                 }
             }
 

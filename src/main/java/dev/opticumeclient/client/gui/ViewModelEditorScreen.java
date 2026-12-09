@@ -63,14 +63,14 @@ public class ViewModelEditorScreen extends Screen {
         float innerW = panelW - pad * 2.0f;
 
         Render2DHelper.drawBlurredRoundedRect(context, px, py, panelW, panelH, 9.0f, 0xCC090B12, 1.0f);
-        Render2DHelper.drawRoundedRect(context, px, py, panelW, panelH, 9.0f, 0xD80A0C14);
-        Render2DHelper.drawRoundedOutline(context, px, py, panelW, panelH, 9.0f, 1.0f, ColorUtils.withAlpha(accent, 140));
+        Render2DHelper.drawRoundedRectFloat(context, px, py, panelW, panelH, 9.0f, 0xD80A0C14);
+        Render2DHelper.drawRoundedOutlineFloat(context, px, py, panelW, panelH, 9.0f, 1.0f, ColorUtils.withAlpha(accent, 140));
 
         // Header
         Render2DHelper.drawScaledText(context, "ViewModel & Bezier Editor", px + pad, py + 10.0f, 0xFFF2F5FA, 0.92f, true);
         float closeW = 46.0f;
         float closeX = px + panelW - pad - closeW;
-        Render2DHelper.drawRoundedRect(context, closeX, py + 7.0f, closeW, 15.0f, 4.0f, 0x33FFFFFF);
+        Render2DHelper.drawRoundedRectFloat(context, closeX, py + 7.0f, closeW, 15.0f, 4.0f, 0x33FFFFFF);
         Render2DHelper.drawCenteredText(context, "Close", closeX + closeW * 0.5f, py + 11.0f, 0xFFFFFFFF, false);
 
         // Hand switcher + Reset + Test Swing
@@ -105,8 +105,8 @@ public class ViewModelEditorScreen extends Screen {
                             swing.getCurve2X().getFloatValue(), swing.getCurve2Y().getFloatValue()),
                     gx, curY - 2.0f, 0xFFCBD5E1, 0.68f, false);
 
-            Render2DHelper.drawRoundedRect(context, gx, graphY, gw, graphH, 6.0f, 0x99111420);
-            Render2DHelper.drawRoundedOutline(context, gx, graphY, gw, graphH, 6.0f, 0.8f, 0x44FFFFFF);
+            Render2DHelper.drawRoundedRectFloat(context, gx, graphY, gw, graphH, 6.0f, 0x99111420);
+            Render2DHelper.drawRoundedOutlineFloat(context, gx, graphY, gw, graphH, 6.0f, 0.8f, 0x44FFFFFF);
 
             float padG = 8.0f;
             float plotX = gx + padG;
@@ -165,8 +165,8 @@ public class ViewModelEditorScreen extends Screen {
     }
 
     private void drawMiniBtn(GuiGraphicsExtractor ctx, float x, float y, float w, float h, String txt, boolean active, int col) {
-        Render2DHelper.drawRoundedRect(ctx, x, y, w, h, 4.0f, active ? ColorUtils.withAlpha(col, 85) : 0x26FFFFFF);
-        Render2DHelper.drawRoundedOutline(ctx, x, y, w, h, 4.0f, 0.8f, ColorUtils.withAlpha(col, active ? 200 : 80));
+        Render2DHelper.drawRoundedRectFloat(ctx, x, y, w, h, 4.0f, active ? ColorUtils.withAlpha(col, 85) : 0x26FFFFFF);
+        Render2DHelper.drawRoundedOutlineFloat(ctx, x, y, w, h, 4.0f, 0.8f, ColorUtils.withAlpha(col, active ? 200 : 80));
         Render2DHelper.drawCenteredText(ctx, txt, x + w * 0.5f, y + 4.5f, 0xFFF1F5F9, false);
     }
 
@@ -179,7 +179,7 @@ public class ViewModelEditorScreen extends Screen {
         float barY = y + 9.0f;
         float barH = 4.0f;
         float pct = Mth.clamp((float) ((ns.getValue() - ns.getMin()) / Math.max(1e-5, ns.getMax() - ns.getMin())), 0.0f, 1.0f);
-        Render2DHelper.drawRoundedRect(ctx, x, barY, w, barH, 2.0f, 0x38FFFFFF);
+        Render2DHelper.drawRoundedRectFloat(ctx, x, barY, w, barH, 2.0f, 0x38FFFFFF);
         Render2DHelper.drawGradientRoundedRect(ctx, x, barY, Math.max(4.0f, w * pct), barH, 2.0f, c1, c2);
         Render2DHelper.drawCircle(ctx, x + w * pct, barY + barH * 0.5f, 3.2f, 0xFFFFFFFF);
     }

@@ -303,7 +303,21 @@ public class Render2DHelper {
     }
 
     public static void drawCircle(GuiGraphicsExtractor context, float cx, float cy, float radius, int color) {
-        drawRoundedRect(context, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, radius, color);
+        drawRoundedRectFloat(context, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, radius, color);
+    }
+
+    /**
+     * Smooth glowing dot: bilinear radial halo + sub-pixel SDF core.
+     */
+    public static void drawGlowingDot(GuiGraphicsExtractor context, float cx, float cy, float coreRadius, float glowRadius, int color) {
+        if (context == null) return;
+        TextureAssets.ensureInitialized();
+        if (glowRadius > 0.5f) {
+            drawCroppedTextureFloat(context, TextureAssets.GLOW_RADIAL, cx - glowRadius, cy - glowRadius,
+                    glowRadius * 2.0f, glowRadius * 2.0f, 0.0f, 0.0f, 1.0f, 1.0f,
+                    ColorUtils.withAlphaFactor(color, 0.58f));
+        }
+        drawCircle(context, cx, cy, coreRadius, color);
     }
 
     /**
@@ -316,7 +330,8 @@ public class Render2DHelper {
         TextureAssets.ensureInitialized();
         float expand = spread * 1.5f;
         int haloColor = ColorUtils.withAlphaFactor(glowColor, 0.55f);
-        drawTexture(context, TextureAssets.GLOW_RADIAL, x - expand, y - expand, w + expand * 2.0f, h + expand * 2.0f, haloColor);
+        drawCroppedTextureFloat(context, TextureAssets.GLOW_RADIAL, x - expand, y - expand, w + expand * 2.0f, h + expand * 2.0f,
+                0.0f, 0.0f, 1.0f, 1.0f, haloColor);
     }
 
     /**
@@ -448,7 +463,7 @@ public class Render2DHelper {
         float intensity = 1.0f - (dist / 95.0f);
         int alpha = (int) (intensity * intensity * 150.0f);
         if (alpha > 5) {
-            drawRoundedOutline(context, x, y, w, h, radius, 1.0f, ColorUtils.withAlpha(accentColor, alpha));
+            drawRoundedOutlineFloat(context, x, y, w, h, radius, 1.0f, ColorUtils.withAlpha(accentColor, alpha));
         }
     }
 
@@ -458,7 +473,7 @@ public class Render2DHelper {
         float barY = y + (h - barH) * 0.5f;
         int c = ColorUtils.withAlpha(colorTop, (int) (255 * progress));
         drawGlow(context, x, barY, 2.5f, barH, 5.0f, ColorUtils.withAlpha(colorTop, (int) (120 * progress)));
-        drawRoundedRect(context, x, barY, 2.5f, barH, 1.2f, c);
+        drawRoundedRectFloat(context, x, barY, 2.5f, barH, 1.2f, c);
     }
 
     public static void drawTexture(GuiGraphicsExtractor context, Identifier texture, float x, float y, float width, float height, int color) {

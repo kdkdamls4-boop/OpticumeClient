@@ -326,10 +326,8 @@ public class DynamicIslandHud extends Module {
                 // Live indicator dot on right edge
                 float pulse = 0.75f + 0.25f * (float) Math.sin(System.currentTimeMillis() / 360.0);
                 float dotX = drawX + curW - 10.5f;
-                Render2DHelper.drawCircle(context, dotX, centerY, 4.2f,
-                        ColorUtils.withAlpha(0xFF22C55E, Math.round(52 * pulse * idleAlpha)));
-                Render2DHelper.drawCircle(context, dotX, centerY, 2.1f,
-                        ColorUtils.withAlpha(0xFF22C55E, Math.round(245 * idleAlpha)));
+                Render2DHelper.drawGlowingDot(context, dotX, centerY, 2.1f, 6.0f,
+                        ColorUtils.withAlpha(0xFF22C55E, Math.round(245 * idleAlpha * (0.6f + 0.4f * pulse))));
             }
 
             if (alertAlpha > 0.02f && lastAlert != null) {
@@ -337,9 +335,7 @@ public class DynamicIslandHud extends Module {
                 int badgeCol = state ? 0xFF22C55E : 0xFFEF4444;
 
                 float dotX = drawX + 31.0f;
-                Render2DHelper.drawCircle(context, dotX, centerY - 1.0f, 5.2f,
-                        ColorUtils.withAlpha(badgeCol, Math.round(58 * alertAlpha)));
-                Render2DHelper.drawCircle(context, dotX, centerY - 1.0f, 2.7f,
+                Render2DHelper.drawGlowingDot(context, dotX, centerY - 1.0f, 2.7f, 7.0f,
                         ColorUtils.withAlpha(badgeCol, Math.round(248 * alertAlpha)));
 
                 float tx = drawX + 42.0f;

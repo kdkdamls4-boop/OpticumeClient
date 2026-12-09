@@ -239,10 +239,10 @@ public class ArrayListHud extends Module {
 
         for (int i = 0; i < rowCount; i++) {
             RowHolder row = rowHolders.get(i);
-            Render2DHelper.drawRoundedRect(context, row.pillX, row.pillY, row.pillW, row.rowH - 1.0f, 3.0f,
+            Render2DHelper.drawRoundedRectFloat(context, row.pillX, row.pillY, row.pillW, row.rowH - 1.0f, 3.0f,
                     ColorUtils.withAlpha(0xFF0D0F18, (int) (205 * row.anim)));
             float barX = row.pillX + row.pillW - 2.2f;
-            Render2DHelper.drawRoundedRect(context, barX, row.pillY, 2.2f, row.rowH - 1.0f, 1.0f,
+            Render2DHelper.drawRoundedRectFloat(context, barX, row.pillY, 2.2f, row.rowH - 1.0f, 1.0f,
                     ColorUtils.withAlpha(row.waveColor, row.alpha255));
         }
 

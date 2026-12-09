@@ -18,99 +18,102 @@ layout(std140) uniform AmbienceSkyUniforms {
 #define uIntensity  (uBottomRightColor.y)
 #define uSpeed      (uBottomRightColor.z)
 #define uColor      (uTopLeftColor.rgb)
+#define uColor2     (uBottomLeftColor.rgb)
 #define uAlpha_Sky  (uTopLeftColor.a)
 
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
-float hash(vec2 point) {
-    point = fract(point * vec2(123.34, 345.45));
-    point += dot(point, point + 34.345);
-    return fract(point.x * point.y);
+const mat3 OCT_ROT3 = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
+
+float hash31(vec3 p) {
+    p = fract(p * 0.1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
 }
 
-float noise(vec2 point) {
-    vec2 cell = floor(point);
-    vec2 local = fract(point);
-    local = local * local * (3.0 - 2.0 * local);
-
-    float a = hash(cell);
-    float b = hash(cell + vec2(1.0, 0.0));
-    float c = hash(cell + vec2(0.0, 1.0));
-    float d = hash(cell + vec2(1.0, 1.0));
-    return mix(mix(a, b, local.x), mix(c, d, local.x), local.y);
+float noise3(vec3 p) {
+    vec3 i = floor(p);
+    vec3 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    float n000 = hash31(i);
+    float n100 = hash31(i + vec3(1.0, 0.0, 0.0));
+    float n010 = hash31(i + vec3(0.0, 1.0, 0.0));
+    float n110 = hash31(i + vec3(1.0, 1.0, 0.0));
+    float n001 = hash31(i + vec3(0.0, 0.0, 1.0));
+    float n101 = hash31(i + vec3(1.0, 0.0, 1.0));
+    float n011 = hash31(i + vec3(0.0, 1.0, 1.0));
+    float n111 = hash31(i + vec3(1.0, 1.0, 1.0));
+    return mix(mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+               mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y), f.z);
 }
 
-float fbm(vec2 point) {
+float fbm3(vec3 p, int octaves) {
     float value = 0.0;
     float amplitude = 0.5;
-    for (int index = 0; index < 5; index++) {
-        value += noise(point) * amplitude;
-        point = point * 2.03 + vec2(13.1, 7.7);
+    for (int i = 0; i < 5; i++) {
+        if (i >= octaves) break;
+        value += noise3(p) * amplitude;
+        p = OCT_ROT3 * p * 2.03 + vec3(13.1, 7.7, 3.9);
         amplitude *= 0.5;
     }
     return value;
 }
 
-float ridged(vec2 point) {
+float ridged3(vec3 p, int octaves) {
     float value = 0.0;
     float amplitude = 0.55;
-    for (int index = 0; index < 4; index++) {
-        float ridge = 1.0 - abs(noise(point) * 2.0 - 1.0);
+    for (int i = 0; i < 4; i++) {
+        if (i >= octaves) break;
+        float ridge = 1.0 - abs(noise3(p) * 2.0 - 1.0);
         value += ridge * amplitude;
-        point = point * 2.15 + vec2(4.7, 9.2);
+        p = OCT_ROT3 * p * 2.15 + vec3(4.7, 9.2, 2.3);
         amplitude *= 0.5;
     }
     return value;
 }
 
 vec3 skyRay() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 void main() {
     vec3 worldRay = skyRay();
 
-    vec3 basisX = normalize(vec3(0.74, 0.18, 0.65));
-    vec3 basisY = normalize(vec3(-0.22, 0.96, 0.18));
-    vec2 flow = vec2(dot(worldRay, basisX), dot(worldRay, basisY))
-            * max(uScale, 0.001) * 0.8;
+    float sc = mix(0.9, 3.0, clamp((uScale - 1.0) / 19.0, 0.0, 1.0));
     float animation = uTime * uSpeed;
-    vec2 drift = vec2(animation * 0.22, animation * 0.15);
+    vec3 drift = vec3(animation * 0.18, -animation * 0.12, animation * 0.09);
 
-    vec2 warp = vec2(
-        fbm(flow * 0.85 + drift * 0.55 + vec2(0.0, 4.1)),
-        fbm(flow * 0.80 - drift * 0.42 + vec2(3.7, 1.8))
+    // Seamless 3D caustic network on the unit sphere (no flat projection, no mirrored hemispheres)
+    vec3 p = worldRay * sc;
+    vec3 warp = vec3(
+        fbm3(p * 0.85 + drift * 0.55, 3),
+        fbm3(p * 0.80 - drift * 0.42 + vec3(3.7, 1.8, 6.1), 3),
+        fbm3(p * 0.90 + drift * 0.30 + vec3(8.3, 5.2, 2.4), 3)
     );
-    vec2 warpedFlow = flow + (warp - 0.5) * 1.7;
+    vec3 warped = p + (warp - 0.5) * 1.7;
 
-    float mist = fbm(warpedFlow * 0.70 - drift * 0.18 + vec2(4.2, 8.1));
-    float diagonal1 = warpedFlow.x * 1.02 + warpedFlow.y * 0.38 + animation * 0.21;
-    float diagonal2 = warpedFlow.x * -0.58 + warpedFlow.y * 1.10 - animation * 0.13;
+    float mist = fbm3(warped * 0.70 - drift * 0.18 + vec3(4.2, 8.1, 1.3), 4);
+    float diagonal1 = dot(warped, vec3(1.02, 0.38, 0.55)) + animation * 0.21;
+    float diagonal2 = dot(warped, vec3(-0.58, 1.10, -0.35)) - animation * 0.13;
 
-    float band1 = 1.0 - abs(sin(diagonal1 * 1.85 + mist * 4.8));
-    float band2 = 1.0 - abs(sin(diagonal2 * 1.45 - mist * 3.2));
-    band1 = pow(clamp(band1, 0.0, 1.0), 4.6);
-    band2 = pow(clamp(band2, 0.0, 1.0), 5.1);
+    float band1 = pow(clamp(1.0 - abs(sin(diagonal1 * 1.85 + mist * 4.8)), 0.0, 1.0), 4.6);
+    float band2 = pow(clamp(1.0 - abs(sin(diagonal2 * 1.45 - mist * 3.2)), 0.0, 1.0), 5.1);
 
-    float veins = ridged(warpedFlow * 1.90 + vec2(mist * 2.7, mist * 1.9) - drift * 0.55);
-    veins = pow(clamp(veins, 0.0, 1.0), 2.6);
-    float micro = ridged(warpedFlow * 3.6 - vec2(7.1, 2.6) + drift * 0.35);
-    micro = pow(clamp(micro, 0.0, 1.0), 5.8);
+    float veins = pow(clamp(ridged3(warped * 1.9 + vec3(mist * 2.7) - drift * 0.55, 4), 0.0, 1.0), 2.6);
+    float micro = pow(clamp(ridged3(warped * 3.6 - vec3(7.1, 2.6, 1.9) + drift * 0.35, 3), 0.0, 1.0), 5.8);
 
-    float energy = clamp(
-        mist * 0.24 + band1 * 0.70 + band2 * 0.40
-        + veins * 0.84 + micro * 0.28,
-        0.0,
-        1.0
-    );
+    float energy = clamp(mist * 0.24 + band1 * 0.70 + band2 * 0.40 + veins * 0.84 + micro * 0.28, 0.0, 1.0);
     float contrast = mix(0.75, 1.4, clamp(uIntensity, 0.0, 1.0));
     float core = smoothstep(0.16, 0.98, energy * contrast);
-    float glow = pow(clamp(max(veins, band1), 0.0, 1.0), 1.35) * 0.55
-            + micro * 0.22;
+    float glow = pow(clamp(max(veins, band1), 0.0, 1.0), 1.35) * 0.55 + micro * 0.22;
     float pulse = 0.97 + sin(animation * 1.35) * 0.03;
-    vec3 color = uColor * (0.30 + mist * 0.18 + core * 0.82 + glow * 0.45) * pulse;
 
+    vec3 tint = mix(uColor, uColor2, clamp(mist * 1.2 - 0.1, 0.0, 1.0) * 0.6);
+    vec3 color = tint * (0.30 + mist * 0.18 + core * 0.82 + glow * 0.45) * pulse;
+
+    color = vec3(1.0) - exp(-max(color, vec3(0.0)) * 1.3);
     fragColor = vec4(clamp(color, 0.0, 1.0), uAlpha_Sky);
 }

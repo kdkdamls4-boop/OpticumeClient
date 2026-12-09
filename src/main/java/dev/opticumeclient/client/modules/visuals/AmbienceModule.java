@@ -268,7 +268,7 @@ public class AmbienceModule extends Module {
     }
 
     public float getSkyResolutionScale() {
-        return getShaderQualityIndex() == 2 ? 1.0f : 0.5f;
+        return getShaderQualityIndex() == 0 ? 0.5f : 1.0f;
     }
 
     public boolean isShaderSkyActive() {

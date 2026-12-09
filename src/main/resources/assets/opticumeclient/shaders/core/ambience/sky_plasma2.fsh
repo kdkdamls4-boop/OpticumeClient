@@ -16,12 +16,15 @@ layout(std140) uniform AmbienceSkyUniforms {
 #define u_Time      (uShape.x)
 #define u_Scale     (uShape.w)
 #define u_Intensity (uBottomRightColor.y)
+#define u_Speed     (uBottomRightColor.z)
 #define u_Color     (uTopLeftColor.rgb)
 #define u_Color2    (uBottomLeftColor.rgb)
 #define u_Alpha     (uTopLeftColor.a)
 
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
+
+const mat3 OCT_ROT3 = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
 
 mat3 rotY(float a) {
     float c = cos(a), s = sin(a);
@@ -53,15 +56,16 @@ float fbm(vec3 p) {
     float amplitude = 0.55;
     for (int i = 0; i < 5; ++i) {
         value += amplitude * valueNoise(p);
-        p = p * 2.03 + vec3(17.3, 9.1, 13.7);
+        p = OCT_ROT3 * p * 2.03 + vec3(17.3, 9.1, 13.7);
         amplitude *= 0.5;
     }
     return value;
 }
 
 vec3 skyRay() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 void main() {
@@ -71,8 +75,8 @@ void main() {
     vec3 secondary = clamp(u_Color2, 0.0, 1.0);
     vec3 softAccent = mix(primary, secondary, 0.28);
     float spatialScale = mix(1.1, 4.8, clamp((u_Scale - 1.0) / 19.0, 0.0, 1.0));
-    float t = u_Time * 0.012;
-    float spin = u_Time * 0.085;
+    float t = u_Time * u_Speed * 0.012;
+    float spin = u_Time * u_Speed * 0.085;
     vec3 flowRay = rotY(spin) * ray;
     flowRay = rotY(flowRay.y * 1.35 + sin(u_Time * 0.045) * 0.18) * flowRay;
     vec3 contourRay = rotY(-spin * 0.58 + ray.y * 0.82) * ray;
@@ -97,5 +101,7 @@ void main() {
     base += contour * contourMask * softAccent * 0.105;
 
     float energy = mix(0.72, 1.48, clamp((u_Intensity - 0.1) / 0.9, 0.0, 1.0));
-    fragColor = vec4(clamp(base * energy, 0.0, 1.0), clamp(u_Alpha, 0.0, 1.0));
+    vec3 finalColor = base * energy;
+    finalColor = vec3(1.0) - exp(-max(finalColor, vec3(0.0)) * 1.25);
+    fragColor = vec4(clamp(finalColor, 0.0, 1.0), clamp(u_Alpha, 0.0, 1.0));
 }

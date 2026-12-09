@@ -13,58 +13,50 @@ layout(std140) uniform AmbienceSkyUniforms {
     vec4 uOutlineColor;
 };
 
-#define u_Time  (uShape.x)
-#define u_Scale (uShape.w)
-#define u_Color (uTopLeftColor)
-#define u_Color2 (uBottomLeftColor.rgb)
-
-#define TAU 6.28318530718
-#define MAX_ITER 5
-#define INTENSITY 0.005
+#define u_Time      (uShape.x)
+#define u_Scale     (uShape.w)
+#define u_Intensity (uBottomRightColor.y)
+#define u_Speed     (uBottomRightColor.z)
+#define u_Color     (uTopLeftColor)
+#define u_Color2    (uBottomLeftColor.rgb)
 
 layout(location = 0) in vec2 texCoord;
 layout(location = 0) out vec4 fragColor;
 
+const mat3 OCT_ROT3 = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
+
 vec3 skyRay() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 void main() {
     vec3 ray = skyRay();
+    float sc = mix(1.2, 3.4, clamp((u_Scale - 1.0) / 19.0, 0.0, 1.0));
+    float tt = u_Time * u_Speed * 0.35;
 
-    vec3 basisX = normalize(vec3(0.74, 0.18, 0.65));
-    vec3 basisY = normalize(vec3(-0.22, 0.96, 0.18));
-    vec2 p = vec2(dot(ray, basisX), dot(ray, basisY)) * max(u_Scale, 0.001) * TAU - 250.0;
-
-    vec2 iterPos = p;
-    float value = 1.0;
-    float timeOffset = u_Time * 0.5 + 23.0;
-
-    for (int n = 0; n < MAX_ITER; n++) {
-        float iterTime = timeOffset * (1.0 - (3.5 / float(n + 1)));
-        iterPos = p + vec2(
-            cos(iterTime - iterPos.x) + sin(iterTime + iterPos.y),
-            sin(iterTime - iterPos.y) + cos(iterTime + iterPos.x)
+    // Seamless 3D domain-warped plasma on the unit sphere (no poles, no mirrored hemispheres)
+    vec3 q = ray * sc;
+    for (int i = 0; i < 4; i++) {
+        float fi = float(i);
+        q += 0.45 * vec3(
+            sin(q.y * 1.7 + tt + fi),
+            sin(q.z * 1.9 - tt * 0.8 + fi * 1.3),
+            sin(q.x * 1.5 + tt * 0.6 + fi * 2.1)
         );
-
-        float sinX = sin(iterPos.x + iterTime);
-        float cosY = cos(iterPos.y + iterTime);
-        float compX = p.x * INTENSITY / max(abs(sinX), 0.001);
-        float compY = p.y * INTENSITY / max(abs(cosY), 0.001);
-        value += 1.0 / max(sqrt(compX * compX + compY * compY), 0.001);
+        q = OCT_ROT3 * q * 1.12;
     }
 
-    value = 1.17 - pow(value / float(MAX_ITER), 1.4);
-    float pwr = value * value;
-    pwr = pwr * pwr;
-    pwr = pwr * pwr;
+    float v1 = 0.5 + 0.5 * sin(q.x * 1.3 + q.y * 0.9 + q.z * 1.1 + tt);
+    float v2 = 0.5 + 0.5 * sin(length(q) * 0.9 - tt * 1.2);
+    float field = mix(v1, v2, 0.45);
+    float ridge = pow(1.0 - abs(2.0 * field - 1.0), 3.0);
 
-    vec3 baseColor = vec3(abs(pwr));
-    vec3 enhanced = clamp(baseColor + vec3(0.0, 0.35, 0.5), 0.0, 1.0);
-    float luminance = dot(enhanced, vec3(0.299, 0.587, 0.114));
-    vec3 themeMix = mix(u_Color.rgb, u_Color2, clamp(luminance, 0.0, 1.0));
-    vec3 color = vec3(luminance) * themeMix * 1.4;
+    vec3 base = mix(u_Color.rgb * 0.18, u_Color2 * 0.35, field);
+    vec3 glow = mix(u_Color.rgb, u_Color2, field) * ridge * (0.9 + clamp(u_Intensity, 0.05, 1.5) * 1.6);
+    vec3 col = base + glow;
 
-    fragColor = vec4(clamp(color, 0.0, 1.0), u_Color.a);
+    col = vec3(1.0) - exp(-max(col, vec3(0.0)) * 1.2);
+    fragColor = vec4(clamp(col, 0.0, 1.0), u_Color.a);
 }

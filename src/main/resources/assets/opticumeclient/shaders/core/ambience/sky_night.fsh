@@ -29,6 +29,8 @@ layout(location = 0) out vec4 fragColor;
 
 const float PI = 3.14159265359;
 const float TAU = 6.28318530718;
+const mat2 OCT_ROT = mat2(0.80, -0.60, 0.60, 0.80);
+const mat3 OCT_ROT3 = mat3(0.00, 0.80, 0.60, -0.80, 0.36, -0.48, -0.60, -0.48, 0.64);
 
 float hash12(vec2 value) {
     vec3 p = fract(vec3(value.xyx) * 0.1031);
@@ -52,7 +54,7 @@ float fbm(vec2 point) {
     float weight = 0.5;
     for (int octave = 0; octave < 5; octave++) {
         result += noise(point) * weight;
-        point = point * 2.03 + vec2(3.7, 1.9);
+        point = OCT_ROT * point * 2.03 + vec2(3.7, 1.9);
         weight *= 0.5;
     }
     return result;
@@ -66,8 +68,9 @@ vec2 seamlessNoisePoint(vec2 uv, float radius, float verticalScale, float seed) 
 }
 
 vec3 skyRay() {
-    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.0, 1.0);
-    return normalize(world.xyz / max(abs(world.w), 1.0e-5));
+    vec4 world = uInvViewProj * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    float w = abs(world.w) < 1.0e-5 ? (world.w < 0.0 ? -1.0e-5 : 1.0e-5) : world.w;
+    return normalize(world.xyz / w);
 }
 
 float hash31(vec3 p) {
@@ -100,7 +103,7 @@ float fbm3(vec3 p) {
     float w = 0.5;
     for (int i = 0; i < 4; i++) {
         r += valueNoise3(p) * w;
-        p = p * 2.03 + vec3(5.3, 3.1, 7.7);
+        p = OCT_ROT3 * p * 2.03 + vec3(5.3, 3.1, 7.7);
         w *= 0.5;
     }
     return r;
@@ -123,7 +126,7 @@ float starLayer(vec2 uv, float scale, float cutoff, vec2 offset, float time) {
     float core = 1.0 - smoothstep(radius, radius + 0.042, length(local));
     float halo = 1.0 - smoothstep(radius * 1.5, radius * 3.0 + 0.02, length(local));
     float twinkle = 0.76 + 0.24 * sin(time * (0.8 + randomValue * 1.7) + randomValue * 31.0);
-    return exists * (core + halo * 0.045) * twinkle;
+    return exists * (core + halo * 0.045) * twinkle * (1.0 - smoothstep(0.20, 0.42, abs(uv.y)));
 }
 
 float nebulaBand(vec2 uv, float center, float width, float seed, float time, float scale) {
