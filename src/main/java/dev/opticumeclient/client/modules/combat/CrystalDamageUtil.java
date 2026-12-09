@@ -123,10 +123,12 @@ public final class CrystalDamageUtil {
         double dx = 1.0 / ((box.maxX - box.minX) * 2.0 + 1.0);
         double dy = 1.0 / ((box.maxY - box.minY) * 2.0 + 1.0);
         double dz = 1.0 / ((box.maxZ - box.minZ) * 2.0 + 1.0);
+        if (!Double.isFinite(dx) || !Double.isFinite(dy) || !Double.isFinite(dz)
+                || dx <= 0.0 || dy <= 0.0 || dz <= 0.0) {
+            return 0.0;
+        }
         double offX = (1.0 - Math.floor(1.0 / dx) * dx) / 2.0;
         double offZ = (1.0 - Math.floor(1.0 / dz) * dz) / 2.0;
-
-        if (dx < 0.0 || dy < 0.0 || dz < 0.0) return 0.0;
 
         int clear = 0;
         int total = 0;

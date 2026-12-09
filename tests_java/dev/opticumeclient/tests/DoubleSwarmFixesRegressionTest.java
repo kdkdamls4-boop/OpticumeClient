@@ -134,7 +134,7 @@ public final class DoubleSwarmFixesRegressionTest {
             } catch (Exception e) {
                 throw new RuntimeException(e);
             } finally {
-                bsm.removeBot(testNick);
+                bsm.removeBot(testNick, false);
                 if (tempFile != null) {
                     try {
                         Files.deleteIfExists(tempFile);

@@ -20,7 +20,8 @@ public class TriggerBotModule extends Module {
 
     @Override
     public void onTick() {
-        if (mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (mc == null || mc.player == null || mc.level == null || mc.gameMode == null) return;
+        if (mc.gui != null && mc.gui.screen() != null) return;
 
         if (checkCooldown.isEnabled() && mc.player.getAttackStrengthScale(0.0f) < 0.95f) {
             return;

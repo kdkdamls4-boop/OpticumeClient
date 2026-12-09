@@ -192,10 +192,24 @@ public final class InventoryUtil {
         if (mc == null || mc.player == null || mc.gameMode == null || mc.player.inventoryMenu == null) {
             return false;
         }
-        if (!isInventoryMenuActive(mc, true)) {
+        return isInventoryMenuStateActive(
+                mc.player.containerMenu,
+                mc.player.inventoryMenu,
+                mc.player.inventoryMenu.getCarried().isEmpty(),
+                requireEmptyCursor
+        );
+    }
+
+    public static boolean isInventoryMenuStateActive(
+            Object containerMenu,
+            Object inventoryMenu,
+            boolean cursorEmpty,
+            boolean requireEmptyCursor
+    ) {
+        if (inventoryMenu == null || containerMenu != inventoryMenu) {
             return false;
         }
-        return !requireEmptyCursor || mc.player.inventoryMenu.getCarried().isEmpty();
+        return !requireEmptyCursor || cursorEmpty;
     }
 
     /**

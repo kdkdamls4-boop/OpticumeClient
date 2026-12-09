@@ -165,6 +165,10 @@ public class BotSessionManager {
     }
 
     public boolean removeBot(String name) {
+        return removeBot(name, true);
+    }
+
+    public boolean removeBot(String name, boolean saveToDisk) {
         BotSession session = getBot(name);
         if (session == null) return false;
         if (activeSession == session) switchToMain();
@@ -173,7 +177,9 @@ public class BotSessionManager {
         session.disconnect();
         unregisterListenersOf(session);
         sessions.remove(session.getName());
-        save();
+        if (saveToDisk) {
+            save();
+        }
         return true;
     }
 
