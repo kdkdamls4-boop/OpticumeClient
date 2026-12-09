@@ -47,6 +47,7 @@ public class FakeLagModule extends Module {
     private volatile Connection activeConnection = null;
     private volatile Vec3 serverPos = null;
     private volatile boolean holding = false;
+    private volatile boolean cachedShouldLag = false;
 
     public FakeLagModule() {
         super("FakeLag", "Буферизация исходящего движения рядом с врагом с рендером серверной позиции", Category.COMBAT);
@@ -74,6 +75,7 @@ public class FakeLagModule extends Module {
         flushAll();
         serverPos = null;
         holding = false;
+        cachedShouldLag = false;
         activeConnection = null;
     }
 
@@ -83,6 +85,7 @@ public class FakeLagModule extends Module {
         }
         serverPos = null;
         holding = false;
+        cachedShouldLag = false;
         activeConnection = null;
     }
 
@@ -95,7 +98,7 @@ public class FakeLagModule extends Module {
         }
         activeConnection = conn;
 
-        if (!shouldLagNow()) {
+        if (!cachedShouldLag) {
             flushAll();
             updateServerPosFromPacket(mp);
             return false;
@@ -134,13 +137,16 @@ public class FakeLagModule extends Module {
     @Override
     public void onTick() {
         if (mc.player == null || mc.level == null) {
+            cachedShouldLag = false;
             flushAll();
             serverPos = null;
             holding = false;
             activeConnection = null;
             return;
         }
-        if (!shouldLagNow()) {
+        boolean lag = shouldLagNow();
+        cachedShouldLag = lag;
+        if (!lag) {
             flushAll();
             serverPos = mc.player.position();
             holding = false;

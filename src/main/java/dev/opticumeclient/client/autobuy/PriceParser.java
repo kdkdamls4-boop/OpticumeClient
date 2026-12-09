@@ -29,8 +29,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class PriceParser {
-    private static final Pattern UNIT_PRICE_PATTERN = Pattern.compile("(?i)Цена за 1 ед\\.?:\\s*\\$?\\s*([\\d\\s\\u00A0,]+)");
-    private static final Pattern TOTAL_PRICE_PATTERN = Pattern.compile("(?i)(?:^|\\n|\\r)Цена:\\s*\\$?\\s*([\\d\\s\\u00A0,]+)");
+    private static final Pattern UNIT_PRICE_PATTERN = Pattern.compile("(?i)Цена за 1 ед\\.?:\\s*\\$?\\s*([\\d\\s\\u00A0.,_]+?)(?:\\s*(кк|kk|млн|тыс|k|к|m|м)(?!\\p{L}))?(?=\\s|$|[^\\d.,_\\p{L}])");
+    private static final Pattern TOTAL_PRICE_PATTERN = Pattern.compile("(?i)(?:^|\\n|\\r)Цена:\\s*\\$?\\s*([\\d\\s\\u00A0.,_]+?)(?:\\s*(кк|kk|млн|тыс|k|к|m|м)(?!\\p{L}))?(?=\\s|$|[^\\d.,_\\p{L}])");
     private static final Pattern DURABILITY_PATTERN = Pattern.compile("(?:Прочность|Прочка|Durability)[^\\d]*([\\d]+)\\s*%");
 
     private PriceParser() {
@@ -123,7 +123,7 @@ public final class PriceParser {
         return new long[]{unitPrice, totalPrice};
     }
 
-    private static final Pattern TRAILING_PRICE_NUM = Pattern.compile("([0-9]+(?:[\\s\\u00A0.,_][0-9]{3})*(?:[.,][0-9]{1,2})?)");
+    private static final Pattern TRAILING_PRICE_NUM = Pattern.compile("(?i)([0-9]+(?:[\\s\\u00A0.,_][0-9]{3})*(?:[.,][0-9]{1,2})?)(?:\\s*(кк|kk|млн|тыс|k|к|m|м)(?!\\p{L}))?");
 
     public static long parseTrailingPrice(String line) {
         if (line == null || line.isBlank()) return -1L;
@@ -132,13 +132,9 @@ public final class PriceParser {
 
         Matcher m = TRAILING_PRICE_NUM.matcher(after);
         if (m.find()) {
-            String rawNum = m.group(1).replace('\u00A0', ' ').trim();
-            String intPart = rawNum.replaceAll("[.,]\\d{1,2}$", "").replaceAll("[^0-9]", "");
-            if (!intPart.isEmpty()) {
-                try {
-                    return Long.parseLong(intPart);
-                } catch (NumberFormatException ignored) {
-                }
+            Long parsed = AutoBuyReport.parseMoneyString(m.group(1), m.group(2));
+            if (parsed != null && parsed >= 0L) {
+                return parsed;
             }
         }
 
@@ -459,14 +455,8 @@ public final class PriceParser {
         if (!matcher.find()) {
             return -1L;
         }
-        String cleaned = matcher.group(1).replaceAll("[^\\d]", "");
-        if (cleaned.isEmpty()) {
-            return -1L;
-        }
-        try {
-            return Long.parseLong(cleaned);
-        } catch (NumberFormatException ignored) {
-            return -1L;
-        }
+        String suffix = matcher.groupCount() >= 2 ? matcher.group(2) : null;
+        Long parsed = AutoBuyReport.parseMoneyString(matcher.group(1), suffix);
+        return parsed != null ? parsed : -1L;
     }
 }

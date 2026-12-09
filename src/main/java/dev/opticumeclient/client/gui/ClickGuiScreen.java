@@ -509,6 +509,11 @@ public class ClickGuiScreen extends Screen {
             return true;
         }
 
+        if (bindingModule != null && !hudEditorMode) {
+            bindingModule = null;
+            return true;
+        }
+
         if (hudEditorMode) {
             int hudAct = ClickGuiWindowController.clickHudEditorBar(screenMx, screenMy, this.width);
             if (hudAct == 1) {
@@ -539,6 +544,7 @@ public class ClickGuiScreen extends Screen {
         float winY = windowController.getLastWinY();
 
         if (!ClickGuiTooltipRenderer.isInside(mx, my, winX, winY, winW, winH)) {
+            bindingModule = null;
             unfocusAllInputs();
             return super.mouseClicked(click, doubled);
         }

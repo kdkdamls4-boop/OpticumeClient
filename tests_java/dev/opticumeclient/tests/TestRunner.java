@@ -37,6 +37,7 @@ public final class TestRunner {
         TestSupport.runSuite("FivePartAuditRegressionTest", FivePartAuditRegressionTest::runAll);
         TestSupport.runSuite("SingleAuditRegressionTest", SingleAuditRegressionTest::runAll);
         TestSupport.runSuite("VisualPolishRegressionTest", VisualPolishRegressionTest::runAll);
+        TestSupport.runSuite("DoubleSwarmFixesRegressionTest", DoubleSwarmFixesRegressionTest::runAll);
 
         int passed = TestSupport.getTotalPassed();
         int failed = TestSupport.getTotalFailed();

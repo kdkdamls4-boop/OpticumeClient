@@ -127,30 +127,61 @@ public final class CommandManager {
         ci.cancel();
     }
 
+    private static boolean shouldTranslateArgs(String cmdHead) {
+        if (cmdHead == null) return false;
+        String lower = cmdHead.toLowerCase(java.util.Locale.ROOT);
+        return lower.equals("t") || lower.equals("toggle")
+                || lower.equals("b") || lower.equals("bind")
+                || lower.equals("cfg") || lower.equals("config");
+    }
+
     private String fixPrefixLayout(String message, String pfx) {
-        String translated = CommandFix.translateRuToEn(message);
-        if (translated.equals(message) || !translated.startsWith(pfx)) {
+        if (message == null || pfx == null || pfx.isEmpty() || message.length() <= pfx.length()) {
             return null;
         }
-        String raw = translated.substring(pfx.length()).trim();
+        String rawPrefix = message.substring(0, pfx.length());
+        String translatedPrefix = CommandFix.translateRuToEn(rawPrefix);
+        if (!translatedPrefix.equals(pfx)) {
+            return null;
+        }
+        String raw = message.substring(pfx.length()).trim();
         if (raw.isEmpty()) return null;
         int spaceIdx = raw.indexOf(' ');
-        String head = (spaceIdx > 0 ? raw.substring(0, spaceIdx) : raw).toLowerCase(java.util.Locale.ROOT);
-        if (matchesCommandOrAlias(head)) {
-            return translated;
+        String first = spaceIdx > 0 ? raw.substring(0, spaceIdx) : raw;
+        String rest = spaceIdx > 0 ? raw.substring(spaceIdx) : "";
+        String translatedFirst = CommandFix.translateRuToEn(first).toLowerCase(java.util.Locale.ROOT);
+        boolean changed = !rawPrefix.equals(pfx) || !translatedFirst.equals(first);
+        if (changed && matchesCommandOrAlias(translatedFirst)) {
+            String outRest = shouldTranslateArgs(translatedFirst) ? CommandFix.translateRuToEn(rest) : rest;
+            return pfx + translatedFirst + outRest;
         }
         return null;
     }
 
-    private String maybeTranslateCommandKeyword(String raw) {
-        if (raw.isEmpty()) return raw;
+    public String normalizeCommandToken(String raw) {
+        if (raw == null || raw.isEmpty()) return raw;
         int spaceIdx = raw.indexOf(' ');
         String first = spaceIdx > 0 ? raw.substring(0, spaceIdx) : raw;
+        String rest = spaceIdx > 0 ? raw.substring(spaceIdx) : "";
         String translatedFirst = CommandFix.translateRuToEn(first);
         if (!translatedFirst.equals(first) && matchesCommandOrAlias(translatedFirst)) {
-            return CommandFix.translateRuToEn(raw);
+            String outRest = shouldTranslateArgs(translatedFirst) ? CommandFix.translateRuToEn(rest) : rest;
+            return translatedFirst + outRest;
         }
         return raw;
+    }
+
+    public String normalizeIncomingCommand(String message, String pfx) {
+        if (message == null || pfx == null || pfx.isEmpty()) return null;
+        String fixed = fixPrefixLayout(message, pfx);
+        String eff = fixed != null ? fixed : message;
+        if (!eff.startsWith(pfx)) return null;
+        String raw = eff.substring(pfx.length()).trim();
+        return pfx + normalizeCommandToken(raw);
+    }
+
+    private String maybeTranslateCommandKeyword(String raw) {
+        return normalizeCommandToken(raw);
     }
 
     public boolean matchesCommandOrAlias(String candidate) {

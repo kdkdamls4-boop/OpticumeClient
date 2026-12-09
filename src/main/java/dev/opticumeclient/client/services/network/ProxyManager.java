@@ -6,7 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.sun.jna.platform.win32.Crypt32Util;
+import dev.opticumeclient.client.util.SecretProtector;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.ChannelDuplexHandler;
@@ -350,12 +350,16 @@ public final class ProxyManager {
         return new NettyProxyHandler(proxy, target);
     }
 
+    public static boolean isValidSocks5FieldLength(int length) {
+        return length >= 0 && length <= 255;
+    }
+
     private static boolean isWindows() {
-        return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win");
+        return SecretProtector.isWindows();
     }
 
     public static boolean supportsProtectedSecretStorage() {
-        return isWindows();
+        return SecretProtector.supportsProtectedSecretStorage();
     }
 
     public synchronized boolean hasSessionOnlyPasswords() {
@@ -370,24 +374,11 @@ public final class ProxyManager {
     }
 
     private static String protectSecret(String plain) {
-        if (plain == null || plain.isEmpty() || !isWindows()) return "";
-        try {
-            byte[] enc = Crypt32Util.cryptProtectData(plain.getBytes(StandardCharsets.UTF_8));
-            return "dpapi:" + Base64.getEncoder().encodeToString(enc);
-        } catch (Throwable ignored) {
-            return "";
-        }
+        return SecretProtector.protectSecret(plain);
     }
 
     private static String unprotectSecret(String stored) {
-        if (stored == null || stored.isBlank() || !stored.startsWith("dpapi:") || !isWindows()) return "";
-        try {
-            byte[] enc = Base64.getDecoder().decode(stored.substring("dpapi:".length()));
-            byte[] dec = Crypt32Util.cryptUnprotectData(enc);
-            return new String(dec, StandardCharsets.UTF_8);
-        } catch (Throwable ignored) {
-            return "";
-        }
+        return SecretProtector.unprotectSecret(stored);
     }
 
     private void load() {
@@ -463,7 +454,13 @@ public final class ProxyManager {
                     }
                     JsonObject obj = el.getAsJsonObject();
                     String name = obj.has("name") ? obj.get("name").getAsString() : "";
-                    ProxyType type = ProxyType.valueOf(obj.has("type") ? obj.get("type").getAsString() : "SOCKS5");
+                    ProxyType type;
+                    try {
+                        type = ProxyType.valueOf(obj.has("type") ? obj.get("type").getAsString() : "SOCKS5");
+                    } catch (IllegalArgumentException ex) {
+                        if (idx == activeIdx) selectedRowInvalid = true;
+                        continue;
+                    }
                     String host = obj.has("host") ? obj.get("host").getAsString() : "";
                     int port = obj.has("port") ? obj.get("port").getAsInt() : 1080;
                     String user = obj.has("username") ? obj.get("username").getAsString() : "";
@@ -766,6 +763,10 @@ public final class ProxyManager {
                     }
                     byte[] u = proxy.username().getBytes(StandardCharsets.UTF_8);
                     byte[] p = proxy.password().getBytes(StandardCharsets.UTF_8);
+                    if (!isValidSocks5FieldLength(u.length) || !isValidSocks5FieldLength(p.length)) {
+                        failTunnel(ctx, new IllegalArgumentException("SOCKS5 credentials exceed 255 bytes"));
+                        return;
+                    }
                     ByteBuf auth = ctx.alloc().buffer(3 + u.length + p.length);
                     auth.writeByte(0x01).writeByte(u.length).writeBytes(u).writeByte(p.length).writeBytes(p);
                     state = State.WAIT_AUTH;
@@ -808,6 +809,10 @@ public final class ProxyManager {
 
         private void sendSocks5Connect(ChannelHandlerContext ctx) {
             byte[] host = target.getHostString().getBytes(StandardCharsets.US_ASCII);
+            if (!isValidSocks5FieldLength(host.length)) {
+                failTunnel(ctx, new IllegalArgumentException("SOCKS5 target host exceeds 255 bytes"));
+                return;
+            }
             ByteBuf req = ctx.alloc().buffer(7 + host.length);
             req.writeByte(0x05).writeByte(0x01).writeByte(0x00).writeByte(0x03);
             req.writeByte(host.length).writeBytes(host);
@@ -866,12 +871,15 @@ public final class ProxyManager {
         private void finishConnected(ChannelHandlerContext ctx) throws Exception {
             state = State.CONNECTED;
             cancelTimeout();
-            super.channelActive(ctx);
+            boolean hadWrites = !pendingWrites.isEmpty();
             while (!pendingWrites.isEmpty()) {
                 PendingWrite pw = pendingWrites.removeFirst();
                 ctx.write(pw.msg(), pw.promise());
             }
-            ctx.flush();
+            if (hadWrites) {
+                ctx.flush();
+            }
+            super.channelActive(ctx);
             ByteBuf leftover = rxAccum.isReadable() ? rxAccum.readRetainedSlice(rxAccum.readableBytes()) : null;
             releaseRxOnce();
             try {

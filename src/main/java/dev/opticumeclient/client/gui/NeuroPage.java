@@ -313,38 +313,41 @@ public final class NeuroPage {
         listScroll += (listTargetScroll - listScroll) * (1.0f - (float) Math.exp(-16.0f * dt));
 
         context.enableScissor(Math.round(ix - 1), Math.round(listY - 1), Math.round(ix + iw + 1), Math.round(listY + listH + 1));
-        if (datasets.isEmpty()) {
-            Render2DHelper.drawCenteredText(context, "No saved .csv datasets", ix + iw * 0.5f, listY + listH * 0.44f,
-                    SystemTheme.fade(SystemTheme.mutedFg(), alpha), false);
-        } else {
-            boolean allowHover = isInside(mouseX, mouseY, ix, listY, iw, listH);
-            for (int i = 0; i < datasets.size(); i++) {
-                String name = datasets.get(i);
-                float ry = listY + i * (rowH + rowGap) - listScroll;
-                if (ry + rowH < listY || ry > listY + listH) continue;
+        try {
+            if (datasets.isEmpty()) {
+                Render2DHelper.drawCenteredText(context, "No saved .csv datasets", ix + iw * 0.5f, listY + listH * 0.44f,
+                        SystemTheme.fade(SystemTheme.mutedFg(), alpha), false);
+            } else {
+                boolean allowHover = isInside(mouseX, mouseY, ix, listY, iw, listH);
+                for (int i = 0; i < datasets.size(); i++) {
+                    String name = datasets.get(i);
+                    float ry = listY + i * (rowH + rowGap) - listScroll;
+                    if (ry + rowH < listY || ry > listY + listH) continue;
 
-                boolean active = name.equalsIgnoreCase(activeName);
-                boolean hov = allowHover && isInside(mouseX, mouseY, ix, ry, iw, rowH);
-                int rowBg = active ? ColorUtils.withAlpha(accent, 28) : (hov ? SystemTheme.elevated() : SystemTheme.surface());
-                Render2DHelper.drawRoundedRectFloat(context, ix, ry, iw, rowH, 5.0f, ColorUtils.withAlphaFactor(rowBg, alpha));
-                if (active) {
-                    Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, iw, rowH, 5.0f, 0.9f,
-                            ColorUtils.withAlphaFactor(accent, alpha * 0.85f));
+                    boolean active = name.equalsIgnoreCase(activeName);
+                    boolean hov = allowHover && isInside(mouseX, mouseY, ix, ry, iw, rowH);
+                    int rowBg = active ? ColorUtils.withAlpha(accent, 28) : (hov ? SystemTheme.elevated() : SystemTheme.surface());
+                    Render2DHelper.drawRoundedRectFloat(context, ix, ry, iw, rowH, 5.0f, ColorUtils.withAlphaFactor(rowBg, alpha));
+                    if (active) {
+                        Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, iw, rowH, 5.0f, 0.9f,
+                                ColorUtils.withAlphaFactor(accent, alpha * 0.85f));
+                    }
+
+                    float delSize = 14.0f;
+                    float delX = ix + iw - delSize - 4.0f;
+                    float delY = ry + (rowH - delSize) * 0.5f;
+                    boolean delHov = allowHover && isInside(mouseX, mouseY, delX, delY, delSize, delSize);
+                    Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_TRASH, delX + 2.0f, delY + 2.0f, 10.0f, 10.0f,
+                            SystemTheme.fade(delHov ? SystemTheme.DANGER : SystemTheme.mutedFg(), alpha));
+
+                    String label = Render2DHelper.trimToWidth(name, 0.72f, iw - delSize - 18.0f);
+                    Render2DHelper.drawScaledText(context, label, ix + 7.0f, ry + 7.5f,
+                            ColorUtils.withAlphaFactor(active ? accent : SystemTheme.foreground(), alpha), 0.72f, false);
                 }
-
-                float delSize = 14.0f;
-                float delX = ix + iw - delSize - 4.0f;
-                float delY = ry + (rowH - delSize) * 0.5f;
-                boolean delHov = allowHover && isInside(mouseX, mouseY, delX, delY, delSize, delSize);
-                Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_TRASH, delX + 2.0f, delY + 2.0f, 10.0f, 10.0f,
-                        SystemTheme.fade(delHov ? SystemTheme.DANGER : SystemTheme.mutedFg(), alpha));
-
-                String label = Render2DHelper.trimToWidth(name, 0.72f, iw - delSize - 18.0f);
-                Render2DHelper.drawScaledText(context, label, ix + 7.0f, ry + 7.5f,
-                        ColorUtils.withAlphaFactor(active ? accent : SystemTheme.foreground(), alpha), 0.72f, false);
             }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (listMaxScroll > 1.0f) {
             float thumbH = Math.max(16.0f, listH * (listH / totalH));

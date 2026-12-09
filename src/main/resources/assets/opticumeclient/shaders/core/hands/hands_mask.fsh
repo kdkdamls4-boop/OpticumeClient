@@ -10,6 +10,11 @@ layout(location = 0) out vec4 fragColor;
 void main() {
     float alpha = texture(HandSampler, TexCoord).a;
     float depth = texture(HandDepthSampler, TexCoord).r;
-    float coverage = max(smoothstep(0.001, 0.08, alpha), step(0.000001, depth));
+#ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
+    float depthCoverage = step(0.000001, depth);
+#else
+    float depthCoverage = 1.0 - step(0.999999, depth);
+#endif
+    float coverage = max(smoothstep(0.001, 0.08, alpha), depthCoverage);
     fragColor = vec4(coverage);
 }

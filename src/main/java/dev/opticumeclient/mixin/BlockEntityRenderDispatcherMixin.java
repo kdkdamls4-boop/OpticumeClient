@@ -42,6 +42,8 @@ public abstract class BlockEntityRenderDispatcherMixin {
             return renderer.createRenderState();
         }
         if (pool.opticume$pooledState(renderer) instanceof BlockEntityRenderState cached) {
+            cached.breakProgress = null;
+            cached.lightCoords = 0;
             return cached;
         }
         BlockEntityRenderState state = renderer.createRenderState();

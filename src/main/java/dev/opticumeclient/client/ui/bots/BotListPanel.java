@@ -34,32 +34,35 @@ final class BotListPanel {
 
         host.setClipBounds(listY, listY + listH);
         context.enableScissor(Math.round(listX), Math.round(listY), Math.round(listX + listW), Math.round(listY + listH));
-        for (int i = 0; i < sessions.size(); i++) {
-            BotSession session = sessions.get(i);
-            float ry = listY + scroll + i * (ROW_H + 3f);
-            if (ry + ROW_H < listY || ry > listY + listH) continue;
+        try {
+            for (int i = 0; i < sessions.size(); i++) {
+                BotSession session = sessions.get(i);
+                float ry = listY + scroll + i * (ROW_H + 3f);
+                if (ry + ROW_H < listY || ry > listY + listH) continue;
 
-            boolean sel = session == host.getSelected() && !host.isAdding();
-            boolean hov = ScreenBots.isHovered(mouseX, mouseY, x + 5f, ry, w - 10f, ROW_H)
-                    && mouseY >= listY && mouseY <= listY + listH;
-            if (sel || hov) {
-                int fill = sel ? ColorUtils.withAlpha(accent, 42) : ColorUtils.withAlpha(0xFFFFFFFF, 16);
-                Render2DHelper.drawRoundedRectFloat(context, x + 5f, ry, w - 10f, ROW_H, 5f, fill);
-                if (sel) {
-                    Render2DHelper.drawRoundedOutlineFloat(context, x + 5f, ry, w - 10f, ROW_H, 5f, 0.8f,
-                            ColorUtils.withAlpha(accent, 140));
+                boolean sel = session == host.getSelected() && !host.isAdding();
+                boolean hov = ScreenBots.isHovered(mouseX, mouseY, x + 5f, ry, w - 10f, ROW_H)
+                        && mouseY >= listY && mouseY <= listY + listH;
+                if (sel || hov) {
+                    int fill = sel ? ColorUtils.withAlpha(accent, 42) : ColorUtils.withAlpha(0xFFFFFFFF, 16);
+                    Render2DHelper.drawRoundedRectFloat(context, x + 5f, ry, w - 10f, ROW_H, 5f, fill);
+                    if (sel) {
+                        Render2DHelper.drawRoundedOutlineFloat(context, x + 5f, ry, w - 10f, ROW_H, 5f, 0.8f,
+                                ColorUtils.withAlpha(accent, 140));
+                    }
                 }
-            }
-            Render2DHelper.drawCircle(context, x + 13f, ry + 11f, 2.2f, ScreenBots.stateColor(session));
-            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(ScreenBots.displayName(session), 0.78f, w - 30f),
-                    x + 20f, ry + 6.5f, SystemTheme.foreground(), 0.78f, false);
-            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(ScreenBots.listSubtitle(session), 0.65f, w - 30f),
-                    x + 20f, ry + 18f, SystemTheme.mutedFg(), 0.65f, false);
+                Render2DHelper.drawCircle(context, x + 13f, ry + 11f, 2.2f, ScreenBots.stateColor(session));
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(ScreenBots.displayName(session), 0.78f, w - 30f),
+                        x + 20f, ry + 6.5f, SystemTheme.foreground(), 0.78f, false);
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(ScreenBots.listSubtitle(session), 0.65f, w - 30f),
+                        x + 20f, ry + 18f, SystemTheme.mutedFg(), 0.65f, false);
 
-            host.hit(x + 5f, ry, w - 10f, ROW_H, () -> host.selectSession(session));
+                host.hit(x + 5f, ry, w - 10f, ROW_H, () -> host.selectSession(session));
+            }
+        } finally {
+            context.disableScissor();
+            host.resetClipBounds();
         }
-        context.disableScissor();
-        host.resetClipBounds();
 
         float contentH = sessions.size() * (ROW_H + 3f) - 3f;
         maxScroll = Math.min(listH - contentH, 0f);

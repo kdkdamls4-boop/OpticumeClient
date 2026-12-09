@@ -397,16 +397,19 @@ public final class AutoBuyPage {
         }
 
         context.enableScissor(Math.round(x - 1.0f), Math.round(y), Math.round(x + w + 2.0f), Math.round(y + h));
-        boolean live = isInside(mouseX, mouseY, x, y, w, h);
-        for (int i = 0; i < shown.size(); i++) {
-            int col = i % cols;
-            int row = i / cols;
-            float cx = x + col * (cardW + gap);
-            float cy = y + row * (cardH + gap) - scroll;
-            if (cy + cardH < y || cy > y + h) continue;
-            drawCard(context, dt, shown.get(i), cx, cy, cardW, cardH, live, mouseX, mouseY, alpha);
+        try {
+            boolean live = isInside(mouseX, mouseY, x, y, w, h);
+            for (int i = 0; i < shown.size(); i++) {
+                int col = i % cols;
+                int row = i / cols;
+                float cx = x + col * (cardW + gap);
+                float cy = y + row * (cardH + gap) - scroll;
+                if (cy + cardH < y || cy > y + h) continue;
+                drawCard(context, dt, shown.get(i), cx, cy, cardW, cardH, live, mouseX, mouseY, alpha);
+            }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (maxScroll > 1.0f) {
             float trackH = Math.max(20.0f, h - 8.0f);
@@ -535,9 +538,12 @@ public final class AutoBuyPage {
         }
 
         context.enableScissor(Math.round(nx), Math.round(ny - 2.0f), Math.round(nx + maxW), Math.round(ny + 11.0f));
-        drawRichTierText(context, name, nx - anim[2], ny, 0.66f, color, alpha);
-        drawRichTierText(context, name, nx - anim[2] + loop, ny, 0.66f, color, alpha);
-        context.disableScissor();
+        try {
+            drawRichTierText(context, name, nx - anim[2], ny, 0.66f, color, alpha);
+            drawRichTierText(context, name, nx - anim[2] + loop, ny, 0.66f, color, alpha);
+        } finally {
+            context.disableScissor();
+        }
     }
 
     private static void drawRichTierText(GuiGraphicsExtractor context, String value, float tx, float ty,
@@ -925,13 +931,16 @@ public final class AutoBuyPage {
         Matrix3x2fStack pose = context.pose();
         float scale = size / 16.0f;
         pose.pushMatrix();
-        pose.translate(x, y);
-        pose.scale(scale, scale);
         try {
-            context.fakeItem(stack, 0, 0);
-        } catch (Throwable ignored) {
+            pose.translate(x, y);
+            pose.scale(scale, scale);
+            try {
+                context.fakeItem(stack, 0, 0);
+            } catch (Throwable ignored) {
+            }
+        } finally {
+            pose.popMatrix();
         }
-        pose.popMatrix();
     }
 
     private void startEditing(ItemEntry item) {

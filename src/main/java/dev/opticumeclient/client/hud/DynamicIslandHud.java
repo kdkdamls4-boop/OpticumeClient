@@ -240,6 +240,7 @@ public class DynamicIslandHud extends Module {
 
             context.enableScissor(Math.round(drawX + 3.0f), Math.round(drawY + 1.0f),
                     Math.round(drawX + curW - 3.0f), Math.round(drawY + curH - 1.0f));
+            try {
 
             // 4-bar equalizer on left edge (moves outward cleanly with drawX)
             float centerY = drawY + curH * 0.5f;
@@ -278,9 +279,12 @@ public class DynamicIslandHud extends Module {
                     int scR = Math.min(Math.round(drawX + curW - 3.0f), Math.round(tx + subW * lyric.progress()));
                     if (scR > scL) {
                         context.enableScissor(scL, Math.round(subY - 1.0f), scR, Math.round(subY + 9.0f));
-                        HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
-                                ColorUtils.withAlpha(c2, Math.round(250 * idleAlpha)));
-                        context.disableScissor();
+                        try {
+                            HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
+                                    ColorUtils.withAlpha(c2, Math.round(250 * idleAlpha)));
+                        } finally {
+                            context.disableScissor();
+                        }
                     }
                 } else {
                     HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
@@ -373,7 +377,9 @@ public class DynamicIslandHud extends Module {
                 }
             }
 
-            context.disableScissor();
+            } finally {
+                context.disableScissor();
+            }
         } finally {
             HudPanelRenderer.endWidget();
         }

@@ -325,13 +325,43 @@ public final class MicrosoftOAuthService {
         return UUID.fromString(dashed);
     }
 
-    private static void openBrowser(String url) {
+    public static boolean isAllowedAuthUrl(String url) {
+        if (url == null || url.isBlank()) {
+            return false;
+        }
         try {
+            URI uri = URI.create(url.trim());
+            if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getRawUserInfo() != null) {
+                return false;
+            }
+            String host = uri.getHost();
+            if (host == null || host.isBlank()) {
+                return false;
+            }
+            String lowerHost = host.toLowerCase(java.util.Locale.ROOT);
+            return lowerHost.equals("microsoft.com")
+                    || lowerHost.equals("live.com")
+                    || lowerHost.equals("microsoftonline.com")
+                    || lowerHost.endsWith(".microsoft.com")
+                    || lowerHost.endsWith(".live.com")
+                    || lowerHost.endsWith(".microsoftonline.com");
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
+    }
+
+    private static void openBrowser(String url) {
+        if (!isAllowedAuthUrl(url)) {
+            System.err.println("[OpticumeClient] Refused to open disallowed OAuth URL: " + url);
+            return;
+        }
+        try {
+            String safeUrl = url.trim();
             String os = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
             if (os.contains("win")) {
-                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", url).start();
+                new ProcessBuilder("rundll32", "url.dll,FileProtocolHandler", safeUrl).start();
             } else {
-                new ProcessBuilder("xdg-open", url).start();
+                new ProcessBuilder("xdg-open", safeUrl).start();
             }
         } catch (Throwable ignored) {
         }

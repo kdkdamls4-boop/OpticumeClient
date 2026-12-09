@@ -105,86 +105,89 @@ public final class ScriptsPage {
         scroll += (targetScroll - scroll) * (1.0f - (float) Math.exp(-16.0f * dt));
 
         context.enableScissor(Math.round(ix - 1), Math.round(listY - 1), Math.round(ix + cardW + 1), Math.round(listY + listH + 1));
-        boolean allowHover = isInside(mouseX, mouseY, ix, listY, cardW, listH);
+        try {
+            boolean allowHover = isInside(mouseX, mouseY, ix, listY, cardW, listH);
 
-        for (int i = 0; i < scripts.size(); i++) {
-            ScriptManager.LoadedScript s = scripts.get(i);
-            float ry = listY + i * (rowH + rowGap) - scroll;
-            if (ry + rowH < listY || ry > listY + listH) continue;
+            for (int i = 0; i < scripts.size(); i++) {
+                ScriptManager.LoadedScript s = scripts.get(i);
+                float ry = listY + i * (rowH + rowGap) - scroll;
+                if (ry + rowH < listY || ry > listY + listH) continue;
 
-            boolean hasErrors = !s.parseErrors.isEmpty() || !s.lastRuntimeError.isEmpty();
-            int outlineCol = hasErrors ? SystemTheme.DANGER : (s.enabled ? accent : SystemTheme.border());
-            Render2DHelper.drawRoundedRectFloat(context, ix, ry, cardW, rowH, 7.5f, SystemTheme.fade(SystemTheme.bg(), alpha));
-            Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, cardW, rowH, 7.5f, 1.0f,
-                    SystemTheme.fade(outlineCol, alpha * (s.enabled || hasErrors ? 0.9f : 1.0f)));
+                boolean hasErrors = !s.parseErrors.isEmpty() || !s.lastRuntimeError.isEmpty();
+                int outlineCol = hasErrors ? SystemTheme.DANGER : (s.enabled ? accent : SystemTheme.border());
+                Render2DHelper.drawRoundedRectFloat(context, ix, ry, cardW, rowH, 7.5f, SystemTheme.fade(SystemTheme.bg(), alpha));
+                Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, cardW, rowH, 7.5f, 1.0f,
+                        SystemTheme.fade(outlineCol, alpha * (s.enabled || hasErrors ? 0.9f : 1.0f)));
 
-            // Right action buttons: [ON/OFF] [Run] [Del]
-            float curX = ix + cardW - 8.0f;
-            float ah = 18.0f;
-            float ay = ry + (rowH - ah) * 0.5f;
+                // Right action buttons: [ON/OFF] [Run] [Del]
+                float curX = ix + cardW - 8.0f;
+                float ah = 18.0f;
+                float ay = ry + (rowH - ah) * 0.5f;
 
-            curX -= 30.0f;
-            drawSmallBtn(context, curX, ay, 30.0f, ah, "Del", mouseX, mouseY, SystemTheme.DANGER, false, alpha, allowHover);
-            curX -= 5.0f;
+                curX -= 30.0f;
+                drawSmallBtn(context, curX, ay, 30.0f, ah, "Del", mouseX, mouseY, SystemTheme.DANGER, false, alpha, allowHover);
+                curX -= 5.0f;
 
-            curX -= 32.0f;
-            drawSmallBtn(context, curX, ay, 32.0f, ah, "Run", mouseX, mouseY, accent, false, alpha, allowHover);
-            curX -= 5.0f;
+                curX -= 32.0f;
+                drawSmallBtn(context, curX, ay, 32.0f, ah, "Run", mouseX, mouseY, accent, false, alpha, allowHover);
+                curX -= 5.0f;
 
-            curX -= 36.0f;
-            drawSmallBtn(context, curX, ay, 36.0f, ah, s.enabled ? "ON" : "OFF", mouseX, mouseY,
-                    SystemTheme.SUCCESS, s.enabled, alpha, allowHover);
+                curX -= 36.0f;
+                drawSmallBtn(context, curX, ay, 36.0f, ah, s.enabled ? "ON" : "OFF", mouseX, mouseY,
+                        SystemTheme.SUCCESS, s.enabled, alpha, allowHover);
 
-            float textMaxW = Math.max(40.0f, curX - (ix + 10.0f) - 8.0f);
-            String title = Render2DHelper.trimToWidth(s.name + ".oc", 0.88f, textMaxW - 54.0f);
-            Render2DHelper.drawScaledText(context, title, ix + 10.0f, ry + 8.0f,
-                    SystemTheme.fade(SystemTheme.foreground(), alpha), 0.88f, false);
+                float textMaxW = Math.max(40.0f, curX - (ix + 10.0f) - 8.0f);
+                String title = Render2DHelper.trimToWidth(s.name + ".oc", 0.88f, textMaxW - 54.0f);
+                Render2DHelper.drawScaledText(context, title, ix + 10.0f, ry + 8.0f,
+                        SystemTheme.fade(SystemTheme.foreground(), alpha), 0.88f, false);
 
-            float badgeX = ix + 10.0f + Render2DHelper.getTextWidth(title, 0.88f) + 6.0f;
-            String ruleTag = s.rules.size() + (s.rules.size() == 1 ? " rule" : " rules");
-            float tagW = Render2DHelper.getTextWidth(ruleTag, 0.64f) + 8.0f;
-            if (badgeX + tagW <= curX - 6.0f) {
-                Render2DHelper.drawRoundedRectFloat(context, badgeX, ry + 7.5f, tagW, 12.0f, 3.5f,
-                        SystemTheme.fade(SystemTheme.elevated(), alpha));
-                Render2DHelper.drawScaledText(context, ruleTag, badgeX + 4.0f, ry + 10.0f,
-                        SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.64f, false);
-                badgeX += tagW + 4.0f;
-            }
+                float badgeX = ix + 10.0f + Render2DHelper.getTextWidth(title, 0.88f) + 6.0f;
+                String ruleTag = s.rules.size() + (s.rules.size() == 1 ? " rule" : " rules");
+                float tagW = Render2DHelper.getTextWidth(ruleTag, 0.64f) + 8.0f;
+                if (badgeX + tagW <= curX - 6.0f) {
+                    Render2DHelper.drawRoundedRectFloat(context, badgeX, ry + 7.5f, tagW, 12.0f, 3.5f,
+                            SystemTheme.fade(SystemTheme.elevated(), alpha));
+                    Render2DHelper.drawScaledText(context, ruleTag, badgeX + 4.0f, ry + 10.0f,
+                            SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.64f, false);
+                    badgeX += tagW + 4.0f;
+                }
 
-            if (!s.parseErrors.isEmpty()) {
-                String errBadge = "! " + s.parseErrors.size() + " err";
-                float errW = Render2DHelper.getTextWidth(errBadge, 0.64f) + 8.0f;
-                if (badgeX + errW <= curX - 6.0f) {
-                    Render2DHelper.drawRoundedRectFloat(context, badgeX, ry + 7.5f, errW, 12.0f, 3.5f,
-                            ColorUtils.withAlpha(SystemTheme.DANGER, Math.round(45 * alpha)));
-                    Render2DHelper.drawScaledText(context, errBadge, badgeX + 4.0f, ry + 10.0f,
-                            SystemTheme.fade(SystemTheme.DANGER, alpha), 0.64f, false);
-                    if (allowHover && hoverTarget != null && isInside(mouseX, mouseY, badgeX, ry + 6.0f, errW, 15.0f)) {
-                        hoverTarget.title = s.name + ".oc — Parse Errors";
-                        hoverTarget.description = String.join(" | ", s.parseErrors);
+                if (!s.parseErrors.isEmpty()) {
+                    String errBadge = "! " + s.parseErrors.size() + " err";
+                    float errW = Render2DHelper.getTextWidth(errBadge, 0.64f) + 8.0f;
+                    if (badgeX + errW <= curX - 6.0f) {
+                        Render2DHelper.drawRoundedRectFloat(context, badgeX, ry + 7.5f, errW, 12.0f, 3.5f,
+                                ColorUtils.withAlpha(SystemTheme.DANGER, Math.round(45 * alpha)));
+                        Render2DHelper.drawScaledText(context, errBadge, badgeX + 4.0f, ry + 10.0f,
+                                SystemTheme.fade(SystemTheme.DANGER, alpha), 0.64f, false);
+                        if (allowHover && hoverTarget != null && isInside(mouseX, mouseY, badgeX, ry + 6.0f, errW, 15.0f)) {
+                            hoverTarget.title = s.name + ".oc — Parse Errors";
+                            hoverTarget.description = String.join(" | ", s.parseErrors);
+                        }
                     }
                 }
-            }
 
-            String meta = formatMetrics(s);
-            int metaCol = hasErrors ? SystemTheme.DANGER : SystemTheme.mutedFg();
-            if (!s.parseErrors.isEmpty()) {
-                meta = s.parseErrors.get(0);
-            } else if (!s.lastRuntimeError.isEmpty()) {
-                meta = "Runtime: " + s.lastRuntimeError;
-            }
-            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(meta, 0.70f, textMaxW),
-                    ix + 10.0f, ry + 24.0f, SystemTheme.fade(metaCol, alpha), 0.70f, false);
+                String meta = formatMetrics(s);
+                int metaCol = hasErrors ? SystemTheme.DANGER : SystemTheme.mutedFg();
+                if (!s.parseErrors.isEmpty()) {
+                    meta = s.parseErrors.get(0);
+                } else if (!s.lastRuntimeError.isEmpty()) {
+                    meta = "Runtime: " + s.lastRuntimeError;
+                }
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(meta, 0.70f, textMaxW),
+                        ix + 10.0f, ry + 24.0f, SystemTheme.fade(metaCol, alpha), 0.70f, false);
 
-            if (allowHover && hoverTarget != null && hoverTarget.title == null
-                    && isInside(mouseX, mouseY, ix, ry, curX - ix - 4.0f, rowH)) {
-                hoverTarget.title = s.name + ".oc (" + (s.enabled ? "Enabled" : "Disabled") + ")";
-                hoverTarget.description = hasErrors
-                        ? String.join(" | ", s.parseErrors) + (s.lastRuntimeError.isEmpty() ? "" : " | " + s.lastRuntimeError)
-                        : formatMetrics(s) + " · " + s.rules.size() + " rules loaded";
+                if (allowHover && hoverTarget != null && hoverTarget.title == null
+                        && isInside(mouseX, mouseY, ix, ry, curX - ix - 4.0f, rowH)) {
+                    hoverTarget.title = s.name + ".oc (" + (s.enabled ? "Enabled" : "Disabled") + ")";
+                    hoverTarget.description = hasErrors
+                            ? String.join(" | ", s.parseErrors) + (s.lastRuntimeError.isEmpty() ? "" : " | " + s.lastRuntimeError)
+                            : formatMetrics(s) + " · " + s.rules.size() + " rules loaded";
+                }
             }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (maxScroll > 1.0f) {
             float thumbH = Math.max(18.0f, listH * (listH / totalH));

@@ -273,73 +273,76 @@ public class OpticumeAltScreen extends Screen {
         scroll = Mth.clamp(scroll, 0.0f, maxScroll);
 
         context.enableScissor(Math.round(panelX + pad), Math.round(listY), Math.round(panelX + panelW - pad), Math.round(listY + listH));
-        if (entries.isEmpty()) {
-            OpticumeButtonStyle.drawUiCenteredText(context, "No saved alts yet — type a name and click Login",
-                    panelX + panelW * 0.5f, listY + listH * 0.4f, 7.2f,
-                    ColorUtils.withAlpha(0xFFE2E8F0, Math.round(185 * reveal)), true);
-        } else {
-            for (int i = 0; i < entries.size(); i++) {
-                AltEntry entry = entries.get(i);
-                float iy = listY + i * (itemH + itemGap) - scroll;
-                if (iy + itemH < listY || iy > listY + listH) continue;
+        try {
+            if (entries.isEmpty()) {
+                OpticumeButtonStyle.drawUiCenteredText(context, "No saved alts yet — type a name and click Login",
+                        panelX + panelW * 0.5f, listY + listH * 0.4f, 7.2f,
+                        ColorUtils.withAlpha(0xFFE2E8F0, Math.round(185 * reveal)), true);
+            } else {
+                for (int i = 0; i < entries.size(); i++) {
+                    AltEntry entry = entries.get(i);
+                    float iy = listY + i * (itemH + itemGap) - scroll;
+                    if (iy + itemH < listY || iy > listY + listH) continue;
 
-                boolean activeAcc = entry.name.equalsIgnoreCase(currentName);
-                boolean rowHov = isInside(mouseX, mouseY, panelX + pad, iy, innerW, itemH);
-                entry.hover += ((rowHov ? 1.0f : 0.0f) - entry.hover) * (1.0f - (float) Math.exp(-14.0f * dt));
+                    boolean activeAcc = entry.name.equalsIgnoreCase(currentName);
+                    boolean rowHov = isInside(mouseX, mouseY, panelX + pad, iy, innerW, itemH);
+                    entry.hover += ((rowHov ? 1.0f : 0.0f) - entry.hover) * (1.0f - (float) Math.exp(-14.0f * dt));
 
-                int rowBg = activeAcc
-                        ? ColorUtils.withAlpha(accent, Math.round(44 * reveal))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 14.0f, 30.0f) * reveal));
-                int rowOutline = activeAcc
-                        ? ColorUtils.withAlpha(accent, Math.round(150 * reveal))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 22.0f, 52.0f) * reveal));
+                    int rowBg = activeAcc
+                            ? ColorUtils.withAlpha(accent, Math.round(44 * reveal))
+                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 14.0f, 30.0f) * reveal));
+                    int rowOutline = activeAcc
+                            ? ColorUtils.withAlpha(accent, Math.round(150 * reveal))
+                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 22.0f, 52.0f) * reveal));
 
-                Render2DHelper.drawRoundedRectFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, rowBg);
-                Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, 0.55f, rowOutline);
+                    Render2DHelper.drawRoundedRectFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, rowBg);
+                    Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, 0.55f, rowOutline);
 
-                UUID accUuid = UUIDUtil.createOfflinePlayerUUID(entry.name);
-                Render2DHelper.drawPlayerHeadByUuid(context, accUuid, Math.round(panelX + pad + 6), Math.round(iy + 5), 18, reveal);
-                OpticumeButtonStyle.drawUiText(context, entry.name, panelX + pad + 30.0f, iy + 5.8f, 7.6f,
-                        ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
-                if (entry.msa) {
-                    float nw = OpticumeButtonStyle.getUiTextWidth(entry.name, 7.6f);
-                    OpticumeButtonStyle.drawUiText(context, "[MSA]", panelX + pad + 34.0f + nw, iy + 6.4f, 6.4f,
-                            ColorUtils.withAlpha(0xFF7DD3FC, Math.round(240 * reveal)), true);
+                    UUID accUuid = UUIDUtil.createOfflinePlayerUUID(entry.name);
+                    Render2DHelper.drawPlayerHeadByUuid(context, accUuid, Math.round(panelX + pad + 6), Math.round(iy + 5), 18, reveal);
+                    OpticumeButtonStyle.drawUiText(context, entry.name, panelX + pad + 30.0f, iy + 5.8f, 7.6f,
+                            ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
+                    if (entry.msa) {
+                        float nw = OpticumeButtonStyle.getUiTextWidth(entry.name, 7.6f);
+                        OpticumeButtonStyle.drawUiText(context, "[MSA]", panelX + pad + 34.0f + nw, iy + 6.4f, 6.4f,
+                                ColorUtils.withAlpha(0xFF7DD3FC, Math.round(240 * reveal)), true);
+                    }
+
+                    BanTrackerStore.BanEntry ban = BanTrackerStore.getInstance().getBan(entry.name);
+                    String subText = (ban != null)
+                            ? ("BANNED" + (!ban.server().isBlank() ? " · " + ban.server() : ""))
+                            : ((activeAcc ? "Active · " : "") + entry.date);
+                    OpticumeButtonStyle.drawUiText(context, subText,
+                            panelX + pad + 30.0f, iy + 16.5f, 6.0f,
+                            ColorUtils.withAlpha(ban != null ? 0xFFFCA5A5 : 0xFFE2E8F0, Math.round((ban != null ? 235 : 195) * reveal)), true);
+
+                    // Ban toggle, Favorite star & Delete buttons
+                    float delX = panelX + pad + innerW - 20.0f;
+                    float starX = delX - 20.0f;
+                    float banX = starX - 26.0f;
+                    float btnY = iy + 6.0f;
+
+                    boolean banHov = isInside(mouseX, mouseY, banX, btnY, 24.0f, 16.0f);
+                    Render2DHelper.drawRoundedRectFloat(context, banX, btnY + 1.0f, 24.0f, 14.0f, 4.5f,
+                            ColorUtils.withAlpha(ban != null ? 0xFFEF4444 : 0xFFFFFFFF, Math.round((ban != null ? 78 : (banHov ? 36 : 16)) * reveal)));
+                    OpticumeButtonStyle.drawUiCenteredText(context, "BAN", banX + 12.0f, btnY + 4.8f, 5.8f,
+                            ColorUtils.withAlpha(ban != null ? 0xFFFEE2E2 : 0xFFE2E8F0, Math.round(235 * reveal)), true);
+
+                    int starTint = entry.favorite
+                            ? ColorUtils.withAlpha(0xFFFACC15, Math.round(245 * reveal))
+                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((rowHov ? 165 : 85) * reveal));
+                    Render2DHelper.drawTexture(context, entry.favorite ? TextureAssets.ICON_STAR_FILLED : TextureAssets.ICON_FAVORITES,
+                            starX + 2.0f, btnY + 2.0f, 12.0f, 12.0f, starTint);
+
+                    // Delete button
+                    boolean delHov = isInside(mouseX, mouseY, delX, btnY, 16.0f, 16.0f);
+                    OpticumeButtonStyle.drawUiCenteredText(context, "×", delX + 8.0f, btnY + 3.8f, 8.2f,
+                            ColorUtils.withAlpha(delHov ? 0xFFF87171 : 0xFFE2E8F0, Math.round((delHov ? 255 : 175) * reveal)), true);
                 }
-
-                BanTrackerStore.BanEntry ban = BanTrackerStore.getInstance().getBan(entry.name);
-                String subText = (ban != null)
-                        ? ("BANNED" + (!ban.server().isBlank() ? " · " + ban.server() : ""))
-                        : ((activeAcc ? "Active · " : "") + entry.date);
-                OpticumeButtonStyle.drawUiText(context, subText,
-                        panelX + pad + 30.0f, iy + 16.5f, 6.0f,
-                        ColorUtils.withAlpha(ban != null ? 0xFFFCA5A5 : 0xFFE2E8F0, Math.round((ban != null ? 235 : 195) * reveal)), true);
-
-                // Ban toggle, Favorite star & Delete buttons
-                float delX = panelX + pad + innerW - 20.0f;
-                float starX = delX - 20.0f;
-                float banX = starX - 26.0f;
-                float btnY = iy + 6.0f;
-
-                boolean banHov = isInside(mouseX, mouseY, banX, btnY, 24.0f, 16.0f);
-                Render2DHelper.drawRoundedRectFloat(context, banX, btnY + 1.0f, 24.0f, 14.0f, 4.5f,
-                        ColorUtils.withAlpha(ban != null ? 0xFFEF4444 : 0xFFFFFFFF, Math.round((ban != null ? 78 : (banHov ? 36 : 16)) * reveal)));
-                OpticumeButtonStyle.drawUiCenteredText(context, "BAN", banX + 12.0f, btnY + 4.8f, 5.8f,
-                        ColorUtils.withAlpha(ban != null ? 0xFFFEE2E2 : 0xFFE2E8F0, Math.round(235 * reveal)), true);
-
-                int starTint = entry.favorite
-                        ? ColorUtils.withAlpha(0xFFFACC15, Math.round(245 * reveal))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((rowHov ? 165 : 85) * reveal));
-                Render2DHelper.drawTexture(context, entry.favorite ? TextureAssets.ICON_STAR_FILLED : TextureAssets.ICON_FAVORITES,
-                        starX + 2.0f, btnY + 2.0f, 12.0f, 12.0f, starTint);
-
-                // Delete button
-                boolean delHov = isInside(mouseX, mouseY, delX, btnY, 16.0f, 16.0f);
-                OpticumeButtonStyle.drawUiCenteredText(context, "×", delX + 8.0f, btnY + 3.8f, 8.2f,
-                        ColorUtils.withAlpha(delHov ? 0xFFF87171 : 0xFFE2E8F0, Math.round((delHov ? 255 : 175) * reveal)), true);
             }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (hasDeviceBanner) {
             float bannerY = listY + listH + 4.0f;

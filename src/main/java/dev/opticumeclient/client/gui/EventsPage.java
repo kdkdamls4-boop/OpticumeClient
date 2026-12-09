@@ -178,23 +178,26 @@ public final class EventsPage {
         scroll += (targetScroll - scroll) * (1.0f - (float) Math.exp(-16.0f * dt));
 
         context.enableScissor(Math.round(gx - 2), Math.round(gy - 2), Math.round(gx + availW + 2), Math.round(gy + gh + 2));
-        boolean live = isInside(mouseX, mouseY, gx, gy, availW, gh);
-        Set<String> alive = new HashSet<>();
+        try {
+            boolean live = isInside(mouseX, mouseY, gx, gy, availW, gh);
+            Set<String> alive = new HashSet<>();
 
-        for (int i = 0; i < shown.size(); i++) {
-            Card c = shown.get(i);
-            alive.add(c.key());
-            float cx = gx + (i % cols) * (cw + gap);
-            float cy = gy + (i / cols) * (ch + gap) - scroll;
-            float[] anim = cardAnims.computeIfAbsent(c.key(), k -> new float[2]);
-            boolean hov = live && isInside(mouseX, mouseY, cx, cy, cw, ch);
-            anim[0] += ((hov ? 1.0f : 0.0f) - anim[0]) * (1.0f - (float) Math.exp(-16.0f * dt));
-            anim[1] += (0.0f - anim[1]) * (1.0f - (float) Math.exp(-5.0f * dt));
-            if (cy + ch < gy || cy > gy + gh) continue;
-            renderCard(context, c, cx, cy, cw, ch, anim[0], anim[1], alpha);
+            for (int i = 0; i < shown.size(); i++) {
+                Card c = shown.get(i);
+                alive.add(c.key());
+                float cx = gx + (i % cols) * (cw + gap);
+                float cy = gy + (i / cols) * (ch + gap) - scroll;
+                float[] anim = cardAnims.computeIfAbsent(c.key(), k -> new float[2]);
+                boolean hov = live && isInside(mouseX, mouseY, cx, cy, cw, ch);
+                anim[0] += ((hov ? 1.0f : 0.0f) - anim[0]) * (1.0f - (float) Math.exp(-16.0f * dt));
+                anim[1] += (0.0f - anim[1]) * (1.0f - (float) Math.exp(-5.0f * dt));
+                if (cy + ch < gy || cy > gy + gh) continue;
+                renderCard(context, c, cx, cy, cw, ch, anim[0], anim[1], alpha);
+            }
+            cardAnims.keySet().retainAll(alive);
+        } finally {
+            context.disableScissor();
         }
-        cardAnims.keySet().retainAll(alive);
-        context.disableScissor();
 
         if (maxScroll > 1.0f) {
             float thumbH = Math.max(22.0f, gh * (gh / contentH));

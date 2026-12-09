@@ -276,27 +276,29 @@ public class OpticumeMainMenuScreen extends Screen {
         float fixToGui = MenuLayoutCalculator.FIXED_GUI_SCALE / layout.getWindowGuiScale(minecraft);
         Matrix3x2fStack pose = context.pose();
         pose.pushMatrix();
-        pose.scale(fixToGui, fixToGui);
+        try {
+            pose.scale(fixToGui, fixToGui);
 
-        boolean musicPlaying = SmtcBridge.getInstance().getSnapshot().playing();
-        float beat = musicPlaying
-                ? (float) Math.pow(Math.max(0.0, Math.sin(time * 6.7)), 6.0)
-                : (0.5f + 0.5f * (float) Math.sin(time * 1.6)) * 0.35f;
+            boolean musicPlaying = SmtcBridge.getInstance().getSnapshot().playing();
+            float beat = musicPlaying
+                    ? (float) Math.pow(Math.max(0.0, Math.sin(time * 6.7)), 6.0)
+                    : (0.5f + 0.5f * (float) Math.sin(time * 1.6)) * 0.35f;
 
-        if (menuFade > 0.004f) {
-            if (activeMode == MenuLayoutPreferences.MenuLayoutMode.OSU_LAZER) {
-                desireView.drawFloatingMotes(context, layout, dt, beat, menuFade);
-                lazerView.render(context, layout.fixedW, layout.fixedH, layout.uiScale, mxFixed, myFixed, dt, time, beat, menuFade);
-            } else {
-                desireView.renderNonLazerView(context, layout, musicWidget, activeMode, mxFixed, myFixed, dt, time, beat, menuFade);
+            if (menuFade > 0.004f) {
+                if (activeMode == MenuLayoutPreferences.MenuLayoutMode.OSU_LAZER) {
+                    desireView.drawFloatingMotes(context, layout, dt, beat, menuFade);
+                    lazerView.render(context, layout.fixedW, layout.fixedH, layout.uiScale, mxFixed, myFixed, dt, time, beat, menuFade);
+                } else {
+                    desireView.renderNonLazerView(context, layout, musicWidget, activeMode, mxFixed, myFixed, dt, time, beat, menuFade);
+                }
+                desireView.drawStyleCornerControl(context, layout, mxFixed, myFixed, activeMode, menuFade);
             }
-            desireView.drawStyleCornerControl(context, layout, mxFixed, myFixed, activeMode, menuFade);
+            if (galleryOverlay.getAnimValue() > 0.004f) {
+                galleryOverlay.drawOverlay(context, layout, mxFixed, myFixed, dt);
+            }
+        } finally {
+            pose.popMatrix();
         }
-        if (galleryOverlay.getAnimValue() > 0.004f) {
-            galleryOverlay.drawOverlay(context, layout, mxFixed, myFixed, dt);
-        }
-
-        pose.popMatrix();
     }
 
     @Override

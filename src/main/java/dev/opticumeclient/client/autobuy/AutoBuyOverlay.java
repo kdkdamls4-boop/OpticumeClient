@@ -207,7 +207,10 @@ public final class AutoBuyOverlay {
         int panelH = gh;
         drawVanillaBox(context, panelX, panelY, panelW, panelH);
 
-        List<PurchaseRecord> history = AutoBuyConfig.cfg().history;
+        final List<PurchaseRecord> history;
+        synchronized (AutoBuyConfig.class) {
+            history = new ArrayList<>(AutoBuyConfig.cfg().history);
+        }
         drawText(context, tr, "§fИстория", panelX + 6, panelY + 5, 0xFFFFFF);
         String countStr = "§7(" + history.size() + ")";
         drawText(context, tr, countStr, panelX + panelW - 6 - tr.width(countStr), panelY + 5, 0xFFFFFF);
@@ -229,35 +232,38 @@ public final class AutoBuyOverlay {
             drawText(context, tr, "§7История пуста", panelX + 8, contentTop + 6, 0x888888);
         } else {
             context.enableScissor(panelX + 1, contentTop, panelX + panelW - 1, contentBottom);
-            for (int i = 0; i < history.size(); i++) {
-                PurchaseRecord rec = history.get(i);
-                float rowY = contentTop - historyScroll + i * ROW_HEIGHT;
-                if (rowY + ROW_HEIGHT < contentTop || rowY > contentBottom) continue;
+            try {
+                for (int i = 0; i < history.size(); i++) {
+                    PurchaseRecord rec = history.get(i);
+                    float rowY = contentTop - historyScroll + i * ROW_HEIGHT;
+                    if (rowY + ROW_HEIGHT < contentTop || rowY > contentBottom) continue;
 
-                int iry = (int) rowY;
-                boolean isRowHovered = mouseX >= panelX + 2 && mouseX <= panelX + itemAreaWidth
-                        && mouseY >= iry && mouseY < iry + (int) ROW_HEIGHT;
-                if (isRowHovered) {
-                    context.fill(panelX + 2, iry, panelX + itemAreaWidth, iry + (int) ROW_HEIGHT, 0x25FFFFFF);
-                    hoveredRecord = rec;
-                }
-
-                ItemStack stack = createDisplayStack(rec.itemId);
-                if (!stack.isEmpty()) {
-                    context.item(stack, panelX + 4, iry + 3);
-                    if (mouseX >= panelX + 4 && mouseX <= panelX + 20 && mouseY >= iry + 3 && mouseY <= iry + 19) {
-                        hoveredStack = stack;
+                    int iry = (int) rowY;
+                    boolean isRowHovered = mouseX >= panelX + 2 && mouseX <= panelX + itemAreaWidth
+                            && mouseY >= iry && mouseY < iry + (int) ROW_HEIGHT;
+                    if (isRowHovered) {
+                        context.fill(panelX + 2, iry, panelX + itemAreaWidth, iry + (int) ROW_HEIGHT, 0x25FFFFFF);
+                        hoveredRecord = rec;
                     }
-                }
 
-                String status = rec.success ? "§a✓ " : "§c✗ ";
-                String name = rec.label != null && !rec.label.isBlank() ? rec.label : (rec.itemId != null ? rec.itemId : "?");
-                drawText(context, tr, trimVanillaText(tr, status + name, itemAreaWidth - 26), panelX + 24, iry + 3, 0xFFFFFF);
-                String priceText = "§6" + formatPrice(rec.totalPrice) + "$";
-                drawText(context, tr, "§7×" + rec.count, panelX + 24, iry + 12, 0xAAAAAA);
-                drawText(context, tr, priceText, panelX + itemAreaWidth - tr.width(priceText) - 2, iry + 12, 0xFFAA00);
+                    ItemStack stack = createDisplayStack(rec.itemId);
+                    if (!stack.isEmpty()) {
+                        context.item(stack, panelX + 4, iry + 3);
+                        if (mouseX >= panelX + 4 && mouseX <= panelX + 20 && mouseY >= iry + 3 && mouseY <= iry + 19) {
+                            hoveredStack = stack;
+                        }
+                    }
+
+                    String status = rec.success ? "§a✓ " : "§c✗ ";
+                    String name = rec.label != null && !rec.label.isBlank() ? rec.label : (rec.itemId != null ? rec.itemId : "?");
+                    drawText(context, tr, trimVanillaText(tr, status + name, itemAreaWidth - 26), panelX + 24, iry + 3, 0xFFFFFF);
+                    String priceText = "§6" + formatPrice(rec.totalPrice) + "$";
+                    drawText(context, tr, "§7×" + rec.count, panelX + 24, iry + 12, 0xAAAAAA);
+                    drawText(context, tr, priceText, panelX + itemAreaWidth - tr.width(priceText) - 2, iry + 12, 0xFFAA00);
+                }
+            } finally {
+                context.disableScissor();
             }
-            context.disableScissor();
 
             if (hasScrollbar) {
                 int scrollbarX = panelX + panelW - 6;

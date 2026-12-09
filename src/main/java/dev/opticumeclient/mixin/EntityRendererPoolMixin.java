@@ -29,6 +29,17 @@ public abstract class EntityRendererPoolMixin<T extends Entity, S extends Entity
             return renderer.createRenderState();
         }
         if (pool.opticume$pooledState(renderer) instanceof EntityRenderState cached) {
+            cached.outlineColor = EntityRenderState.NO_OUTLINE;
+            cached.nameTag = null;
+            cached.scoreText = null;
+            cached.nameTagAttachment = null;
+            cached.passengerOffset = null;
+            cached.leashStates = null;
+            cached.shadowRadius = 0.0F;
+            cached.shadowPieces.clear();
+            cached.displayFireAnimation = false;
+            cached.isInvisible = false;
+            cached.isDiscrete = false;
             return cached;
         }
         EntityRenderState state = renderer.createRenderState();

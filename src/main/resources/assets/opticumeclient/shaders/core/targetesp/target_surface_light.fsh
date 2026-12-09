@@ -55,7 +55,12 @@ float visibility(vec3 surface, vec3 normal, vec3 light) {
 }
 
 void main() {
-    if (texture(DepthSampler, TexCoord).r <= 0.000001) discard;
+    float depthSample = texture(DepthSampler, TexCoord).r;
+#ifdef RENDERPEARL_DEPTH_IS_ZERO_TO_ONE
+    if (depthSample <= 0.000001) discard;
+#else
+    if (depthSample >= 0.999999) discard;
+#endif
     vec3 position = positionAt(TexCoord);
     bool inRange = false;
     for (int index = 0; index < int(Settings.z); index++) {

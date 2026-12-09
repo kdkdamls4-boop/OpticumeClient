@@ -95,7 +95,7 @@ public final class AutoBuyReport {
 
     public static Long parseMoneyString(String numStr, String context) {
         if (numStr == null || numStr.isBlank()) return null;
-        String s = numStr.replaceAll("[\\s\\u00A0]", "").trim();
+        String s = numStr.replaceAll("[^0-9.,]+", "").trim();
         if (s.isEmpty()) return null;
 
         long multiplier = 1L;
@@ -111,14 +111,25 @@ public final class AutoBuyReport {
 
         try {
             if (multiplier > 1L) {
-                String sanitized = s.replace(',', '.');
-                double val = Double.parseDouble(sanitized);
-                return (long) Math.round(val * multiplier);
+                String normalized;
+                int lastDot = s.lastIndexOf('.');
+                int lastComma = s.lastIndexOf(',');
+                int lastSep = Math.max(lastDot, lastComma);
+                if (lastSep >= 0) {
+                    String afterSep = s.substring(lastSep + 1);
+                    long sepCount = s.chars().filter(ch -> ch == '.' || ch == ',').count();
+                    if (afterSep.length() <= 2 || (sepCount == 1 && afterSep.length() != 3)) {
+                        String intPart = s.substring(0, lastSep).replace(".", "").replace(",", "");
+                        normalized = intPart + "." + afterSep;
+                    } else {
+                        normalized = s.replace(".", "").replace(",", "");
+                    }
+                } else {
+                    normalized = s;
+                }
+                return Math.round(Double.parseDouble(normalized) * multiplier);
             }
-            if (s.matches(".*[.,]\\d{2}$")) {
-                s = s.substring(0, s.length() - 3);
-            }
-            s = s.replaceAll("[.,]", "").replaceAll("\\D", "");
+            s = s.replaceAll("[.,]\\d{1,2}$", "").replaceAll("\\D", "");
             if (s.isEmpty()) return null;
             return Long.parseLong(s);
         } catch (Throwable ignored) {

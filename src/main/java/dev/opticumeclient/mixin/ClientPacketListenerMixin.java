@@ -126,15 +126,22 @@ public abstract class ClientPacketListenerMixin {
         CommandManager.getInstance().executeCommands(content, ci);
     }
 
+    private static final ThreadLocal<Boolean> OPTICUME_BYPASS_CMD = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
     @Inject(method = "sendCommand", at = @At("HEAD"), cancellable = true)
     private void opticume$onSendCommand(String command, CallbackInfo ci) {
-        if (BotContext.isBackgroundContextActive()) return;
+        if (Boolean.TRUE.equals(OPTICUME_BYPASS_CMD.get()) || BotContext.isBackgroundContextActive()) return;
         AuctionHelperModule ah = AuctionHelperModule.getInstance();
         if (ah != null && ah.isEnabled()) {
             String rewritten = ah.rewriteOutgoingCommand(command);
             if (rewritten != null && !rewritten.equals(command)) {
                 ci.cancel();
-                ((ClientPacketListener) (Object) this).sendCommand(rewritten);
+                OPTICUME_BYPASS_CMD.set(Boolean.TRUE);
+                try {
+                    ((ClientPacketListener) (Object) this).sendCommand(rewritten);
+                } finally {
+                    OPTICUME_BYPASS_CMD.set(Boolean.FALSE);
+                }
             }
         }
     }

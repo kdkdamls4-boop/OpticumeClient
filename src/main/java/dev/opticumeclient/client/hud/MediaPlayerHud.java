@@ -142,8 +142,11 @@ public class MediaPlayerHud extends Module {
                 HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, line, lx, ly, 6.6f, 0xAA8E97AB);
                 int clipW = Math.max(1, Math.round(lw * lyric.progress()));
                 context.enableScissor(Math.round(lx), Math.round(ly - 1.0f), Math.round(lx + clipW), Math.round(ly + 11.0f));
-                HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, line, lx, ly, 6.6f, c2);
-                context.disableScissor();
+                try {
+                    HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, line, lx, ly, 6.6f, c2);
+                } finally {
+                    context.disableScissor();
+                }
             }
         } finally {
             HudPanelRenderer.endWidget();

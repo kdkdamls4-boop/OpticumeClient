@@ -115,12 +115,15 @@ public class Render2DHelper {
         float t = Math.max(0.4f, thickness);
         Matrix3x2fStack matrices = context.pose();
         matrices.pushMatrix();
-        matrices.translate(x1, y1);
-        matrices.rotate((float) Math.atan2(dy, dx));
-        matrices.translate(0.0f, -t * 0.5f);
-        matrices.scale(1.0f, t);
-        context.fill(0, 0, Math.max(1, Math.round(len)), 1, color);
-        matrices.popMatrix();
+        try {
+            matrices.translate(x1, y1);
+            matrices.rotate((float) Math.atan2(dy, dx));
+            matrices.translate(0.0f, -t * 0.5f);
+            matrices.scale(1.0f, t);
+            context.fill(0, 0, Math.max(1, Math.round(len)), 1, color);
+        } finally {
+            matrices.popMatrix();
+        }
     }
 
     public static void drawGradientRect(GuiGraphicsExtractor context, float x, float y, float w, float h, int colorTop, int colorBottom) {
@@ -663,10 +666,13 @@ public class Render2DHelper {
         }
         Matrix3x2fStack matrices = context.pose();
         matrices.pushMatrix();
-        matrices.translate(x, y);
-        matrices.scale(effectiveScale, effectiveScale);
-        context.text(tr, text, 0, 0, color, actualShadow);
-        matrices.popMatrix();
+        try {
+            matrices.translate(x, y);
+            matrices.scale(effectiveScale, effectiveScale);
+            context.text(tr, text, 0, 0, color, actualShadow);
+        } finally {
+            matrices.popMatrix();
+        }
     }
 
     public static void drawText(GuiGraphicsExtractor context, String text, float x, float y, int color, boolean shadow) {

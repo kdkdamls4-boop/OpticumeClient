@@ -13,6 +13,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  */
 public final class OptimizationCoordinator {
     private static final ThreadLocal<Integer> WORLD_ENTITY_EXTRACT_DEPTH = ThreadLocal.withInitial(() -> 0);
+    private static final ThreadLocal<Integer> WORLD_BLOCK_ENTITY_EXTRACT_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static int particleThinCounter = 0;
 
     private OptimizationCoordinator() {
@@ -27,6 +28,20 @@ public final class OptimizationCoordinator {
         return WORLD_ENTITY_EXTRACT_DEPTH.get() > 0;
     }
 
+    public static void setWorldBlockEntityExtract(boolean active) {
+        int depth = WORLD_BLOCK_ENTITY_EXTRACT_DEPTH.get();
+        WORLD_BLOCK_ENTITY_EXTRACT_DEPTH.set(active ? depth + 1 : Math.max(0, depth - 1));
+    }
+
+    public static boolean isWorldBlockEntityExtractActive() {
+        return WORLD_BLOCK_ENTITY_EXTRACT_DEPTH.get() > 0;
+    }
+
+    public static void resetExtractDepths() {
+        WORLD_ENTITY_EXTRACT_DEPTH.set(0);
+        WORLD_BLOCK_ENTITY_EXTRACT_DEPTH.set(0);
+    }
+
     public static boolean isPoolingEntityStates() {
         if (!isWorldEntityExtractActive()) return false;
         EntityCullingModule culling = EntityCullingModule.getInstance();
@@ -34,6 +49,7 @@ public final class OptimizationCoordinator {
     }
 
     public static boolean isPoolingBlockEntityStates() {
+        if (!isWorldBlockEntityExtractActive()) return false;
         EntityCullingModule culling = EntityCullingModule.getInstance();
         return culling != null && culling.isRenderStatePoolEnabled();
     }

@@ -162,7 +162,7 @@ public final class InventoryUtil {
             }
         }
 
-        if (mc.player.containerMenu != mc.player.inventoryMenu) {
+        if (!isInventoryMenuActive(mc, true)) {
             return false;
         }
         mc.player.setSprinting(false);
@@ -174,6 +174,8 @@ public final class InventoryUtil {
             setCarriedSlot(mc, 8);
             mc.gameMode.useItem(mc.player, InteractionHand.MAIN_HAND);
             setCarriedSlot(mc, previousSlot);
+            mc.gameMode.handleContainerInput(containerId, slotInv, 8, ContainerInput.SWAP, mc.player);
+            mc.player.connection.send(new ServerboundContainerClosePacket(containerId));
         } else {
             mc.gameMode.handleContainerInput(containerId, slotInv, slotCorrectable, ContainerInput.SWAP, mc.player);
             mc.player.connection.send(new ServerboundContainerClosePacket(containerId));
@@ -190,7 +192,7 @@ public final class InventoryUtil {
         if (mc == null || mc.player == null || mc.gameMode == null || mc.player.inventoryMenu == null) {
             return false;
         }
-        if (mc.player.containerMenu != mc.player.inventoryMenu) {
+        if (!isInventoryMenuActive(mc, true)) {
             return false;
         }
         return !requireEmptyCursor || mc.player.inventoryMenu.getCarried().isEmpty();

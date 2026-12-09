@@ -100,6 +100,9 @@ public class AutoTotemModule extends Module {
             return;
         }
         if (mc.player.containerMenu != mc.player.inventoryMenu) {
+            if (currentState != SwapState.IDLE) {
+                resetState();
+            }
             return;
         }
 

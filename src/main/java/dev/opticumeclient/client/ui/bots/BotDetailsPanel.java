@@ -234,8 +234,11 @@ final class BotDetailsPanel {
         Identifier texture = map.update(level, player);
         float mapSize = Math.min(w, h);
         context.enableScissor(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h));
-        Render2DHelper.drawTexture(context, texture, x + (w - mapSize) * 0.5f, y + (h - mapSize) * 0.5f, mapSize, mapSize, 0xFFFFFFFF);
-        context.disableScissor();
+        try {
+            Render2DHelper.drawTexture(context, texture, x + (w - mapSize) * 0.5f, y + (h - mapSize) * 0.5f, mapSize, mapSize, 0xFFFFFFFF);
+        } finally {
+            context.disableScissor();
+        }
         Render2DHelper.drawRect(context, x, y, w, h, 0x28000000);
 
         float scale = mapSize / BotMiniMap.SIZE;

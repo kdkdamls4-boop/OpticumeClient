@@ -161,7 +161,7 @@ public final class SurfaceLightingPass {
                 if (depthTex != null && !depthTex.isClosed() && colorTex != null && !colorTex.isClosed()) {
                     int w = depthTex.getWidth(0);
                     int h = depthTex.getHeight(0);
-                    if (w > 0 && h > 0) {
+                    if (w > 0 && h > 0 && colorTex.getWidth(0) == w && colorTex.getHeight(0) == h) {
                         if (depthCopyTex == null
                                 || depthCopyTex.isClosed()
                                 || depthCopyView == null
@@ -173,6 +173,8 @@ public final class SurfaceLightingPass {
                                 || sceneCopyTex.isClosed()
                                 || sceneCopyView == null
                                 || sceneCopyView.isClosed()
+                                || sceneCopyTex.getWidth(0) != w
+                                || sceneCopyTex.getHeight(0) != h
                                 || sceneCopyTex.getFormat() != colorTex.getFormat()) {
                             releaseGpuResources();
                             depthCopyTex = RenderSystem.getDevice().createTexture("opticume-target-lighting-depth", 5, depthTex.getFormat(), w, h, 1, 1);
@@ -193,9 +195,10 @@ public final class SurfaceLightingPass {
 
     public static void flush(Matrix4f projection) {
         collecting = false;
+        boolean hadCapture = sceneCaptured;
+        sceneCaptured = false;
         Minecraft mc = Minecraft.getInstance();
-        if (sceneCaptured && lightCount != 0 && mc.level != null && projection != null) {
-            sceneCaptured = false;
+        if (hadCapture && lightCount != 0 && mc.level != null && projection != null) {
             RenderTarget mainTarget = mc.gameRenderer.mainRenderTarget();
             if (mainTarget != null
                     && mainTarget.getColorTextureView() != null
@@ -208,7 +211,9 @@ public final class SurfaceLightingPass {
                     && sceneCopyView != null
                     && !sceneCopyView.isClosed()
                     && depthCopyTex.getWidth(0) == mainTarget.width
-                    && depthCopyTex.getHeight(0) == mainTarget.height) {
+                    && depthCopyTex.getHeight(0) == mainTarget.height
+                    && sceneCopyTex.getWidth(0) == mainTarget.width
+                    && sceneCopyTex.getHeight(0) == mainTarget.height) {
                 INV_PROJ.set(projection).invert();
                 INV_VIEW.set(VIEW_MAT).invert();
                 if (INV_PROJ.isFinite() && INV_VIEW.isFinite()) {

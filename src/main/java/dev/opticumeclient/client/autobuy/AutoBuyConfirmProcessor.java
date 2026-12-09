@@ -199,10 +199,10 @@ final class AutoBuyConfirmProcessor {
             return;
         }
 
+        this.preBuyInventoryCount = countItemInInventory(mc, confirmLot.itemId);
         engine.clickSlot(syncId, confirmSlot);
         this.awaitingInventoryArrival = true;
         this.awaitingItemId = confirmLot.itemId;
-        this.preBuyInventoryCount = countItemInInventory(mc, confirmLot.itemId);
         this.arrivalTimeoutTicks = 20 + RNG.nextInt(10);
         long totalCost = confirmLot.totalPrice > 0L ? confirmLot.totalPrice : confirmLot.unitPrice * Math.max(1, confirmLot.count);
         String label = confirmLot.name != null && !confirmLot.name.isBlank() ? confirmLot.name : confirmLot.itemId;

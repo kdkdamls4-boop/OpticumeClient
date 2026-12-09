@@ -44,8 +44,12 @@ public final class MotionBlurRenderer {
 
     private GpuBuffer uniformBuffer;
     private final Matrix4f prevViewProj = new Matrix4f();
+    private final Matrix4f viewProjScratch = new Matrix4f();
+    private final Matrix4f invViewProjScratch = new Matrix4f();
+    private final Matrix4f prevRelScratch = new Matrix4f();
     private double prevCamX, prevCamY, prevCamZ;
     private boolean hasPrev = false;
+    private boolean loggedError = false;
 
     private MotionBlurRenderer() {
     }
@@ -79,7 +83,7 @@ public final class MotionBlurRenderer {
             return;
         }
 
-        Matrix4f viewProj = new Matrix4f(camera.projectionMatrix).mul(camera.viewRotationMatrix);
+        Matrix4f viewProj = viewProjScratch.set(camera.projectionMatrix).mul(camera.viewRotationMatrix);
         double dx = camera.pos.x - prevCamX;
         double dy = camera.pos.y - prevCamY;
         double dz = camera.pos.z - prevCamZ;
@@ -99,8 +103,8 @@ public final class MotionBlurRenderer {
             return;
         }
 
-        Matrix4f invViewProj = new Matrix4f(viewProj).invert();
-        Matrix4f prevRelative = new Matrix4f(prevViewProj);
+        Matrix4f invViewProj = invViewProjScratch.set(viewProj).invert();
+        Matrix4f prevRelative = prevRelScratch.set(prevViewProj).translate((float) dx, (float) dy, (float) dz);
         float reverseZ = WorldRenderBridge.isReverseZ() ? 1.0f : 0.0f;
         float strength = module.getStrength();
         float maxBlur = module.getMaxBlur();
@@ -127,7 +131,11 @@ public final class MotionBlurRenderer {
             pass.setUniform("SceneSampler", sceneCopy.getColorTextureView(), linear);
             pass.draw(3, 1, 0, 0);
             WorldRenderBridge.invalidateSharedSceneCopy();
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            if (!loggedError) {
+                loggedError = true;
+                System.err.println("[OpticumeClient] MotionBlur render failed: " + t);
+            }
         } finally {
             prevViewProj.set(viewProj);
             prevCamX = camera.pos.x;

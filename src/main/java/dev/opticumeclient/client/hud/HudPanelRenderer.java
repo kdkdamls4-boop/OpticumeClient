@@ -123,9 +123,12 @@ public final class HudPanelRenderer {
 
         // Darkened top header band clipped to headerH
         context.enableScissor(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + headerH));
-        Render2DHelper.drawRoundedRectFloat(context, x + 0.5f, y + 0.5f, w - 1.0f, headerH + radius, radius,
-                ColorUtils.rgba(8, 9, 13, Math.round((relic ? 96.0f : 65.0f) * alpha)));
-        context.disableScissor();
+        try {
+            Render2DHelper.drawRoundedRectFloat(context, x + 0.5f, y + 0.5f, w - 1.0f, headerH + radius, radius,
+                    ColorUtils.rgba(8, 9, 13, Math.round((relic ? 96.0f : 65.0f) * alpha)));
+        } finally {
+            context.disableScissor();
+        }
 
         // Hairline separator below header
         Theme theme = ThemeManager.getInstance().getCurrentTheme();

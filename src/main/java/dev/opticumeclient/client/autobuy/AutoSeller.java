@@ -15,7 +15,7 @@ public class AutoSeller {
     private static final Minecraft mc = Minecraft.getInstance();
     private static final int FULL_RETRY_DELAY = 600;
 
-    private State state = State.IDLE;
+    private volatile State state = State.IDLE;
     private int tickDelay = 0;
     private int waitTimeout = 0;
     private int reopenAttempts = 0;

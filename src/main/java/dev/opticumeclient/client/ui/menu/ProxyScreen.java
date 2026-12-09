@@ -170,29 +170,32 @@ public class ProxyScreen extends Screen {
         scroll = Mth.clamp(scroll, 0.0f, maxScroll);
 
         context.enableScissor(Math.round(panelX + pad), Math.round(listY), Math.round(panelX + panelW - pad), Math.round(listY + listH));
-        if (list.isEmpty()) {
-            OpticumeButtonStyle.drawUiCenteredText(context, "No saved proxies. Enter host:port and click Add.",
-                    panelX + panelW * 0.5f, listY + listH * 0.4f, 7.2f,
-                    ColorUtils.withAlpha(0xFFE2E8F0, Math.round(185 * reveal)), true);
-        } else {
-            for (int i = 0; i < list.size(); i++) {
-                float iy = listY + i * itemStep - scroll;
-                if (iy + itemH < listY || iy > listY + listH) continue;
-                ProxyManager.ProxyEntry e = list.get(i);
-                boolean isActive = e == active;
-                boolean hov = isInside(mouseX, mouseY, panelX + pad, iy, innerW, itemH);
-                int bg = isActive ? ColorUtils.withAlpha(accent, Math.round(44 * reveal))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((hov ? 28 : 14) * reveal));
-                Render2DHelper.drawRoundedRectFloat(context, panelX + pad, iy, innerW, itemH, 8.0f, bg);
-                Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 8.0f, 0.55f,
-                        ColorUtils.withAlpha(isActive ? accent : 0xFFFFFFFF, Math.round((isActive ? 155 : 26) * reveal)));
-                OpticumeButtonStyle.drawUiText(context, e.label(), panelX + pad + 8.0f, iy + 9.2f, 7.2f,
-                        ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
-                OpticumeButtonStyle.drawUiCenteredText(context, "×", panelX + pad + innerW - 12.0f, iy + 8.8f, 8.2f,
-                        ColorUtils.withAlpha(0xFFF87171, Math.round(220 * reveal)), true);
+        try {
+            if (list.isEmpty()) {
+                OpticumeButtonStyle.drawUiCenteredText(context, "No saved proxies. Enter host:port and click Add.",
+                        panelX + panelW * 0.5f, listY + listH * 0.4f, 7.2f,
+                        ColorUtils.withAlpha(0xFFE2E8F0, Math.round(185 * reveal)), true);
+            } else {
+                for (int i = 0; i < list.size(); i++) {
+                    float iy = listY + i * itemStep - scroll;
+                    if (iy + itemH < listY || iy > listY + listH) continue;
+                    ProxyManager.ProxyEntry e = list.get(i);
+                    boolean isActive = e == active;
+                    boolean hov = isInside(mouseX, mouseY, panelX + pad, iy, innerW, itemH);
+                    int bg = isActive ? ColorUtils.withAlpha(accent, Math.round(44 * reveal))
+                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((hov ? 28 : 14) * reveal));
+                    Render2DHelper.drawRoundedRectFloat(context, panelX + pad, iy, innerW, itemH, 8.0f, bg);
+                    Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 8.0f, 0.55f,
+                            ColorUtils.withAlpha(isActive ? accent : 0xFFFFFFFF, Math.round((isActive ? 155 : 26) * reveal)));
+                    OpticumeButtonStyle.drawUiText(context, e.label(), panelX + pad + 8.0f, iy + 9.2f, 7.2f,
+                            ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
+                    OpticumeButtonStyle.drawUiCenteredText(context, "×", panelX + pad + innerW - 12.0f, iy + 8.8f, 8.2f,
+                            ColorUtils.withAlpha(0xFFF87171, Math.round(220 * reveal)), true);
+                }
             }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
 
         if (!statusMsg.isEmpty() && System.currentTimeMillis() - statusAt < 3000L) {
             OpticumeButtonStyle.drawUiCenteredText(context, statusMsg, panelX + panelW * 0.5f, panelY + panelH - 12.5f, 6.8f,

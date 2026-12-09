@@ -316,21 +316,24 @@ public final class OpticumeButtonStyle {
             float pivotY = baseY + pxSize * 0.55f;
 
             pose.pushMatrix();
-            pose.translate(pivotX, pivotY + rise);
-            pose.scale(sc, sc);
-            pose.translate(-pivotX, -pivotY);
-            if (chSupported) {
-                if (shadow) {
-                    int softHalo = ColorUtils.withAlpha(0xFF060810, Math.round(a * 0.36f));
-                    int dropSh = ColorUtils.withAlpha(0xFF060810, Math.round(a * 0.58f));
-                    OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX - 0.55f, baseY + 0.9f, pxSize, softHalo);
-                    OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX + 1.25f, baseY + 1.45f, pxSize, dropSh);
+            try {
+                pose.translate(pivotX, pivotY + rise);
+                pose.scale(sc, sc);
+                pose.translate(-pivotX, -pivotY);
+                if (chSupported) {
+                    if (shadow) {
+                        int softHalo = ColorUtils.withAlpha(0xFF060810, Math.round(a * 0.36f));
+                        int dropSh = ColorUtils.withAlpha(0xFF060810, Math.round(a * 0.58f));
+                        OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX - 0.55f, baseY + 0.9f, pxSize, softHalo);
+                        OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX + 1.25f, baseY + 1.45f, pxSize, dropSh);
+                    }
+                    OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX, baseY, pxSize, ColorUtils.rgba(247, 247, 252, a));
+                } else {
+                    drawUiText(context, ch, chX, baseY + pxSize * 0.25f, pxSize * 0.55f, ColorUtils.rgba(247, 247, 252, a), shadow);
                 }
-                OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX, baseY, pxSize, ColorUtils.rgba(247, 247, 252, a));
-            } else {
-                drawUiText(context, ch, chX, baseY + pxSize * 0.25f, pxSize * 0.55f, ColorUtils.rgba(247, 247, 252, a), shadow);
+            } finally {
+                pose.popMatrix();
             }
-            pose.popMatrix();
         }
     }
 
@@ -353,17 +356,20 @@ public final class OpticumeButtonStyle {
         if (ix2 <= ix1 || iy2 <= iy1) return;
 
         context.enableScissor(ix1, iy1, ix2, iy2);
-        int stripes = 5;
-        float half = bandW * 0.5f;
-        for (int i = -stripes; i <= stripes; i++) {
-            float sx1 = center + (i / (float) (stripes + 1)) * half;
-            float sx2 = center + ((i + 1) / (float) (stripes + 1)) * half;
-            float factor = 1.0f - Math.abs(i + 0.5f) / (stripes + 1.0f);
-            int a = Math.round(peakAlpha * factor * factor);
-            if (a > 1) {
-                Render2DHelper.drawRect(context, sx1, iy1, Math.max(1.0f, sx2 - sx1), iy2 - iy1, ColorUtils.withAlpha(0xFFFFFFFF, a));
+        try {
+            int stripes = 5;
+            float half = bandW * 0.5f;
+            for (int i = -stripes; i <= stripes; i++) {
+                float sx1 = center + (i / (float) (stripes + 1)) * half;
+                float sx2 = center + ((i + 1) / (float) (stripes + 1)) * half;
+                float factor = 1.0f - Math.abs(i + 0.5f) / (stripes + 1.0f);
+                int a = Math.round(peakAlpha * factor * factor);
+                if (a > 1) {
+                    Render2DHelper.drawRect(context, sx1, iy1, Math.max(1.0f, sx2 - sx1), iy2 - iy1, ColorUtils.withAlpha(0xFFFFFFFF, a));
+                }
             }
+        } finally {
+            context.disableScissor();
         }
-        context.disableScissor();
     }
 }

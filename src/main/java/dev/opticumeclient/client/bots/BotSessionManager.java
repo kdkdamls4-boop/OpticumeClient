@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.opticumeclient.client.ui.menu.OpticumeMainMenuScreen;
 import dev.opticumeclient.client.util.ChatUtils;
+import dev.opticumeclient.client.util.SecretProtector;
 import dev.opticumeclient.mixin.MinecraftAccessor;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.ChatFormatting;
@@ -58,6 +59,7 @@ public class BotSessionManager {
 
     private boolean ticking = false;
     private final Map<String, Long> reconnectAtMs = new HashMap<>();
+    private final Map<BotSession, String> preservedEncryptedPasswords = new IdentityHashMap<>();
 
     private boolean showBotChat = false;
     private int maxBots = 5;
@@ -524,25 +526,56 @@ public class BotSessionManager {
     }
 
     public void save() {
+        saveToPath(storagePath());
+    }
+
+    public void saveToPath(Path path) {
         JsonArray array = new JsonArray();
         for (BotSession session : sessions.values()) {
             JsonObject obj = new JsonObject();
             obj.addProperty("name", session.getName());
             obj.addProperty("ip", session.getServerAddress() == null ? "" : session.getServerAddress());
-            obj.addProperty("password", session.getPassword() == null ? "" : session.getPassword());
+            String pass = session.getPassword() == null ? "" : session.getPassword();
+            String preserved = preservedEncryptedPasswords.get(session);
+            if (!pass.isEmpty()) {
+                if (SecretProtector.supportsProtectedSecretStorage()) {
+                    String enc = SecretProtector.protectSecret(pass);
+                    if (!enc.isEmpty()) {
+                        obj.addProperty("encryptedPassword", enc);
+                    } else {
+                        obj.addProperty("requiresPassword", true);
+                    }
+                } else {
+                    if (preserved != null && !preserved.isEmpty()) {
+                        obj.addProperty("encryptedPassword", preserved);
+                    } else {
+                        obj.addProperty("requiresPassword", true);
+                    }
+                }
+            } else if (preserved != null && !preserved.isEmpty()) {
+                obj.addProperty("encryptedPassword", preserved);
+            }
             obj.addProperty("autoReconnect", session.isAutoReconnect());
             array.add(obj);
         }
         try {
-            dev.opticumeclient.client.util.AtomicFileWriter.writeUtf8(storagePath().toFile(), writer -> GSON.toJson(array, writer));
+            dev.opticumeclient.client.util.AtomicFileWriter.writeUtf8(path.toFile(), writer -> GSON.toJson(array, writer));
         } catch (Exception ignored) {
         }
     }
 
     private void load() {
+        loadFromPath(storagePath(), true);
+    }
+
+    public void loadFromPath(Path path) {
+        loadFromPath(path, true);
+    }
+
+    public void loadFromPath(Path path, boolean migratePlaintext) {
         try {
-            Path path = storagePath();
-            if (!Files.exists(path)) return;
+            if (path == null || !Files.exists(path)) return;
+            boolean needsMigration = false;
             JsonArray array = JsonParser.parseString(Files.readString(path, StandardCharsets.UTF_8)).getAsJsonArray();
             for (JsonElement el : array) {
                 if (!el.isJsonObject()) continue;
@@ -551,10 +584,29 @@ public class BotSessionManager {
                 if (!isValidNick(name) || getBot(name) != null) continue;
                 BotSession session = new BotSession(name);
                 session.setServerAddress(entry.has("ip") && !entry.get("ip").isJsonNull() ? entry.get("ip").getAsString() : "");
-                session.setPassword(entry.has("password") && !entry.get("password").isJsonNull() ? entry.get("password").getAsString() : "");
+
+                String rawEnc = entry.has("encryptedPassword") && !entry.get("encryptedPassword").isJsonNull()
+                        ? entry.get("encryptedPassword").getAsString() : "";
+                String pass = rawEnc.isBlank() ? "" : SecretProtector.unprotectSecret(rawEnc);
+                String preservedBlob = (!rawEnc.isBlank() && pass.isEmpty()) ? rawEnc : null;
+                if (entry.has("password") && !entry.get("password").isJsonNull()) {
+                    String legacy = entry.get("password").getAsString();
+                    if (pass.isEmpty() && !legacy.isEmpty()) {
+                        pass = legacy;
+                        preservedBlob = null;
+                    }
+                    needsMigration = true;
+                }
+                session.setPassword(pass);
+                if (preservedBlob != null) {
+                    preservedEncryptedPasswords.put(session, preservedBlob);
+                }
                 session.setAutoReconnect(entry.has("autoReconnect") && !entry.get("autoReconnect").isJsonNull()
                         && entry.get("autoReconnect").getAsBoolean());
                 sessions.put(name, session);
+            }
+            if (needsMigration && migratePlaintext) {
+                saveToPath(path);
             }
         } catch (Exception ignored) {
         }
