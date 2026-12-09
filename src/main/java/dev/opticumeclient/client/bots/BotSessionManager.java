@@ -240,7 +240,9 @@ public class BotSessionManager {
     }
 
     public void onConnectFailed(BotSession session) {
-        if (!sessions.containsValue(session)) return;
+        if (session == null || session.getState() == SessionState.DISCONNECTED || !sessions.containsValue(session)) {
+            return;
+        }
         unregisterListenersOf(session);
         session.cleanup();
         boolean willReconnect = scheduleReconnect(session);

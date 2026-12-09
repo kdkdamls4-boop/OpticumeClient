@@ -4,6 +4,7 @@ import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
+import dev.opticumeclient.client.util.InventoryUtil;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -90,7 +91,7 @@ public class ElytraHelperModule extends Module {
     }
 
     private void equipElytraOrChestplate(boolean preferElytra) {
-        if (mc == null || mc.player == null || mc.gameMode == null) return;
+        if (!InventoryUtil.isInventoryMenuActive(mc, true)) return;
         ItemStack chest = mc.player.getItemBySlot(EquipmentSlot.CHEST);
         boolean wearingElytra = chest.is(Items.ELYTRA);
         if (preferElytra && wearingElytra) return;

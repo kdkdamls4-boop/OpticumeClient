@@ -186,6 +186,16 @@ public final class InventoryUtil {
         return true;
     }
 
+    public static boolean isInventoryMenuActive(Minecraft mc, boolean requireEmptyCursor) {
+        if (mc == null || mc.player == null || mc.gameMode == null || mc.player.inventoryMenu == null) {
+            return false;
+        }
+        if (mc.player.containerMenu != mc.player.inventoryMenu) {
+            return false;
+        }
+        return !requireEmptyCursor || mc.player.inventoryMenu.getCarried().isEmpty();
+    }
+
     /**
      * Selects a matching item inside a Bundle via ServerboundSelectBundleItemPacket,
      * extracts it into an empty hotbar/inventory slot, uses it, and closes the menu cleanly.

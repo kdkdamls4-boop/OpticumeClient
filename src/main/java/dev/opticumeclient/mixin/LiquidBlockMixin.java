@@ -22,7 +22,7 @@ public abstract class LiquidBlockMixin {
     @Inject(method = "getCollisionShape", at = @At("HEAD"), cancellable = true)
     private void opticume$jesusSolidCollision(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context, CallbackInfoReturnable<VoxelShape> cir) {
         JesusModule jesus = JesusModule.getInstance();
-        if (jesus != null && jesus.shouldSolidifyFluid(pos, state.getFluidState())) {
+        if (jesus != null && jesus.shouldSolidifyFluid(level, pos, state.getFluidState(), context)) {
             cir.setReturnValue(Shapes.block());
         }
     }

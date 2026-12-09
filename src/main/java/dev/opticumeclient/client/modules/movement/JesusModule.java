@@ -5,10 +5,14 @@ import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.EntityCollisionContext;
 
 /**
  * Water & lava surface traversal module:
@@ -42,8 +46,11 @@ public class JesusModule extends Module {
         return mode.getMode();
     }
 
-    public boolean shouldSolidifyFluid(BlockPos pos, FluidState fluidState) {
-        if (!isEnabled() || !mode.is("Solid") || mc.player == null || fluidState == null || fluidState.isEmpty()) {
+    public boolean shouldSolidifyFluid(BlockGetter level, BlockPos pos, FluidState fluidState, CollisionContext context) {
+        if (!(level instanceof ClientLevel) || !isEnabled() || !mode.is("Solid") || mc.player == null || fluidState == null || fluidState.isEmpty()) {
+            return false;
+        }
+        if (!(context instanceof EntityCollisionContext ec) || ec.getEntity() != mc.player) {
             return false;
         }
         if (sneakSink.isEnabled() && mc.player.isShiftKeyDown()) return false;

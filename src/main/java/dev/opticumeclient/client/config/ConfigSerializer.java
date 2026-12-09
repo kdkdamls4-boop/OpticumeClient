@@ -153,16 +153,26 @@ public final class ConfigSerializer {
                 JsonObject baseWObj = (baseHudObj != null && baseHudObj.has(w.getName()) && baseHudObj.get(w.getName()).isJsonObject())
                         ? baseHudObj.getAsJsonObject(w.getName()) : null;
 
-                if (wObj != null && wObj.has("x") && wObj.has("y")) {
-                    w.setPosition(wObj.get("x").getAsFloat(), wObj.get("y").getAsFloat());
-                } else if (baseWObj != null && baseWObj.has("x") && baseWObj.has("y")) {
-                    w.setPosition(baseWObj.get("x").getAsFloat(), baseWObj.get("y").getAsFloat());
+                Float x = tryGetFiniteFloat(wObj, "x");
+                Float y = tryGetFiniteFloat(wObj, "y");
+                if (x != null && y != null) {
+                    w.setPosition(x, y);
+                } else {
+                    Float baseX = tryGetFiniteFloat(baseWObj, "x");
+                    Float baseY = tryGetFiniteFloat(baseWObj, "y");
+                    if (baseX != null && baseY != null) {
+                        w.setPosition(baseX, baseY);
+                    }
                 }
 
-                if (wObj != null && wObj.has("scale")) {
-                    w.setScale(wObj.get("scale").getAsFloat());
-                } else if (baseWObj != null && baseWObj.has("scale")) {
-                    w.setScale(baseWObj.get("scale").getAsFloat());
+                Float scale = tryGetFiniteFloat(wObj, "scale");
+                if (scale != null) {
+                    w.setScale(scale);
+                } else {
+                    Float baseScale = tryGetFiniteFloat(baseWObj, "scale");
+                    if (baseScale != null) {
+                        w.setScale(baseScale);
+                    }
                 }
             }
         }
@@ -254,6 +264,26 @@ public final class ConfigSerializer {
             m.setEnabled(primary.get("enabled").getAsBoolean());
         } else if (fallback != null && fallback.has("enabled") && fallback.get("enabled").isJsonPrimitive()) {
             m.setEnabled(fallback.get("enabled").getAsBoolean());
+        }
+    }
+
+    /**
+     * Extracts a finite float property from a JSON object, returning {@code null} for missing,
+     * null, non-numeric, or non-finite values without throwing.
+     */
+    public static Float tryGetFiniteFloat(JsonObject obj, String key) {
+        if (obj == null || key == null || !obj.has(key)) {
+            return null;
+        }
+        JsonElement el = obj.get(key);
+        if (el == null || !el.isJsonPrimitive() || !el.getAsJsonPrimitive().isNumber()) {
+            return null;
+        }
+        try {
+            float value = el.getAsFloat();
+            return Float.isFinite(value) ? value : null;
+        } catch (RuntimeException ignored) {
+            return null;
         }
     }
 

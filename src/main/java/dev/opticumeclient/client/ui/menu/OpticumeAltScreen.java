@@ -762,29 +762,59 @@ public class OpticumeAltScreen extends Screen {
     }
 
     private static List<AltEntry> loadEntriesFromStore() {
+        return parseEntries(MenuConfigStore.getArray("alts"));
+    }
+
+    static List<AltEntry> parseEntries(JsonArray arr) {
         List<AltEntry> out = new ArrayList<>();
-        JsonArray arr = MenuConfigStore.getArray("alts");
         if (arr != null) {
             for (JsonElement el : arr) {
-                if (!el.isJsonObject()) continue;
-                JsonObject obj = el.getAsJsonObject();
-                String n = obj.has("name") ? obj.get("name").getAsString() : "";
-                if (!n.matches("^[a-zA-Z0-9_]{1,16}$")) continue;
-                boolean fav = obj.has("favorite") && obj.get("favorite").getAsBoolean();
-                String date = obj.has("date") ? obj.get("date").getAsString() : "";
-                boolean msa = obj.has("msa") && obj.get("msa").getAsBoolean();
-                String uuidStr = obj.has("uuid") ? obj.get("uuid").getAsString() : "";
-                CachedMsaToken cached = (msa && !uuidStr.isBlank())
-                        ? IN_MEMORY_MSA_TOKENS.get(uuidStr.toLowerCase(Locale.ROOT))
-                        : null;
-                String memToken = (cached != null && System.currentTimeMillis() < cached.expiresAtMs())
-                        ? cached.token()
-                        : "";
-                out.add(new AltEntry(n, fav, date, msa, uuidStr, memToken));
+                if (el == null || !el.isJsonObject()) continue;
+                try {
+                    JsonObject obj = el.getAsJsonObject();
+                    String n = getJsonString(obj, "name");
+                    if (!n.matches("^[a-zA-Z0-9_]{1,16}$")) continue;
+                    boolean fav = getJsonBoolean(obj, "favorite");
+                    String date = getJsonString(obj, "date");
+                    boolean msa = getJsonBoolean(obj, "msa");
+                    String uuidStr = getJsonString(obj, "uuid");
+                    CachedMsaToken cached = (msa && !uuidStr.isBlank())
+                            ? IN_MEMORY_MSA_TOKENS.get(uuidStr.toLowerCase(Locale.ROOT))
+                            : null;
+                    String memToken = (cached != null && System.currentTimeMillis() < cached.expiresAtMs())
+                            ? cached.token()
+                            : "";
+                    out.add(new AltEntry(n, fav, date, msa, uuidStr, memToken));
+                } catch (RuntimeException ignored) {
+                }
             }
         }
         sortEntriesList(out);
         return out;
+    }
+
+    /**
+     * Parses valid account names from an {@code alts} JSON array safely, skipping malformed entries.
+     */
+    public static List<String> parseValidEntryNames(JsonArray arr) {
+        List<AltEntry> parsed = parseEntries(arr);
+        List<String> names = new ArrayList<>(parsed.size());
+        for (AltEntry e : parsed) {
+            names.add(e.name);
+        }
+        return names;
+    }
+
+    private static String getJsonString(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key)) return "";
+        JsonElement el = obj.get(key);
+        return (el != null && el.isJsonPrimitive()) ? el.getAsString() : "";
+    }
+
+    private static boolean getJsonBoolean(JsonObject obj, String key) {
+        if (obj == null || !obj.has(key)) return false;
+        JsonElement el = obj.get(key);
+        return el != null && el.isJsonPrimitive() && el.getAsJsonPrimitive().isBoolean() && el.getAsBoolean();
     }
 
     private void saveEntries() {

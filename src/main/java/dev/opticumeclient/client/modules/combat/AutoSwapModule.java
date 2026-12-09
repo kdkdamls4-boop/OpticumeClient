@@ -3,6 +3,7 @@ package dev.opticumeclient.client.modules.combat;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.setting.ModeSetting;
+import dev.opticumeclient.client.util.InventoryUtil;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.Item;
@@ -80,11 +81,11 @@ public class AutoSwapModule extends Module {
     }
 
     public void executeWheelSelection(String selection) {
-        if (mc == null || mc.player == null || mc.gameMode == null) return;
         if ("Head Swap".equals(selection)) {
             performHeadSwap();
             return;
         }
+        if (!InventoryUtil.isInventoryMenuActive(mc, false)) return;
         int slot = findMatchingSlot(selection);
         if (slot != -1) {
             mc.gameMode.handleContainerInput(
@@ -98,12 +99,11 @@ public class AutoSwapModule extends Module {
     }
 
     private void performSwap() {
-        if (mc == null || mc.player == null || mc.gameMode == null) return;
-
         if ("Head Swap".equals(firstItemSetting.getMode()) || "Head Swap".equals(secondItemSetting.getMode())) {
             performHeadSwap();
             return;
         }
+        if (!InventoryUtil.isInventoryMenuActive(mc, false)) return;
 
         ItemStack offhand = mc.player.getOffhandItem();
         String targetMode = matchesMode(offhand, firstItemSetting.getMode())
@@ -129,7 +129,7 @@ public class AutoSwapModule extends Module {
      * Swaps head armor slot (menu slot 5) between Helmet and Player Head / Sphere.
      */
     private void performHeadSwap() {
-        if (mc.player == null || mc.gameMode == null) return;
+        if (!InventoryUtil.isInventoryMenuActive(mc, true)) return;
         ItemStack currentHead = mc.player.inventoryMenu.getSlot(5).getItem();
         boolean wearingHead = currentHead.is(Items.PLAYER_HEAD);
 

@@ -226,33 +226,38 @@ public class BotSession {
     }
 
     public void connect(String serverIp) {
-        if (this.state == SessionState.CONNECTED || this.state == SessionState.CONNECTING) {
-            return;
+        synchronized (this) {
+            if (this.state == SessionState.CONNECTED || this.state == SessionState.CONNECTING) {
+                return;
+            }
+            this.serverAddress = serverIp;
+            this.state = SessionState.CONNECTING;
+            this.disconnectReason = null;
+            this.actionBar = null;
+            this.pendingAuthCommand = null;
+            this.registerSent = false;
+            this.loginSent = false;
+            this.packetProcessor = new PacketProcessor(Minecraft.getInstance().getRunningThread());
         }
-        this.serverAddress = serverIp;
-        this.state = SessionState.CONNECTING;
-        this.disconnectReason = null;
-        this.actionBar = null;
-        this.pendingAuthCommand = null;
-        this.registerSent = false;
-        this.loginSent = false;
-        this.packetProcessor = new PacketProcessor(Minecraft.getInstance().getRunningThread());
         BotConnectionUtil.connectBot(this, serverIp);
     }
 
     public void disconnect() {
-        if (this.state == SessionState.DISCONNECTED) {
-            return;
+        Connection current;
+        synchronized (this) {
+            if (this.state == SessionState.DISCONNECTED) {
+                return;
+            }
+            this.state = SessionState.DISCONNECTED;
+            current = this.connection;
+            cleanupLocked();
         }
-        Connection current = this.connection;
         if (current != null && current.isConnected()) {
             current.disconnect(Component.literal("Disconnected"));
         }
-        cleanup();
-        this.state = SessionState.DISCONNECTED;
     }
 
-    void bindMain(Connection connection, ClientPacketListener handler) {
+    synchronized void bindMain(Connection connection, ClientPacketListener handler) {
         PacketProcessor old = this.packetProcessor;
         if (old != null) {
             old.close();
@@ -373,7 +378,11 @@ public class BotSession {
         return isActive() && this.world != null && this.player != null && this.interactionManager != null;
     }
 
-    public void cleanup() {
+    public synchronized void cleanup() {
+        cleanupLocked();
+    }
+
+    private void cleanupLocked() {
         PacketProcessor pp = this.packetProcessor;
         if (pp != null) {
             pp.close();

@@ -50,14 +50,6 @@ public final class BotConnectionUtil {
                 );
                 future.syncUninterruptibly();
 
-                synchronized (session) {
-                    if (session.getState() != SessionState.CONNECTING) {
-                        connection.disconnect(Component.literal("Cancelled"));
-                        return;
-                    }
-                    session.setConnection(connection);
-                }
-
                 GameProfile profile = createOfflineProfile(session.getName());
                 ServerData serverData = new ServerData(session.getName(), serverAddress, ServerData.Type.OTHER);
                 ClientHandshakePacketListenerImpl handshakeHandler = new ClientHandshakePacketListenerImpl(
@@ -73,17 +65,23 @@ public final class BotConnectionUtil {
                         null
                 );
 
-                BotSessionManager.getInstance().registerBotListener(handshakeHandler, session);
-
-                connection.initiateServerboundPlayConnection(
-                        address.getHost(),
-                        address.getPort(),
-                        LoginProtocols.SERVERBOUND,
-                        LoginProtocols.CLIENTBOUND,
-                        handshakeHandler,
-                        false
-                );
-                connection.send(new ServerboundHelloPacket(profile.name(), profile.id()));
+                synchronized (session) {
+                    if (session.getState() != SessionState.CONNECTING) {
+                        connection.disconnect(Component.literal("Cancelled"));
+                        return;
+                    }
+                    session.setConnection(connection);
+                    BotSessionManager.getInstance().registerBotListener(handshakeHandler, session);
+                    connection.initiateServerboundPlayConnection(
+                            address.getHost(),
+                            address.getPort(),
+                            LoginProtocols.SERVERBOUND,
+                            LoginProtocols.CLIENTBOUND,
+                            handshakeHandler,
+                            false
+                    );
+                    connection.send(new ServerboundHelloPacket(profile.name(), profile.id()));
+                }
             } catch (Exception e) {
                 if (connection != null) {
                     try {
@@ -92,7 +90,11 @@ public final class BotConnectionUtil {
                         }
                     } catch (Throwable ignored) {
                     }
-                    session.setConnection(null);
+                    synchronized (session) {
+                        if (session.getConnection() == connection) {
+                            session.setConnection(null);
+                        }
+                    }
                 }
                 fail(session, "Ошибка подключения: " + e.getMessage());
             }
@@ -103,8 +105,13 @@ public final class BotConnectionUtil {
     }
 
     private static void fail(BotSession session, String reason) {
-        session.setState(SessionState.ERROR);
-        session.setDisconnectReason(reason);
+        synchronized (session) {
+            if (session.getState() == SessionState.DISCONNECTED) {
+                return;
+            }
+            session.setState(SessionState.ERROR);
+            session.setDisconnectReason(reason);
+        }
         Minecraft.getInstance().execute(() -> BotSessionManager.getInstance().onConnectFailed(session));
     }
 

@@ -35,6 +35,7 @@ public final class TestRunner {
         TestSupport.runSuite("ModuleGridFilterCacheTest", ModuleGridFilterCacheTest::runAll);
         TestSupport.runSuite("ModuleBugfixRegressionTest", ModuleBugfixRegressionTest::runAll);
         TestSupport.runSuite("FivePartAuditRegressionTest", FivePartAuditRegressionTest::runAll);
+        TestSupport.runSuite("SingleAuditRegressionTest", SingleAuditRegressionTest::runAll);
 
         int passed = TestSupport.getTotalPassed();
         int failed = TestSupport.getTotalFailed();
