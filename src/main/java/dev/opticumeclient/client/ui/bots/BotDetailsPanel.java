@@ -47,6 +47,13 @@ final class BotDetailsPanel {
         });
     }
 
+    void releaseAllMiniMaps() {
+        for (BotMiniMap miniMap : miniMaps.values()) {
+            miniMap.release();
+        }
+        miniMaps.clear();
+    }
+
     void render(ScreenBots host, GuiGraphicsExtractor context, BotSession session,
                 float x, float y, float w, float h, int mouseX, int mouseY) {
         BotSessionManager manager = BotSessionManager.getInstance();

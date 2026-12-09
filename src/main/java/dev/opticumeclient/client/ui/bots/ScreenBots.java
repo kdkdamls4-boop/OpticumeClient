@@ -100,6 +100,7 @@ public class ScreenBots extends Screen {
     @Override
     public void removed() {
         focused = null;
+        detailsPanel.releaseAllMiniMaps();
         if (minecraft != null) {
             minecraft.textInputManager().stopTextInput(this);
         }

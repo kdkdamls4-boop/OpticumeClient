@@ -37,12 +37,26 @@ public class KeystrokesHud extends Module {
 
     private final HudManager.DraggableWidget dragWidget;
 
+    private static final int MAX_CLICK_HISTORY = 256;
+
+    private static void recordClick(ConcurrentLinkedDeque<Long> deque) {
+        long now = System.currentTimeMillis();
+        Long head;
+        while ((head = deque.peekFirst()) != null && now - head > 1000L) {
+            deque.pollFirst();
+        }
+        while (deque.size() >= MAX_CLICK_HISTORY) {
+            deque.pollFirst();
+        }
+        deque.addLast(now);
+    }
+
     public static void recordLeftClick() {
-        LEFT_CLICKS.add(System.currentTimeMillis());
+        recordClick(LEFT_CLICKS);
     }
 
     public static void recordRightClick() {
-        RIGHT_CLICKS.add(System.currentTimeMillis());
+        recordClick(RIGHT_CLICKS);
     }
 
     public static int getLeftCps() {
