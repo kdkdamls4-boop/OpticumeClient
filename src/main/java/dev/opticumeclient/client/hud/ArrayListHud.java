@@ -1,13 +1,20 @@
 package dev.opticumeclient.client.hud;
 
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
+import dev.opticumeclient.client.modules.hud.InterfaceModule;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.CustomFontModule;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.setting.BooleanSetting;
+import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
@@ -26,7 +33,7 @@ public class ArrayListHud extends Module {
 
     private static final class RowHolder {
         float pillX, pillY, pillW, rowH, anim, nameW;
-        int waveColor, alpha255;
+        int waveColor, textColor, alpha255;
         String name, spaceSuffix;
     }
 
@@ -45,6 +52,8 @@ public class ArrayListHud extends Module {
     private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 8.0, 0.0, 1080.0, 1.0);
     private final BooleanSetting hideHudModules = new BooleanSetting("Hide HUD", "Скрывать HUD-модули из списка", true);
     private final NumberSetting maxVisibleRows = new NumberSetting("Max Rows", "Максимум строк в списке", 16.0, 5.0, 40.0, 1.0);
+    private final ModeSetting textColorMode = new ModeSetting("Text Color", "Цвет названий модулей в списке", "Accent", "Accent", "Theme Text");
+    private final BooleanSetting accentBar = new BooleanSetting("Accent Bar", "Цветная акцентная полоса сбоку плашек", true);
 
     private final HudManager.DraggableWidget dragWidget;
     private final List<Module> visibleModules = new ArrayList<>();
@@ -64,6 +73,8 @@ public class ArrayListHud extends Module {
         addSetting(posY);
         addSetting(hideHudModules);
         addSetting(maxVisibleRows);
+        addSetting(textColorMode);
+        addSetting(accentBar);
         setEnabled(true);
 
         this.dragWidget = HudManager.getInstance().registerWidget(new HudManager.DraggableWidget(
@@ -181,7 +192,8 @@ public class ArrayListHud extends Module {
             float slideOffset = (1.0f - anim) * (pillW + 10.0f);
             float pillX = alignedRightX - pillW + slideOffset;
 
-            int waveColor = ThemeManager.getInstance().getAccentColor(i * 18);
+            int waveColor = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_ARRAYLIST, i * 18);
+            int textColor = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_TEXT, i * 18);
             int alpha255 = (int) (255 * anim);
 
             RowHolder row = getHolder(rowCount++);
@@ -190,6 +202,7 @@ public class ArrayListHud extends Module {
             row.pillW = pillW;
             row.rowH = rowH;
             row.waveColor = waveColor;
+            row.textColor = textColor;
             row.alpha255 = alpha255;
             row.anim = anim;
             row.name = textInfo.lastName;
@@ -215,7 +228,8 @@ public class ArrayListHud extends Module {
             moreRow.pillY = curY;
             moreRow.pillW = pillW;
             moreRow.rowH = rowH;
-            moreRow.waveColor = ThemeManager.getInstance().getAccentColor(rowCount * 18);
+            moreRow.waveColor = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_ARRAYLIST, rowCount * 18);
+            moreRow.textColor = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_TEXT, rowCount * 18);
             moreRow.alpha255 = 215;
             moreRow.anim = 1.0f;
             moreRow.name = cachedMoreText;
@@ -233,27 +247,92 @@ public class ArrayListHud extends Module {
         float totalH = curY - y;
         dragWidget.setBounds(maxW, Math.max(20.0f, totalH));
 
-        float rightEdge = x + widgetW;
-        Render2DHelper.drawGlow(context, rightEdge - 5.0f, y, 5.0f, totalH, 6.0f,
-                ColorUtils.withAlpha(ThemeManager.getInstance().getCurrentTheme().getPrimaryColor(), 45));
+        boolean dark = SystemTheme.isDark();
+        boolean systemStyle = !SystemTheme.isOpticumeStyle();
+        InterfaceModule iface = InterfaceModule.getInstance();
+        boolean glass = !systemStyle
+                && (iface == null || iface.isEffectiveLiquidGlass("ArrayList"))
+                && AdaptiveVisualsController.getInstance().isLiquidGlassAllowed();
+        float radius = iface != null ? Math.min(iface.getEffectiveRadius(3.0f), (rowH - 1.0f) * 0.45f) : 3.0f;
 
-        for (int i = 0; i < rowCount; i++) {
-            RowHolder row = rowHolders.get(i);
-            Render2DHelper.drawRoundedRectFloat(context, row.pillX, row.pillY, row.pillW, row.rowH - 1.0f, 3.0f,
-                    ColorUtils.withAlpha(0xFF0D0F18, (int) (205 * row.anim)));
-            float barX = row.pillX + row.pillW - 2.2f;
-            Render2DHelper.drawRoundedRectFloat(context, barX, row.pillY, 2.2f, row.rowH - 1.0f, 1.0f,
-                    ColorUtils.withAlpha(row.waveColor, row.alpha255));
-        }
+        Theme theme = ThemeManager.getInstance().getCurrentTheme();
+        int surfaceBg = systemStyle
+                ? SystemTheme.surface()
+                : (dark ? ColorUtils.interpolateColor(0xFF0E0F15, theme.getCardColor(), 0.42f) : SystemTheme.surface());
+        int glassOpacity = iface != null ? iface.getGlassOpacityAlpha() : 150;
+        int blurFillTint = ColorUtils.withAlpha(dark ? theme.getCardColor() : SystemTheme.surface(), Math.round(glassOpacity * 0.35f));
 
-        for (int i = 0; i < rowCount; i++) {
-            RowHolder row = rowHolders.get(i);
-            Render2DHelper.drawScaledText(context, row.name, row.pillX + 5.0f, row.pillY + 3.2f,
-                    ColorUtils.withAlpha(row.waveColor, row.alpha255), scale, true);
-            if (row.spaceSuffix != null) {
-                Render2DHelper.drawScaledText(context, row.spaceSuffix, row.pillX + 5.0f + row.nameW, row.pillY + 3.2f,
-                        ColorUtils.withAlpha(0xFF9CA3AF, row.alpha255), scale, true);
+        HudPanelRenderer.beginWidget("ArrayList");
+        try {
+            if (glass) {
+                int passes = iface != null ? iface.getBlurPasses() : 3;
+                float offset = iface != null ? iface.getBlurOffset() : 2.0f;
+                KawaseBlurRenderer.requestWorldBlur(passes, offset);
             }
+
+            float rightEdge = x + widgetW;
+            if (accentBar.isEnabled() && !systemStyle) {
+                int glowAccent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_ARRAYLIST, 0);
+                if (!dark) {
+                    glowAccent = SystemTheme.ensureContrastOn(glowAccent, surfaceBg);
+                }
+                Render2DHelper.drawGlow(context, rightEdge - 5.0f, y, 5.0f, totalH, 6.0f,
+                        ColorUtils.withAlpha(glowAccent, dark ? 45 : 24));
+            }
+
+            boolean showBar = accentBar.isEnabled();
+            float textPadR = showBar ? 2.2f : 0.0f;
+            for (int i = 0; i < rowCount; i++) {
+                RowHolder row = rowHolders.get(i);
+                float pillH = row.rowH - 1.0f;
+                if (glass) {
+                    Render2DHelper.drawBlurredRoundedRect(context, row.pillX, row.pillY, row.pillW, pillH,
+                            radius, blurFillTint, row.anim);
+                    int glassTint = ColorUtils.withAlpha(surfaceBg,
+                            Math.round((dark ? glassOpacity : Math.max(182, glassOpacity)) * row.anim));
+                    Render2DHelper.drawRoundedRectFloat(context, row.pillX, row.pillY, row.pillW, pillH, radius, glassTint);
+                } else {
+                    int fillCol = ColorUtils.withAlpha(surfaceBg, Math.round(236 * row.anim));
+                    Render2DHelper.drawRoundedRectFloat(context, row.pillX, row.pillY, row.pillW, pillH, radius, fillCol);
+                }
+
+                int borderCol = (systemStyle || !dark)
+                        ? SystemTheme.fade(SystemTheme.border(), row.anim * 0.9f)
+                        : ColorUtils.rgba(255, 255, 255, Math.round(26 * row.anim));
+                Render2DHelper.drawRoundedOutlineFloat(context, row.pillX, row.pillY, row.pillW, pillH, radius, 0.75f, borderCol);
+
+                if (showBar) {
+                    int barBase = systemStyle
+                            ? SystemTheme.primary()
+                            : (!dark ? SystemTheme.ensureContrastOn(row.waveColor, surfaceBg) : row.waveColor);
+                    float barX = row.pillX + row.pillW - textPadR;
+                    Render2DHelper.drawRoundedRectFloat(context, barX, row.pillY, 2.2f, pillH, 1.0f,
+                            ColorUtils.withAlpha(barBase, row.alpha255));
+                }
+            }
+
+            boolean useThemeText = textColorMode.is("Theme Text");
+            boolean shadow = dark;
+            for (int i = 0; i < rowCount; i++) {
+                RowHolder row = rowHolders.get(i);
+                int nameCol;
+                if (useThemeText) {
+                    nameCol = HudPanelRenderer.hudTextColor(row.anim);
+                } else if (systemStyle) {
+                    nameCol = SystemTheme.fade(SystemTheme.primary(), row.anim);
+                } else {
+                    int accentCol = !dark ? SystemTheme.ensureContrastOn(row.textColor, surfaceBg) : row.textColor;
+                    nameCol = ColorUtils.withAlpha(accentCol, row.alpha255);
+                }
+                Render2DHelper.drawScaledText(context, row.name, row.pillX + 5.0f, row.pillY + 3.2f,
+                        nameCol, scale, shadow);
+                if (row.spaceSuffix != null) {
+                    Render2DHelper.drawScaledText(context, row.spaceSuffix, row.pillX + 5.0f + row.nameW, row.pillY + 3.2f,
+                            HudPanelRenderer.hudMutedColor(row.anim), scale, shadow);
+                }
+            }
+        } finally {
+            HudPanelRenderer.endWidget();
         }
     }
 }

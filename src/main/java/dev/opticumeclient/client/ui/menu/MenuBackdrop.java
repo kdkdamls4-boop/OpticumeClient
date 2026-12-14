@@ -33,8 +33,13 @@ public final class MenuBackdrop {
         }
 
         // Subtle atmospheric gradient scrim for crisp glass button readability
-        int topScrim = ColorUtils.withAlpha(0xFF04060C, Math.round(40 * alpha));
-        int botScrim = ColorUtils.withAlpha(0xFF03050B, Math.round(92 * alpha));
+        boolean dark = !OpticumeButtonStyle.isGlobalMcThemeEnabled() || OpticumeButtonStyle.resolveEffectiveDarkMode();
+        int topScrim = dark
+                ? ColorUtils.withAlpha(0xFF04060C, Math.round(40 * alpha))
+                : ColorUtils.withAlpha(0xFFF4F7FC, Math.round(30 * alpha));
+        int botScrim = dark
+                ? ColorUtils.withAlpha(0xFF03050B, Math.round(92 * alpha))
+                : ColorUtils.withAlpha(0xFFE7EEF8, Math.round(64 * alpha));
         Render2DHelper.drawGradientRect(context, 0, 0, width, height, topScrim, botScrim);
     }
 

@@ -167,4 +167,50 @@ public final class MenuConfigStore {
             }
         }
     }
+
+    public static boolean isGlobalMcTheme() {
+        return getBoolean(KEY_GLOBAL_MC_THEME, true);
+    }
+
+    public static void setGlobalMcTheme(boolean enabled) {
+        save(obj -> obj.addProperty(KEY_GLOBAL_MC_THEME, enabled));
+        dev.opticumeclient.client.modules.hud.InterfaceModule.syncFromMenuStoreIfLoaded();
+    }
+
+    public static String getButtonMode() {
+        return normalizeButtonMode(getString(KEY_BUTTON_MODE, "Auto"));
+    }
+
+    public static void setButtonMode(String mode) {
+        String norm = normalizeButtonMode(mode);
+        save(obj -> obj.addProperty(KEY_BUTTON_MODE, norm));
+        dev.opticumeclient.client.modules.hud.InterfaceModule.syncFromMenuStoreIfLoaded();
+    }
+
+    public static String getButtonHoverFx() {
+        return normalizeButtonHoverFx(getString(KEY_BUTTON_HOVER_FX, "Fill Sweep"));
+    }
+
+    public static void setButtonHoverFx(String hoverFx) {
+        String norm = normalizeButtonHoverFx(hoverFx);
+        save(obj -> obj.addProperty(KEY_BUTTON_HOVER_FX, norm));
+        dev.opticumeclient.client.modules.hud.InterfaceModule.syncFromMenuStoreIfLoaded();
+    }
+
+    public static String normalizeButtonMode(String raw) {
+        if (raw == null) return "Auto";
+        String s = raw.trim();
+        if ("Dark".equalsIgnoreCase(s)) return "Dark";
+        if ("Light".equalsIgnoreCase(s)) return "Light";
+        return "Auto";
+    }
+
+    public static String normalizeButtonHoverFx(String raw) {
+        if (raw == null) return "Fill Sweep";
+        String s = raw.trim();
+        if ("Center Fill".equalsIgnoreCase(s)) return "Center Fill";
+        if ("Liquid Sheen".equalsIgnoreCase(s)) return "Liquid Sheen";
+        if ("Glow Lift".equalsIgnoreCase(s)) return "Glow Lift";
+        return "Fill Sweep";
+    }
 }

@@ -1,10 +1,12 @@
 package dev.opticumeclient.client.ui.menu;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.services.media.SmtcBridge;
 import dev.opticumeclient.client.services.network.ProxyManager;
 import net.minecraft.client.Minecraft;
@@ -218,8 +220,11 @@ final class OsuLazerMenuView {
         SmtcBridge.getInstance().notifyConsumerActive();
         boolean playing = snap.playing();
 
-        int accent1 = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
-        int accent2 = ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.VANILLA_UI, 0, 30, pair);
+        int accent1 = pair[0];
+        int accent2 = pair[1];
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
 
         renderSideFlashes(context, fixedW, fixedH, dt, beat, playing, accent1, accent2, alpha);
 
@@ -238,9 +243,11 @@ final class OsuLazerMenuView {
         if (exp > 0.01f) {
             float curBandH = bandH * exp;
             float bandY = fixedH * 0.5f - curBandH * 0.5f;
-            Render2DHelper.drawBlurredRoundedRect(context, 0.0f, bandY, fixedW, curBandH, 0.0f, 0x200A0E18, alpha * exp);
+            Render2DHelper.drawBlurredRoundedRect(context, 0.0f, bandY, fixedW, curBandH, 0.0f,
+                    dark ? 0x200A0E18 : 0x70F4F7FC, alpha * exp);
             Render2DHelper.drawRoundedRectFloat(context, 0.0f, bandY, fixedW, curBandH, 0.0f,
-                    ColorUtils.rgba(50, 50, 50, Math.round(110.0f * exp * alpha)));
+                    dark ? ColorUtils.rgba(50, 50, 50, Math.round(110.0f * exp * alpha))
+                            : ColorUtils.rgba(235, 240, 248, Math.round(120.0f * exp * alpha)));
         }
 
         // Compute rubber-band logo coordinates early so hover detection skips if logo is hovered/dragged
@@ -593,12 +600,18 @@ final class OsuLazerMenuView {
         float tbAlpha = exp * alpha;
         tbY = -tbH * (1.0f - exp);
         tbBtnSize = tbH;
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        boolean shadow = pal.textShadow();
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
 
-        Render2DHelper.drawBlurredRoundedRect(context, 0.0f, tbY, fixedW, tbH, 0.0f, 0x200A0E18, tbAlpha);
+        Render2DHelper.drawBlurredRoundedRect(context, 0.0f, tbY, fixedW, tbH, 0.0f,
+                dark ? 0x200A0E18 : 0xAAF4F7FC, tbAlpha);
         Render2DHelper.drawRoundedRectFloat(context, 0.0f, tbY, fixedW, tbH, 0.0f,
-                ColorUtils.rgba(16, 18, 26, Math.round(150.0f * tbAlpha)));
+                dark ? ColorUtils.rgba(16, 18, 26, Math.round(150.0f * tbAlpha))
+                        : ColorUtils.withAlpha(0xFFF4F7FC, Math.round(205.0f * tbAlpha)));
         Render2DHelper.drawRect(context, 0.0f, tbY + tbH - 0.6f, fixedW, 0.6f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(24.0f * tbAlpha)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 24.0f : 32.0f) * tbAlpha)));
 
         // Left action tiles (Settings, Gallery, Proxy)
         tbSetX = 0.0f;
@@ -614,19 +627,19 @@ final class OsuLazerMenuView {
         hoverTbGal += ((hovGal ? 1.0f : 0.0f) - hoverTbGal) * animK;
         hoverTbProxy += ((hovProxy ? 1.0f : 0.0f) - hoverTbProxy) * animK;
 
-        drawToolbarIconTile(context, tbSetX, tbY, tbBtnSize, TextureAssets.DESIRE_MENU_SETTINGS, hoverTbSet, tbAlpha, u);
-        drawToolbarIconTile(context, tbGalX, tbY, tbBtnSize, TextureAssets.MENU_PANORAMA, hoverTbGal, tbAlpha, u);
+        drawToolbarIconTile(context, tbSetX, tbY, tbBtnSize, TextureAssets.DESIRE_MENU_SETTINGS, hoverTbSet, tbAlpha, u, dark, pal);
+        drawToolbarIconTile(context, tbGalX, tbY, tbBtnSize, TextureAssets.MENU_PANORAMA, hoverTbGal, tbAlpha, u, dark, pal);
 
         // Proxy square with status dot
         if (hoverTbProxy > 0.02f) {
             Render2DHelper.drawRect(context, tbProxyX, tbY, tbBtnSize, tbBtnSize,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(30.0f * hoverTbProxy * tbAlpha)));
+                    ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 30.0f : 22.0f) * hoverTbProxy * tbAlpha)));
         }
         boolean proxyOn = ProxyManager.getInstance().isEnabled();
         OpticumeButtonStyle.drawUiCenteredText(context, "PX", tbProxyX + tbBtnSize * 0.5f, tbY + (tbBtnSize - 6.0f * u) * 0.5f,
-                6.0f * u, ColorUtils.rgba(240, 244, 252, Math.round(Mth.lerp(hoverTbProxy, 195.0f, 255.0f) * tbAlpha)), true);
+                6.0f * u, ColorUtils.withAlpha(pal.textIdle(), Math.round(Mth.lerp(hoverTbProxy, 195.0f, 255.0f) * tbAlpha)), shadow);
         Render2DHelper.drawRoundedRectFloat(context, tbProxyX + tbBtnSize - 6.0f * u, tbY + tbBtnSize - 6.0f * u, 3.6f * u, 3.6f * u, 1.8f * u,
-                ColorUtils.withAlpha(proxyOn ? 0xFF4ADE80 : 0xFF64748B, Math.round(230.0f * tbAlpha)));
+                ColorUtils.withAlpha(proxyOn ? (dark ? 0xFF4ADE80 : 0xFF16A34A) : 0xFF64748B, Math.round(230.0f * tbAlpha)));
 
         // Profile chip (player head + username -> AltManager)
         Minecraft mc = Minecraft.getInstance();
@@ -639,13 +652,13 @@ final class OsuLazerMenuView {
         hoverTbProfile += ((hovProf ? 1.0f : 0.0f) - hoverTbProfile) * animK;
         if (hoverTbProfile > 0.02f) {
             Render2DHelper.drawRect(context, tbProfileX, tbY, tbProfileW, tbH,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(28.0f * hoverTbProfile * tbAlpha)));
+                    ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 28.0f : 20.0f) * hoverTbProfile * tbAlpha)));
         }
         Render2DHelper.drawPlayerHeadByUuid(context, UUIDUtil.createOfflinePlayerUUID(playerName),
                 Math.round(tbProfileX + 5.0f * u), Math.round(tbY + (tbH - headSz) * 0.5f), Math.round(headSz), tbAlpha);
         String safeName = trimUiText(playerName, 6.5f * u, Math.max(18.0f * u, tbProfileW - headSz - 12.0f * u));
         OpticumeButtonStyle.drawUiText(context, safeName, tbProfileX + 9.0f * u + headSz, tbY + (tbH - 6.5f * u) * 0.5f,
-                6.5f * u, ColorUtils.rgba(248, 250, 255, Math.round(240.0f * tbAlpha)), true);
+                6.5f * u, ColorUtils.withAlpha(pal.textIdle(), Math.round(240.0f * tbAlpha)), shadow);
 
         // Right side: Clock + Music controls & current track
         String clockText = LocalTime.now().format(CLOCK_FMT);
@@ -653,7 +666,7 @@ final class OsuLazerMenuView {
         float clockW = OpticumeButtonStyle.getUiTextWidth(clockText, clockSz);
         float clockX = fixedW - 10.0f * u - clockW;
         OpticumeButtonStyle.drawUiText(context, clockText, clockX, tbY + (tbH - clockSz) * 0.5f,
-                clockSz, ColorUtils.rgba(240, 245, 255, Math.round(235.0f * tbAlpha)), true);
+                clockSz, ColorUtils.withAlpha(pal.textIdle(), Math.round(235.0f * tbAlpha)), shadow);
 
         boolean hasTrack = snap.active() && snap.title() != null && !snap.title().isBlank();
         tbMusicInteractive = hasTrack && expanded && exp > 0.45f;
@@ -672,9 +685,9 @@ final class OsuLazerMenuView {
             hoverTbPlay += ((hovPlay ? 1.0f : 0.0f) - hoverTbPlay) * animK;
             hoverTbNext += ((hovNext ? 1.0f : 0.0f) - hoverTbNext) * animK;
 
-            drawToolbarMusicBtn(context, tbPrevX, tbCtrlY, tbCtrlSize, "<", hoverTbPrev, accent, tbAlpha, u);
-            drawToolbarMusicBtn(context, tbPlayX, tbCtrlY, tbCtrlSize, snap.playing() ? "||" : ">", Math.max(0.3f, hoverTbPlay), accent, tbAlpha, u);
-            drawToolbarMusicBtn(context, tbNextX, tbCtrlY, tbCtrlSize, ">", hoverTbNext, accent, tbAlpha, u);
+            drawToolbarMusicBtn(context, tbPrevX, tbCtrlY, tbCtrlSize, "<", hoverTbPrev, uiAccent, tbAlpha, u, dark, pal);
+            drawToolbarMusicBtn(context, tbPlayX, tbCtrlY, tbCtrlSize, snap.playing() ? "||" : ">", Math.max(0.3f, hoverTbPlay), uiAccent, tbAlpha, u, dark, pal);
+            drawToolbarMusicBtn(context, tbNextX, tbCtrlY, tbCtrlSize, ">", hoverTbNext, uiAccent, tbAlpha, u, dark, pal);
 
             String fullTrack = (snap.artist() != null && !snap.artist().isBlank())
                     ? (snap.title() + " — " + snap.artist())
@@ -684,7 +697,7 @@ final class OsuLazerMenuView {
             String trimmedTrack = trimUiText(fullTrack, trackSz, availTrackW);
             float tw = OpticumeButtonStyle.getUiTextWidth(trimmedTrack, trackSz);
             OpticumeButtonStyle.drawUiText(context, trimmedTrack, tbPrevX - 8.0f * u - tw, tbY + (tbH - trackSz) * 0.5f,
-                    trackSz, ColorUtils.rgba(235, 240, 250, Math.round(220.0f * tbAlpha)), true);
+                    trackSz, ColorUtils.withAlpha(pal.textMuted(), Math.round(225.0f * tbAlpha)), shadow);
         }
     }
 
@@ -696,15 +709,17 @@ final class OsuLazerMenuView {
             Identifier icon,
             float hv,
             float tbAlpha,
-            float u
+            float u,
+            boolean dark,
+            OpticumeButtonStyle.ButtonPalette pal
     ) {
         if (hv > 0.02f) {
             Render2DHelper.drawRect(context, x, y, size, size,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(30.0f * hv * tbAlpha)));
+                    ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 30.0f : 20.0f) * hv * tbAlpha)));
         }
         float icSz = 11.0f * u;
         Render2DHelper.drawTextureFloat(context, icon, x + (size - icSz) * 0.5f, y + (size - icSz) * 0.5f, icSz, icSz,
-                ColorUtils.rgba(255, 255, 255, Math.round(Mth.lerp(hv, 195.0f, 255.0f) * tbAlpha)));
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(Mth.lerp(hv, 195.0f, 255.0f) * tbAlpha)));
     }
 
     private static void drawToolbarMusicBtn(
@@ -716,16 +731,19 @@ final class OsuLazerMenuView {
             float hv,
             int accent,
             float tbAlpha,
-            float u
+            float u,
+            boolean dark,
+            OpticumeButtonStyle.ButtonPalette pal
     ) {
         int bg = ColorUtils.interpolateColor(
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(14.0f * tbAlpha)),
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 14.0f : 18.0f) * tbAlpha)),
                 ColorUtils.withAlpha(accent, Math.round(95.0f * tbAlpha)),
                 hv
         );
         Render2DHelper.drawRoundedRectFloat(context, x, y, size, size, 4.0f * u, bg);
+        int txtCol = ColorUtils.interpolateColor(pal.textIdle(), SystemTheme.contrastOn(accent), hv > 0.5f ? (hv - 0.5f) * 2.0f : 0.0f);
         OpticumeButtonStyle.drawUiCenteredText(context, glyph, x + size * 0.5f, y + size * 0.25f, 6.0f * u,
-                ColorUtils.rgba(255, 255, 255, Math.round(Mth.lerp(hv, 200.0f, 255.0f) * tbAlpha)), false);
+                ColorUtils.withAlpha(txtCol, Math.round(Mth.lerp(hv, 200.0f, 255.0f) * tbAlpha)), false);
     }
 
     boolean mouseClicked(float mx, float my) {

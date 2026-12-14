@@ -25,6 +25,7 @@ public final class TestRunner {
         TestSupport.runSuite("TargetHudAndSdfRegressionTest", TargetHudAndSdfRegressionTest::runAll);
         TestSupport.runSuite("GuiScrollAndSnapTest", GuiScrollAndSnapTest::runAll);
         TestSupport.runSuite("ClickGuiWidgetsAndTooltipTest", ClickGuiWidgetsAndTooltipTest::runAll);
+        TestSupport.runSuite("GlobalUiButtonPaletteTest", GlobalUiButtonPaletteTest::runAll);
 
         // Phase 2: One-time Minecraft registry bootstrap for ModuleManager/Config/Script suites
         System.out.println("[BOOT] Initializing Minecraft registries (SharedConstants + Bootstrap)...");
@@ -33,6 +34,7 @@ public final class TestRunner {
         TestSupport.markBootstrapped();
 
         TestSupport.runSuite("ScriptManagerTest", ScriptManagerTest::runAll);
+        TestSupport.runSuite("BpsCounterHudTest", BpsCounterHudTest::runAll);
         TestSupport.runSuite("ConfigSubsystemTest", ConfigSubsystemTest::runAll);
         TestSupport.runSuite("ConfigAutoSaveTest", ConfigAutoSaveTest::runAll);
         TestSupport.runSuite("AutoBuyConfigManagerTest", AutoBuyConfigManagerTest::runAll);

@@ -1,31 +1,277 @@
 package dev.opticumeclient.client.ui.menu;
 
+import dev.opticumeclient.client.gui.ClickGuiStyle;
 import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.modules.hud.InterfaceModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
+import dev.opticumeclient.client.render.UiSpring;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
+import net.minecraft.util.Util;
 import org.joml.Matrix3x2fStack;
 
 import java.util.WeakHashMap;
 
 /**
- * Shared Desire glass pill/button and slider renderer used both in OpticumeClient's custom
- * menus and globally across vanilla Minecraft screens via button/slider mixins.
+ * Shared Global UI button, slider, EditBox, and glass surface renderer supporting
+ * System/Opticume styles, Dark/Light palettes, WCAG-safe text contrast, and 4 UiSpring hover FX.
  */
 public final class OpticumeButtonStyle {
+    public enum HoverFx {
+        FILL_SWEEP("Fill Sweep"),
+        CENTER_FILL("Center Fill"),
+        LIQUID_SHEEN("Liquid Sheen"),
+        GLOW_LIFT("Glow Lift");
+
+        private final String label;
+
+        HoverFx(String label) {
+            this.label = label;
+        }
+
+        public String getLabel() {
+            return label;
+        }
+
+        public static HoverFx fromName(String raw) {
+            if (raw == null || raw.isBlank()) return FILL_SWEEP;
+            String s = raw.trim();
+            for (HoverFx fx : values()) {
+                if (fx.label.equalsIgnoreCase(s) || fx.name().equalsIgnoreCase(s)) {
+                    return fx;
+                }
+            }
+            return FILL_SWEEP;
+        }
+    }
+
+    public record ButtonPalette(
+            int bgIdle,
+            int bgHover,
+            int borderIdle,
+            int borderHover,
+            int textIdle,
+            int textHover,
+            int textMuted,
+            int fillLeft,
+            int fillRight,
+            int fillMid,
+            int bevelColor,
+            int glowColor,
+            int trackBg,
+            int trackBorder,
+            int handleFill,
+            int handleBorder,
+            boolean textShadow
+    ) {
+    }
+
     private static final WeakHashMap<Object, AnimState> WIDGET_STATES = new WeakHashMap<>();
 
     private static final class AnimState {
-        float hover;
+        final UiSpring hoverSpring = new UiSpring(0.0f, 340.0f, 0.86f);
+        final UiSpring fillSpring = new UiSpring(0.0f, 240.0f, 0.88f);
+        final UiSpring pressSpring = new UiSpring(0.0f, 480.0f, 0.78f);
         float sheen;
         boolean wasHovered;
         long lastNanos = System.nanoTime();
+        float lastFillT;
     }
 
     private OpticumeButtonStyle() {
+    }
+
+    public static boolean isGlobalMcThemeEnabled() {
+        InterfaceModule iface = InterfaceModule.getInstance();
+        return iface != null ? iface.isGlobalMcThemeEnabled() : MenuConfigStore.isGlobalMcTheme();
+    }
+
+    public static boolean resolveEffectiveDarkMode() {
+        InterfaceModule iface = InterfaceModule.getInstance();
+        String mode = iface != null ? iface.getButtonMode() : MenuConfigStore.getButtonMode();
+        if ("Dark".equalsIgnoreCase(mode)) return true;
+        if ("Light".equalsIgnoreCase(mode)) return false;
+        return SystemTheme.isDark();
+    }
+
+    public static HoverFx getActiveHoverFx() {
+        InterfaceModule iface = InterfaceModule.getInstance();
+        String raw = iface != null ? iface.getButtonHoverFx() : MenuConfigStore.getButtonHoverFx();
+        return HoverFx.fromName(raw);
+    }
+
+    public static boolean shouldDrawTextShadow() {
+        return resolveEffectiveDarkMode();
+    }
+
+    /**
+     * Pure-Java button/slider palette computation (unit-testable without Minecraft).
+     */
+    public static ButtonPalette computeButtonPalette(ClickGuiStyle style, boolean dark, Theme theme, boolean active) {
+        int prim = theme != null ? theme.getPrimaryColor() : 0xFF2DD4BF;
+        int sec = theme != null ? theme.getSecondaryColor() : 0xFF0EA5E9;
+        int card = theme != null ? theme.getCardColor() : (dark ? 0xFF131520 : 0xFFEDF1F8);
+        int text = theme != null ? theme.getTextColor() : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        Theme.ThemeTone tone = theme != null ? theme.getTone() : (dark ? Theme.ThemeTone.DARK : Theme.ThemeTone.LIGHT);
+        return computeButtonPalette(style, dark, prim, sec, card, text, tone, active);
+    }
+
+    public static ButtonPalette computeButtonPalette(
+            ClickGuiStyle style,
+            boolean dark,
+            int accent1,
+            int accent2,
+            int themeCard,
+            int themeText,
+            Theme.ThemeTone tone,
+            boolean active
+    ) {
+        ClickGuiStyle resolvedStyle = style != null ? style : ClickGuiStyle.OPTICUME;
+        boolean systemStyle = resolvedStyle == ClickGuiStyle.SYSTEM;
+        int p1 = forceOpaque(accent1);
+        int p2 = forceOpaque(accent2);
+
+        if (!active) {
+            if (dark) {
+                int bg = systemStyle ? 0xD7141416 : 0xA80A0D16;
+                int border = systemStyle ? 0x80323236 : 0x26FFFFFF;
+                int txt = 0xFFA1A1AA;
+                return new ButtonPalette(
+                        bg, bg, border, border, txt, txt, 0xFF71717A,
+                        bg, bg, forceOpaque(bg), 0x00FFFFFF, 0x00000000,
+                        bg, border, 0x908892A4, 0x400A0A0A, true
+                );
+            } else {
+                int bg = systemStyle ? 0xEBE5E7EB : 0xCCE6EBF4;
+                int border = systemStyle ? 0xFFD4D4D8 : 0x450F172A;
+                int txt = systemStyle ? 0xFF52525B : 0xFF475569;
+                return new ButtonPalette(
+                        bg, bg, border, border, txt, txt, 0xFF64748B,
+                        bg, bg, forceOpaque(bg), 0x00FFFFFF, 0x00000000,
+                        bg, border, 0xFFA1A1AA, 0x8071717A, false
+                );
+            }
+        }
+
+        if (systemStyle) {
+            if (dark) {
+                int bgIdle = 0xEB171717;
+                int bgHover = 0xF5262626;
+                int borderIdle = 0xEB404040;
+                int borderHover = 0xF5737373;
+                int fillL = 0xFFFAFAFA;
+                int fillR = 0xFFE5E5E5;
+                int fillMid = lerpOpaque(fillL, fillR, 0.5f);
+                return new ButtonPalette(
+                        bgIdle, bgHover, borderIdle, borderHover,
+                        0xFFFAFAFA, bestContrastText(fillMid), 0xFFA1A1AA,
+                        fillL, fillR, fillMid, 0x18FFFFFF, 0x22FFFFFF,
+                        0xEB171717, 0xEB404040, 0xFFFAFAFA, 0x6E0A0A0A, true
+                );
+            } else {
+                int bgIdle = 0xF2FAFAFA;
+                int bgHover = 0xFAFFFFFF;
+                int borderIdle = 0xFFD4D4D8;
+                int borderHover = 0xFF71717A;
+                int fillL = 0xFF171717;
+                int fillR = 0xFF262626;
+                int fillMid = lerpOpaque(fillL, fillR, 0.5f);
+                return new ButtonPalette(
+                        bgIdle, bgHover, borderIdle, borderHover,
+                        0xFF0A0A0A, bestContrastText(fillMid), 0xFF52525B,
+                        fillL, fillR, fillMid, 0x60FFFFFF, 0x200F172A,
+                        0xEBE5E7EB, 0xFFD4D4D8, 0xFFFFFFFF, 0xFF71717A, false
+                );
+            }
+        }
+
+        // Opticume style (Dark vs Light)
+        if (dark) {
+            boolean cardIsDark = relativeLuminance(themeCard) < 0.25f;
+            int baseCard = cardIsDark ? lerpOpaque(0xFF0A0E18, forceOpaque(themeCard), 0.35f) : 0xFF0B101C;
+            int bgIdle = ColorUtils.withAlpha(baseCard, 178);
+            int bgHover = ColorUtils.withAlpha(lerpOpaque(baseCard, 0xFF1E293B, 0.28f), 205);
+            int borderIdle = 0x30FFFFFF;
+            int borderHover = ColorUtils.withAlpha(lerpOpaque(0xFFFFFFFF, p1, 0.62f), 175);
+
+            int[] safeFill = ensureFillContrastPair(p1, p2, true);
+            int fillL = ColorUtils.withAlpha(safeFill[0], 235);
+            int fillR = ColorUtils.withAlpha(safeFill[1], 235);
+            int fillMid = lerpOpaque(safeFill[0], safeFill[1], 0.5f);
+            int textIdle = (tone == Theme.ThemeTone.DARK && SystemTheme.wcagContrast(forceOpaque(themeText), baseCard) >= 4.5f)
+                    ? forceOpaque(themeText)
+                    : 0xFFF8FAFC;
+            int textHover = bestContrastText(fillMid);
+            int trackBg = ColorUtils.withAlpha(baseCard, 185);
+            return new ButtonPalette(
+                    bgIdle, bgHover, borderIdle, borderHover,
+                    textIdle, textHover, 0xFFCBD5E1,
+                    fillL, fillR, fillMid, 0x26FFFFFF, ColorUtils.withAlpha(p1, 56),
+                    trackBg, 0x36FFFFFF, 0xFFF1F5F9, 0x6E0A0A0A, true
+            );
+        } else {
+            boolean cardIsLight = relativeLuminance(themeCard) > 0.45f;
+            int baseCard = cardIsLight ? lerpOpaque(0xFFF4F7FC, forceOpaque(themeCard), 0.55f)
+                    : lerpOpaque(0xFFF3F6FC, p1, 0.06f);
+            int bgIdle = ColorUtils.withAlpha(baseCard, 218);
+            int bgHover = ColorUtils.withAlpha(lerpOpaque(baseCard, 0xFFFFFFFF, 0.45f), 236);
+            int contrastAccent = SystemTheme.ensureContrastOn(p1, baseCard);
+            int borderIdle = 0x480F172A;
+            int borderHover = ColorUtils.withAlpha(contrastAccent, 185);
+
+            int[] safeFill = ensureFillContrastPair(p1, p2, false);
+            int fillL = ColorUtils.withAlpha(safeFill[0], 236);
+            int fillR = ColorUtils.withAlpha(safeFill[1], 236);
+            int fillMid = lerpOpaque(safeFill[0], safeFill[1], 0.5f);
+            int textIdle = (tone == Theme.ThemeTone.LIGHT && SystemTheme.wcagContrast(forceOpaque(themeText), baseCard) >= 4.5f)
+                    ? forceOpaque(themeText)
+                    : 0xFF0F172A;
+            int textHover = bestContrastText(fillMid);
+            int trackBg = ColorUtils.withAlpha(lerpOpaque(0xFFE7ECF5, baseCard, 0.45f), 228);
+            return new ButtonPalette(
+                    bgIdle, bgHover, borderIdle, borderHover,
+                    textIdle, textHover, 0xFF475569,
+                    fillL, fillR, fillMid, 0x80FFFFFF, ColorUtils.withAlpha(contrastAccent, 36),
+                    trackBg, 0x550F172A, 0xFFFFFFFF, 0xFF64748B, false
+            );
+        }
+    }
+
+    /**
+     * Resolves button text color across {@code fillT in [0, 1]} for any Hover FX style.
+     */
+    public static int resolveTextColor(ButtonPalette pal, HoverFx fx, float fillT, float alpha) {
+        if (pal == null) return ColorUtils.withAlpha(0xFFFFFFFF, Math.round(255.0f * alpha));
+        float mix = (fx == HoverFx.FILL_SWEEP || fx == HoverFx.CENTER_FILL)
+                ? Mth.clamp(fillT, 0.0f, 1.0f)
+                : 0.0f;
+        int col = ColorUtils.interpolateColor(pal.textIdle(), pal.textHover(), mix);
+        return ColorUtils.withAlphaFactor(col, Mth.clamp(alpha, 0.0f, 1.0f));
+    }
+
+    public static ButtonPalette getCurrentButtonPalette(boolean active, int overrideAccent) {
+        ClickGuiStyle style = SystemTheme.style();
+        boolean dark = resolveEffectiveDarkMode();
+        Theme theme = ThemeManager.getInstance().getCurrentTheme();
+        int[] pair = new int[2];
+        if (overrideAccent != 0) {
+            pair[0] = overrideAccent;
+            pair[1] = ColorUtils.interpolateColor(overrideAccent, theme != null ? theme.getSecondaryColor() : overrideAccent, 0.35f);
+        } else {
+            ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.VANILLA_UI, 0, 30, pair);
+        }
+        int card = theme != null ? theme.getCardColor() : (dark ? 0xFF131520 : 0xFFEDF1F8);
+        int txt = theme != null ? theme.getTextColor() : (dark ? 0xFFF8FAFC : 0xFF0F172A);
+        Theme.ThemeTone tone = theme != null ? theme.getTone() : (dark ? Theme.ThemeTone.DARK : Theme.ThemeTone.LIGHT);
+        return computeButtonPalette(style, dark, pair[0], pair[1], card, txt, tone, active);
     }
 
     private static float computeDt(AnimState st) {
@@ -35,9 +281,17 @@ public final class OpticumeButtonStyle {
         return dt;
     }
 
+    public static void notifyButtonPressed(Object key) {
+        if (key == null) return;
+        AnimState st = WIDGET_STATES.get(key);
+        if (st != null) {
+            st.pressSpring.reset(1.0f);
+        }
+    }
+
     /**
-     * Renders the Desire glass background for any vanilla {@code AbstractButton} via
-     * {@link dev.opticumeclient.mixin.AbstractButtonMixin}.
+     * Renders themed button background with {@link UiSpring} + selected {@link HoverFx} animation
+     * for any vanilla {@code AbstractButton} via {@link dev.opticumeclient.mixin.AbstractButtonMixin}.
      */
     public static void renderVanillaButton(
             GuiGraphicsExtractor context,
@@ -54,8 +308,12 @@ public final class OpticumeButtonStyle {
             st.sheen = 0.001f;
         }
         st.wasHovered = hovered;
-        float speed = hovered ? 16.0f : 11.0f;
-        st.hover += ((hovered ? 1.0f : 0.0f) - st.hover) * (1.0f - (float) Math.exp(-speed * dt));
+
+        float hv = Mth.clamp(st.hoverSpring.update(hovered ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
+        float fillT = Mth.clamp(st.fillSpring.update(hovered ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
+        st.pressSpring.update(0.0f, dt);
+        st.lastFillT = fillT;
+
         if (st.sheen > 0.0f) {
             st.sheen += dt / 0.55f;
             if (st.sheen >= 1.0f) {
@@ -63,74 +321,166 @@ public final class OpticumeButtonStyle {
             }
         }
 
-        float hv = Mth.clamp(st.hover, 0.0f, 1.0f);
         boolean systemStyle = !SystemTheme.isOpticumeStyle();
         float radius = systemStyle ? Math.min(6.0f, Math.min(width, height) * 0.30f)
                 : Math.min(8.0f, Math.min(width, height) * 0.36f);
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        ButtonPalette pal = getCurrentButtonPalette(active, 0);
+        HoverFx fx = getActiveHoverFx();
 
         if (!active) {
-            int disFill = systemStyle ? ColorUtils.withAlpha(0xFF141416, Math.round(215 * alpha))
-                    : ColorUtils.withAlpha(0xFF0A0D16, Math.round(135 * alpha));
-            int disBorder = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(24 * alpha));
-            Render2DHelper.drawRoundedRect(context, x, y, width, height, radius, disFill);
-            Render2DHelper.drawRoundedOutline(context, x, y, width, height, radius, 1.0f, disBorder);
+            Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
+                    ColorUtils.withAlphaFactor(pal.bgIdle(), alpha));
+            Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.85f,
+                    ColorUtils.withAlphaFactor(pal.borderIdle(), alpha));
             return;
         }
 
-        if (systemStyle) {
-            int fill = ColorUtils.interpolateColor(
-                    ColorUtils.withAlpha(0xFF171717, Math.round(235 * alpha)),
-                    ColorUtils.withAlpha(0xFF262626, Math.round(245 * alpha)),
-                    hv
-            );
-            int border = ColorUtils.interpolateColor(
-                    ColorUtils.withAlpha(0xFF404040, Math.round(235 * alpha)),
-                    ColorUtils.withAlpha(0xFF737373, Math.round(245 * alpha)),
-                    hv
-            );
-            Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, fill);
-            Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.9f, border);
-            return;
+        renderButtonSurfaceWithFx(context, x, y, width, height, radius, pal, fx, hv, fillT, st.sheen, false, alpha);
+    }
+
+    private static void renderButtonSurfaceWithFx(
+            GuiGraphicsExtractor context,
+            float x, float y, float width, float height, float radius,
+            ButtonPalette pal, HoverFx fx, float hv, float fillT, float sheen,
+            boolean highlighted, float alpha
+    ) {
+        boolean systemStyle = !SystemTheme.isOpticumeStyle();
+        float glowStrength = highlighted ? Math.max(0.45f, hv) : hv;
+        if ((fx == HoverFx.GLOW_LIFT || !systemStyle) && glowStrength > 0.02f) {
+            float glowMul = (fx == HoverFx.GLOW_LIFT) ? 1.45f : 0.85f;
+            Render2DHelper.drawGlow(context, x, y + 1.0f, width, height, fx == HoverFx.GLOW_LIFT ? 7.5f : 4.5f,
+                    ColorUtils.withAlphaFactor(pal.glowColor(), glowStrength * glowMul * alpha));
         }
 
-        // Subtle outer glow on hover
-        if (hv > 0.02f) {
-            Render2DHelper.drawGlow(context, x, y + 1.0f, width, height, 4.5f,
-                    ColorUtils.withAlpha(accent, Math.round(45 * hv * alpha)));
+        int baseBg = ColorUtils.interpolateColor(pal.bgIdle(), pal.bgHover(), hv);
+        if (highlighted) {
+            baseBg = ColorUtils.interpolateColor(baseBg, pal.fillLeft(), 0.22f);
+        }
+        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
+                ColorUtils.withAlphaFactor(baseBg, alpha));
+
+        int fl = ColorUtils.withAlphaFactor(pal.fillLeft(), alpha);
+        int fr = ColorUtils.withAlphaFactor(pal.fillRight(), alpha);
+
+        if (fx == HoverFx.FILL_SWEEP && fillT > 0.005f) {
+            if (fillT >= 0.995f) {
+                Render2DHelper.drawGradientRoundedRectFloat(context, x, y, width, height, radius, fl, fl, fr, fr);
+            } else {
+                int sx1 = Mth.floor(x) - 1;
+                int sy1 = Mth.floor(y) - 1;
+                int sx2 = Math.round(x + width * fillT);
+                int sy2 = Mth.ceil(y + height) + 1;
+                if (sx2 > sx1 && sy2 > sy1) {
+                    context.enableScissor(sx1, sy1, sx2, sy2);
+                    try {
+                        Render2DHelper.drawGradientRoundedRectFloat(context, x, y, width, height, radius, fl, fl, fr, fr);
+                        if (width > 8.0f) {
+                            float edgeX = x + width * fillT - 1.5f;
+                            int edgeA = Math.round(85.0f * (float) Math.sin(fillT * Math.PI) * alpha);
+                            if (edgeA > 2) {
+                                Render2DHelper.drawRect(context, edgeX, y + 1.0f, 1.5f, Math.max(1.0f, height - 2.0f),
+                                        ColorUtils.withAlpha(0xFFFFFFFF, edgeA));
+                            }
+                        }
+                    } finally {
+                        context.disableScissor();
+                    }
+                }
+            }
+        } else if (fx == HoverFx.CENTER_FILL && fillT > 0.005f) {
+            if (fillT >= 0.995f) {
+                Render2DHelper.drawGradientRoundedRectFloat(context, x, y, width, height, radius, fl, fl, fr, fr);
+            } else {
+                float cx = x + width * 0.5f;
+                float half = width * 0.5f * fillT;
+                int sx1 = Math.round(cx - half);
+                int sy1 = Mth.floor(y) - 1;
+                int sx2 = Math.round(cx + half);
+                int sy2 = Mth.ceil(y + height) + 1;
+                if (sx2 > sx1 && sy2 > sy1) {
+                    context.enableScissor(sx1, sy1, sx2, sy2);
+                    try {
+                        Render2DHelper.drawGradientRoundedRectFloat(context, x, y, width, height, radius, fl, fl, fr, fr);
+                    } finally {
+                        context.disableScissor();
+                    }
+                }
+            }
+        } else if (fx == HoverFx.LIQUID_SHEEN && sheen > 0.002f && width > 14.0f) {
+            drawSheen(context, x, y, width, height, sheen, alpha * (0.45f + 0.55f * hv));
         }
 
-        // Translucent frosted glass backing with guaranteed contrast for vanilla white labels
-        int darkBack = ColorUtils.interpolateColor(
-                ColorUtils.withAlpha(0xFF0A0E18, Math.round(78 * alpha)),
-                ColorUtils.withAlpha(0xFF121829, Math.round(108 * alpha)),
-                hv
-        );
-        int whiteGlass = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 18.0f, 36.0f) * alpha));
-        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, darkBack);
-        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, whiteGlass);
-
-        // Specular sweeping sheen band on hover
-        if (st.sheen > 0.002f && width > 14) {
-            drawSheen(context, x, y, width, height, st.sheen, alpha * (0.45f + 0.55f * hv));
+        if (!systemStyle && width > radius * 2.0f + 4.0f) {
+            int bevel = ColorUtils.withAlphaFactor(pal.bevelColor(), Mth.lerp(hv, 0.55f, 1.0f) * alpha);
+            Render2DHelper.drawRect(context, x + radius + 1.0f, y + 0.9f, width - radius * 2.0f - 2.0f, 0.8f, bevel);
         }
 
-        // Inner top highlight edge
-        if (width > radius * 2.0f + 4.0f) {
-            int topBevel = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 20.0f, 50.0f) * alpha));
-            Render2DHelper.drawRect(context, x + radius + 1.0f, y + 1.0f, width - radius * 2.0f - 2.0f, 0.8f, topBevel);
-        }
+        int borderIdle = highlighted ? ColorUtils.interpolateColor(pal.borderIdle(), pal.borderHover(), 0.72f) : pal.borderIdle();
+        int border = ColorUtils.withAlphaFactor(ColorUtils.interpolateColor(borderIdle, pal.borderHover(), hv), alpha);
+        float stroke = systemStyle ? 0.9f : (0.60f + 0.25f * hv);
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, stroke, border);
+    }
 
-        // Delicate hairline outline blended softly toward theme accent on hover
-        int idleOutline = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(28 * alpha));
-        int hoverOutline = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFFFFFFF, accent, 0.55f), Math.round(145 * alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.55f + 0.3f * hv,
-                ColorUtils.interpolateColor(idleOutline, hoverOutline, hv));
+    public static int resolveVanillaButtonTextColor(Object key, boolean active, boolean hoveredOrFocused, float alpha) {
+        AnimState st = WIDGET_STATES.get(key);
+        float fillT = (active && st != null) ? Mth.clamp(st.lastFillT, 0.0f, 1.0f) : 0.0f;
+        ButtonPalette pal = getCurrentButtonPalette(active, 0);
+        return resolveTextColor(pal, getActiveHoverFx(), fillT, alpha);
+    }
+
+    public static int resolveGlassButtonTextColor(Object key, boolean interactive, boolean highlighted, int tintAccent, float alpha) {
+        AnimState st = WIDGET_STATES.get(key);
+        float fillT = (interactive && st != null) ? Mth.clamp(st.lastFillT, 0.0f, 1.0f) : 0.0f;
+        ButtonPalette pal = getCurrentButtonPalette(interactive, tintAccent);
+        return resolveTextColor(pal, getActiveHoverFx(), fillT, alpha);
     }
 
     /**
-     * Renders the Desire glass slider track, progress fill, and handle for vanilla
-     * {@code AbstractSliderButton} widgets via {@link dev.opticumeclient.mixin.AbstractSliderButtonMixin}.
+     * Draws centered/scrolling label for vanilla {@code AbstractButton} widgets with dynamic WCAG contrast.
+     */
+    public static void drawVanillaButtonLabel(
+            GuiGraphicsExtractor context,
+            Object key,
+            Component message,
+            int x, int y, int width, int height,
+            int margin,
+            boolean active, boolean hoveredOrFocused, float alpha
+    ) {
+        if (context == null || message == null || width <= margin * 2 || height <= 0 || alpha <= 0.01f) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.font == null) return;
+        Font font = mc.font;
+
+        int color = resolveVanillaButtonTextColor(key, active, hoveredOrFocused, alpha);
+        if (((color >>> 24) & 0xFF) <= 2) return;
+        boolean shadow = shouldDrawTextShadow();
+
+        int minX = x + margin;
+        int maxX = x + width - margin;
+        int availW = maxX - minX;
+        int textW = font.width(message);
+        int textY = y + (height - 9) / 2 + 1;
+
+        if (textW > availW) {
+            int over = textW - availW;
+            double sec = Util.getMillis() / 1000.0;
+            double period = Math.max(over * 0.5, 3.0);
+            double wave = Math.sin((Math.PI / 2.0) * Math.cos((Math.PI * 2.0) * sec / period)) / 2.0 + 0.5;
+            int offsetX = (int) Math.round(Mth.lerp(wave, 0.0, over));
+            context.enableScissor(minX, y, maxX, y + height);
+            try {
+                context.text(font, message, minX - offsetX, textY, color, shadow);
+            } finally {
+                context.disableScissor();
+            }
+        } else {
+            int textX = (minX + maxX - textW) / 2;
+            context.text(font, message, textX, textY, color, shadow);
+        }
+    }
+
+    /**
+     * Renders themed slider track, progress fill, and handle for vanilla {@code AbstractSliderButton}.
      */
     public static void renderVanillaSlider(
             GuiGraphicsExtractor context,
@@ -143,51 +493,125 @@ public final class OpticumeButtonStyle {
         AnimState st = WIDGET_STATES.computeIfAbsent(key, k -> new AnimState());
         float dt = computeDt(st);
         boolean hovered = active && hoveredOrFocused;
-        st.hover += ((hovered ? 1.0f : 0.0f) - st.hover) * (1.0f - (float) Math.exp(-14.0f * dt));
-        float hv = Mth.clamp(st.hover, 0.0f, 1.0f);
+        float hv = Mth.clamp(st.hoverSpring.update(hovered ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
 
         boolean systemStyle = !SystemTheme.isOpticumeStyle();
+        boolean dark = resolveEffectiveDarkMode();
         float radius = systemStyle ? Math.min(6.0f, Math.min(width, height) * 0.30f)
                 : Math.min(8.0f, Math.min(width, height) * 0.36f);
-        int accent1 = systemStyle ? 0xFFFAFAFA : ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
-        int accent2 = systemStyle ? 0xFFD4D4D8 : ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
 
-        int bg = systemStyle
-                ? ColorUtils.withAlpha(0xFF171717, Math.round(Mth.lerp(hv, 232.0f, 244.0f) * alpha))
-                : ColorUtils.withAlpha(0xFF0A0E18, Math.round(Mth.lerp(hv, 82.0f, 110.0f) * alpha));
-        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, bg);
-        if (!systemStyle) {
-            Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 16.0f, 28.0f) * alpha)));
-        }
+        ButtonPalette pal = getCurrentButtonPalette(active, 0);
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.VANILLA_UI, 0, 30, pair);
+        int accent1 = systemStyle ? (dark ? 0xFFFAFAFA : 0xFF171717) : pair[0];
+        int accent2 = systemStyle ? (dark ? 0xFFD4D4D8 : 0xFF52525B) : pair[1];
+
+        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
+                ColorUtils.withAlphaFactor(pal.trackBg(), alpha));
 
         float clampedVal = (float) Math.max(0.0, Math.min(1.0, value));
-        float fillW = Math.max(radius * 1.2f, width * clampedVal);
         if (clampedVal > 0.005f) {
-            int fillLeft = ColorUtils.withAlpha(accent1, Math.round((active ? 75 : 35) * alpha));
-            int fillRight = ColorUtils.withAlpha(accent2, Math.round((active ? 95 : 42) * alpha));
-            Render2DHelper.drawGradientRoundedRect(context, x, y, Math.min(width, fillW), height, radius, fillLeft, fillRight);
+            float fillW = Math.max(radius * 1.2f, width * clampedVal);
+            int fillAlpha = active ? (dark ? 88 : 72) : 34;
+            int fillLeft = ColorUtils.withAlpha(accent1, Math.round(fillAlpha * alpha));
+            int fillRight = ColorUtils.withAlpha(accent2, Math.round((fillAlpha + 16) * alpha));
+            Render2DHelper.drawGradientRoundedRectFloat(context, x, y, Math.min(width, fillW), height, radius,
+                    fillLeft, fillLeft, fillRight, fillRight);
         }
 
-        int handleX = x + (int) Math.round(clampedVal * Math.max(1, width - 6));
-        int handleColor = active
-                ? ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFE5EAF5, 0xFFFFFFFF, hv), Math.round((190 + 65 * hv) * alpha))
-                : ColorUtils.withAlpha(0xFF8892A4, Math.round(110 * alpha));
-        Render2DHelper.drawRoundedRect(context, handleX, y + 2.0f, 6.0f, Math.max(4.0f, height - 4.0f), 3.0f, handleColor);
+        float handleW = 6.0f + hv * 1.2f;
+        float handleX = x + clampedVal * Math.max(1.0f, width - handleW);
+        float handleH = Math.max(4.0f, height - 4.0f);
+        int handleColor = ColorUtils.withAlphaFactor(pal.handleFill(), (0.85f + 0.15f * hv) * alpha);
+        Render2DHelper.drawRoundedRectFloat(context, handleX, y + 2.0f, handleW, handleH, 3.0f, handleColor);
+        Render2DHelper.drawRoundedOutlineFloat(context, handleX, y + 2.0f, handleW, handleH, 3.0f, 0.75f,
+                ColorUtils.withAlphaFactor(pal.handleBorder(), alpha));
 
-        int outline = active
-                ? ColorUtils.interpolateColor(
-                        ColorUtils.withAlpha(0xFFFFFFFF, Math.round(28 * alpha)),
-                        ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFFFFFFF, accent1, 0.5f), Math.round(145 * alpha)),
-                        hv)
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(18 * alpha));
-        Render2DHelper.drawRoundedOutline(context, x, y, width, height, radius, 1.0f, outline);
+        int outline = ColorUtils.withAlphaFactor(ColorUtils.interpolateColor(pal.trackBorder(), pal.borderHover(), hv), alpha);
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.85f, outline);
+    }
+
+    public static void drawVanillaSliderLabel(
+            GuiGraphicsExtractor context,
+            Component message,
+            int x, int y, int width, int height,
+            int margin,
+            boolean active, float alpha
+    ) {
+        if (context == null || message == null || width <= margin * 2 || height <= 0 || alpha <= 0.01f) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc == null || mc.font == null) return;
+        Font font = mc.font;
+
+        ButtonPalette pal = getCurrentButtonPalette(active, 0);
+        int color = ColorUtils.withAlphaFactor(pal.textIdle(), alpha);
+        if (((color >>> 24) & 0xFF) <= 2) return;
+        boolean shadow = pal.textShadow();
+
+        int minX = x + margin;
+        int maxX = x + width - margin;
+        int availW = maxX - minX;
+        int textW = font.width(message);
+        int textY = y + (height - 9) / 2 + 1;
+
+        if (textW > availW) {
+            int over = textW - availW;
+            double sec = Util.getMillis() / 1000.0;
+            double period = Math.max(over * 0.5, 3.0);
+            double wave = Math.sin((Math.PI / 2.0) * Math.cos((Math.PI * 2.0) * sec / period)) / 2.0 + 0.5;
+            int offsetX = (int) Math.round(Mth.lerp(wave, 0.0, over));
+            context.enableScissor(minX, y, maxX, y + height);
+            try {
+                context.text(font, message, minX - offsetX, textY, color, shadow);
+            } finally {
+                context.disableScissor();
+            }
+        } else {
+            int textX = (minX + maxX - textW) / 2;
+            context.text(font, message, textX, textY, color, shadow);
+        }
     }
 
     /**
-     * Renders the signature translucent Desire blurred Liquid Glass button matching
-     * {@link OpticumeMainMenuScreen} for custom menu screens such as {@link OpticumeAltScreen}
-     * and {@link ProxyScreen}.
+     * Renders themed Dark/Light surface and focus outline for vanilla {@code EditBox}.
+     */
+    public static void renderVanillaEditBox(
+            GuiGraphicsExtractor context,
+            Object key,
+            int x, int y, int width, int height,
+            boolean active, boolean focused, boolean hovered, float alpha
+    ) {
+        if (width <= 0 || height <= 0 || alpha <= 0.01f) return;
+        AnimState st = WIDGET_STATES.computeIfAbsent(key, k -> new AnimState());
+        float dt = computeDt(st);
+        float focusT = Mth.clamp(st.fillSpring.update(focused ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
+        float hoverT = Mth.clamp(st.hoverSpring.update((hovered && active) ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
+
+        boolean systemStyle = !SystemTheme.isOpticumeStyle();
+        boolean dark = resolveEffectiveDarkMode();
+        float radius = systemStyle ? Math.min(5.0f, Math.min(width, height) * 0.25f)
+                : Math.min(7.0f, Math.min(width, height) * 0.30f);
+
+        ButtonPalette pal = getCurrentButtonPalette(active, 0);
+        int bg = dark
+                ? (systemStyle ? 0xEB121214 : 0xCC0C101B)
+                : (systemStyle ? 0xFAFFFFFF : 0xEBF5F8FD);
+        if (focused) {
+            bg = dark
+                    ? ColorUtils.interpolateColor(bg, 0xFF161C2C, 0.45f)
+                    : ColorUtils.interpolateColor(bg, 0xFFFFFFFF, 0.5f);
+        }
+        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
+                ColorUtils.withAlphaFactor(bg, alpha));
+
+        int borderCol = ColorUtils.interpolateColor(pal.borderIdle(), pal.borderHover(), Math.max(focusT, hoverT * 0.6f));
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.75f + 0.35f * focusT,
+                ColorUtils.withAlphaFactor(borderCol, alpha));
+    }
+
+    /**
+     * Renders the signature Liquid Glass button matching {@link OpticumeMainMenuScreen}
+     * with Global UI Dark/Light palette and {@link HoverFx} fill animation.
      */
     public static void renderGlassButton(
             GuiGraphicsExtractor context,
@@ -205,50 +629,24 @@ public final class OpticumeButtonStyle {
             st.sheen = 0.001f;
         }
         st.wasHovered = hovered;
-        float speed = hovered ? 16.0f : 11.0f;
-        st.hover += ((hovered ? 1.0f : 0.0f) - st.hover) * (1.0f - (float) Math.exp(-speed * dt));
+        float hv = Mth.clamp(st.hoverSpring.update(hovered ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
+        float fillT = Mth.clamp(st.fillSpring.update(hovered ? 1.0f : 0.0f, dt), 0.0f, 1.0f);
+        st.pressSpring.update(0.0f, dt);
+        st.lastFillT = fillT;
+
         if (st.sheen > 0.0f) {
             st.sheen += dt / 0.55f;
             if (st.sheen >= 1.0f) st.sheen = 0.0f;
         }
 
-        float hv = Mth.clamp(st.hover, 0.0f, 1.0f);
         float radius = Math.min(8.0f, Math.min(width, height) * 0.36f);
-        int accent = tintAccent != 0 ? tintAccent : ThemeManager.getInstance().getAccentColor(0);
+        ButtonPalette pal = getCurrentButtonPalette(interactive, tintAccent);
+        HoverFx fx = getActiveHoverFx();
+        boolean dark = resolveEffectiveDarkMode();
 
-        if (hv > 0.02f || highlighted) {
-            float glowFactor = highlighted ? Math.max(0.45f, hv) : hv;
-            Render2DHelper.drawGlow(context, x, y + 1.0f, width, height, 6.0f,
-                    ColorUtils.withAlpha(accent, Math.round(52.0f * glowFactor * alpha)));
-        }
-
-        // Clear blurred Liquid Glass matching Main Menu's luminous floating buttons
-        Render2DHelper.drawBlurredRoundedRect(context, x, y, width, height, radius, 0x100B0F1A, alpha);
-
-        int idleFill = highlighted
-                ? ColorUtils.withAlpha(accent, Math.round(44.0f * alpha))
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((interactive ? 20.0f : 11.0f) * alpha));
-        int hoverFill = highlighted
-                ? ColorUtils.withAlpha(accent, Math.round(72.0f * alpha))
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(36.0f * alpha));
-        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
-                ColorUtils.interpolateColor(idleFill, hoverFill, hv));
-
-        if (st.sheen > 0.002f && width > 14.0f) {
-            drawSheen(context, x, y, width, height, st.sheen, alpha * (0.45f + 0.55f * hv));
-        }
-
-        if (width > radius * 2.0f + 4.0f) {
-            int topBevel = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 22.0f, 52.0f) * alpha));
-            Render2DHelper.drawRect(context, x + radius + 1.0f, y + 0.8f, width - radius * 2.0f - 2.0f, 0.75f, topBevel);
-        }
-
-        int idleBorder = highlighted
-                ? ColorUtils.withAlpha(accent, Math.round(135.0f * alpha))
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((interactive ? 28.0f : 16.0f) * alpha));
-        int hoverBorder = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFFFFFFF, accent, 0.55f), Math.round(150.0f * alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.55f + 0.25f * hv,
-                ColorUtils.interpolateColor(idleBorder, hoverBorder, hv));
+        Render2DHelper.drawBlurredRoundedRect(context, x, y, width, height, radius,
+                dark ? 0x100B0F1A : 0x88F4F7FC, alpha);
+        renderButtonSurfaceWithFx(context, x, y, width, height, radius, pal, fx, hv, fillT, st.sheen, highlighted, alpha);
     }
 
     public static float getUiTextWidth(String text, float pxSize) {
@@ -285,10 +683,6 @@ public final class OpticumeButtonStyle {
         return getUiTextWidth(text, pxSize * 0.55f);
     }
 
-    /**
-     * Renders handwritten EternalHeaven script text matching MainMenu's "Welcome!" heading
-     * (all 95 ASCII printable glyphs), falling back per-character to Inter MSDF if non-ASCII text is passed.
-     */
     public static void drawScriptTitle(
             GuiGraphicsExtractor context,
             String text,
@@ -299,13 +693,31 @@ public final class OpticumeButtonStyle {
             float elapsedSec,
             boolean shadow
     ) {
+        drawScriptTitle(context, text, x, y, pxSize, 0xFFF7F7FC, alpha, elapsedSec, shadow);
+    }
+
+    /**
+     * Renders handwritten EternalHeaven script text with an explicit base RGB color
+     * so Light/Dark panels remain high-contrast.
+     */
+    public static void drawScriptTitle(
+            GuiGraphicsExtractor context,
+            String text,
+            float x,
+            float y,
+            float pxSize,
+            int baseColor,
+            float alpha,
+            float elapsedSec,
+            boolean shadow
+    ) {
         if (context == null || text == null || text.isEmpty() || alpha <= 0.01f) return;
 
         var scriptFace = OpticumeFonts.getDirectFace(OpticumeFonts.KEY_ETERNAL_HEAVEN);
         boolean canScript = scriptFace != null;
         if (!canScript) {
             drawUiText(context, text, x, y + pxSize * 0.25f, pxSize * 0.55f,
-                    ColorUtils.rgba(247, 247, 252, Math.round(255.0f * alpha)), shadow);
+                    ColorUtils.withAlpha(baseColor, Math.round(255.0f * alpha)), shadow);
             return;
         }
 
@@ -353,9 +765,9 @@ public final class OpticumeButtonStyle {
                         OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX - 0.55f, baseY + 0.9f, pxSize, softHalo);
                         OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX + 1.25f, baseY + 1.45f, pxSize, dropSh);
                     }
-                    OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX, baseY, pxSize, ColorUtils.rgba(247, 247, 252, a));
+                    OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX, baseY, pxSize, ColorUtils.withAlpha(baseColor, a));
                 } else {
-                    drawUiText(context, ch, chX, baseY + pxSize * 0.25f, pxSize * 0.55f, ColorUtils.rgba(247, 247, 252, a), shadow);
+                    drawUiText(context, ch, chX, baseY + pxSize * 0.25f, pxSize * 0.55f, ColorUtils.withAlpha(baseColor, a), shadow);
                 }
             } finally {
                 pose.popMatrix();
@@ -428,7 +840,59 @@ public final class OpticumeButtonStyle {
         float ratio = trackH / (trackH + maxScroll);
         float thumbH = Math.max(16.0f, (trackH - 4.0f) * ratio);
         float thumbY = y + 2.0f + Mth.clamp(scroll / maxScroll, 0.0f, 1.0f) * (trackH - 4.0f - thumbH);
+        boolean dark = resolveEffectiveDarkMode();
+        int thumbCol = dark ? 0xFFFFFFFF : 0xFF0F172A;
         Render2DHelper.drawRoundedRectFloat(context, x, thumbY, 2.5f, thumbH, 1.25f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(85.0f * alpha)));
+                ColorUtils.withAlpha(thumbCol, Math.round((dark ? 85.0f : 72.0f) * alpha)));
+    }
+
+    private static int[] ensureFillContrastPair(int p1, int p2, boolean dark) {
+        int c1 = p1;
+        int c2 = p2;
+        for (int i = 0; i < 6; i++) {
+            int mid = lerpOpaque(c1, c2, 0.5f);
+            int txt = bestContrastText(mid);
+            if (SystemTheme.wcagContrast(txt, mid) >= 4.5f) {
+                break;
+            }
+            float luma = relativeLuminance(mid);
+            if (luma <= 0.18f || (dark && luma < 0.22f)) {
+                c1 = lerpOpaque(c1, 0xFF0A0D16, 0.24f);
+                c2 = lerpOpaque(c2, 0xFF0A0D16, 0.24f);
+            } else {
+                c1 = lerpOpaque(c1, 0xFFFFFFFF, 0.24f);
+                c2 = lerpOpaque(c2, 0xFFFFFFFF, 0.24f);
+            }
+        }
+        return new int[]{c1, c2};
+    }
+
+    private static int bestContrastText(int bgOpaque) {
+        float cLight = SystemTheme.wcagContrast(0xFFFAFAFA, bgOpaque);
+        float cDark = SystemTheme.wcagContrast(0xFF0A0A0A, bgOpaque);
+        if (cLight >= cDark) {
+            return cLight >= 4.5f ? 0xFFFAFAFA : 0xFFFFFFFF;
+        }
+        return cDark >= 4.5f ? 0xFF0A0A0A : 0xFF000000;
+    }
+
+    private static int forceOpaque(int argb) {
+        return (argb & 0x00FFFFFF) | 0xFF000000;
+    }
+
+    private static int lerpOpaque(int c1, int c2, float t) {
+        return forceOpaque(ColorUtils.interpolateColor(forceOpaque(c1), forceOpaque(c2), t));
+    }
+
+    private static float srgbToLinear(int channel) {
+        double c = channel / 255.0;
+        return (float) (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    }
+
+    private static float relativeLuminance(int argb) {
+        float r = srgbToLinear((argb >>> 16) & 0xFF);
+        float g = srgbToLinear((argb >>> 8) & 0xFF);
+        float b = srgbToLinear(argb & 0xFF);
+        return 0.2126f * r + 0.7152f * g + 0.0722f * b;
     }
 }

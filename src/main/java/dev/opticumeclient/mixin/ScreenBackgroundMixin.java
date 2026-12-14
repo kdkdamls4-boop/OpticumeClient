@@ -1,9 +1,13 @@
 package dev.opticumeclient.mixin;
 
+import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.ui.menu.MenuBackdrop;
 import dev.opticumeclient.client.ui.menu.MenuWallpapers;
 import dev.opticumeclient.client.ui.menu.OpticumeAltScreen;
+import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
 import dev.opticumeclient.client.ui.menu.OpticumeGalleryScreen;
 import dev.opticumeclient.client.ui.menu.OpticumeMainMenuScreen;
 import dev.opticumeclient.client.ui.menu.ProxyScreen;
@@ -20,8 +24,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
  * Renders the user's selected menu wallpaper on vanilla non-in-world menu screens
- * (Singleplayer, Multiplayer, Options, Connect, etc.) while letting Opticume's custom
- * menu screens manage their own backdrop and crossfades.
+ * and applies Light/Dark Global UI frosted tinting to in-world pause/options screens.
  */
 @Environment(EnvType.CLIENT)
 @Mixin(Screen.class)
@@ -55,6 +58,31 @@ public abstract class ScreenBackgroundMixin {
         MenuBackdrop.renderWallpaperCover(context, wp, this.width, this.height, 0.0f, 0.0f, 1.0f, 1.0f);
         // Place the wallpaper in Stratum 0 before extractBlurredBackground() triggers blurBeforeThisStratum().
         context.nextStratum();
+        ci.cancel();
+    }
+
+    @Inject(method = "extractTransparentBackground", at = @At("HEAD"), cancellable = true)
+    private void opticume$extractThemedTransparentBg(GuiGraphicsExtractor context, CallbackInfo ci) {
+        if (!OpticumeButtonStyle.isGlobalMcThemeEnabled()) {
+            return;
+        }
+        Object self = this;
+        if (self instanceof ClickGuiScreen) {
+            return;
+        }
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        if (dark) {
+            int themeBg = SystemTheme.bg();
+            int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF0A0D16, themeBg, 0.35f), 168);
+            int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF060810, themeBg, 0.35f), 198);
+            context.fillGradient(0, 0, this.width, this.height, top, bot);
+        } else {
+            int themeBg = SystemTheme.bg();
+            int accent = SystemTheme.primary();
+            int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFF4F7FC, themeBg, 0.55f), 132);
+            int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFE9EFF8, accent, 0.06f), 162);
+            context.fillGradient(0, 0, this.width, this.height, top, bot);
+        }
         ci.cancel();
     }
 }

@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.modules.hud;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.hud.HudManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
@@ -14,12 +15,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Desire-style {@code Interface} module controlling HUD panel rendering:
+ * Desire-style {@code Interface} module controlling HUD panel rendering and Global Minecraft UI theming:
  * - Switch between real Kawase Liquid Glass backdrop blur and solid Relic panels globally or per-widget
  * - Customize corner radius, glass opacity, blur strength/offset, and watermark/panel design
+ * - Control global Minecraft UI Dark/Light theming and hover fill animation
  */
 public class InterfaceModule extends Module {
     private static InterfaceModule instance;
+
+    private boolean syncingMenuStore = false;
 
     private final ModeSetting bgMode = new ModeSetting("BgMode", "Глобальный фон виджетов HUD",
             "Жидкое стекло", "Жидкое стекло", "Обычный");
@@ -36,6 +40,41 @@ public class InterfaceModule extends Module {
     private final NumberSetting blurOffset = new NumberSetting("BlurRadius", "Радиус размытия жидкого стекла",
             2.0, 0.5, 4.0, 0.25);
     private final BooleanSetting rightClickMenu = new BooleanSetting("WidgetMenu", "ПКМ по виджету в чате открывает настройки фона", true);
+
+    private final BooleanSetting globalMcTheme = new BooleanSetting("MC Theme", "Глобальная темизация всего интерфейса Minecraft",
+            true) {
+        @Override
+        public void setValue(Boolean value) {
+            boolean changed = value != null && !value.equals(getValue());
+            super.setValue(value);
+            if (changed && !syncingMenuStore) {
+                MenuConfigStore.setGlobalMcTheme(Boolean.TRUE.equals(value));
+            }
+        }
+    };
+    private final ModeSetting buttonMode = new ModeSetting("UI Mode", "Режим темы ванильного интерфейса Minecraft",
+            "Auto", "Auto", "Dark", "Light") {
+        @Override
+        public void setValue(String value) {
+            String prev = getValue();
+            super.setValue(value);
+            if (!syncingMenuStore && getValue() != null && !getValue().equals(prev)) {
+                MenuConfigStore.setButtonMode(getValue());
+            }
+        }
+    };
+    private final ModeSetting buttonHoverFx = new ModeSetting("Button Hover", "Анимация заполнения кнопок при наведении",
+            "Fill Sweep", "Fill Sweep", "Center Fill", "Liquid Sheen", "Glow Lift") {
+        @Override
+        public void setValue(String value) {
+            String prev = getValue();
+            super.setValue(value);
+            if (!syncingMenuStore && getValue() != null && !getValue().equals(prev)) {
+                MenuConfigStore.setButtonHoverFx(getValue());
+            }
+        }
+    };
+
     private final RunSetting smartArrange = new RunSetting("Smart Arrange", "Автоматически расставить активные HUD-виджеты без наложений", () -> {
         HudManager.getInstance().smartArrangeLayouts();
     });
@@ -52,7 +91,13 @@ public class InterfaceModule extends Module {
         addSetting(blurPasses);
         addSetting(blurOffset);
         addSetting(rightClickMenu);
+        addSetting(globalMcTheme);
+        addSetting(buttonMode);
+        addSetting(buttonHoverFx);
         addSetting(smartArrange);
+        buttonMode.visibleWhen(globalMcTheme::isEnabled);
+        buttonHoverFx.visibleWhen(globalMcTheme::isEnabled);
+        syncFromMenuStore();
         setEnabled(true);
     }
 
@@ -61,6 +106,24 @@ public class InterfaceModule extends Module {
             instance = ModuleManager.getInstance().getModule(InterfaceModule.class);
         }
         return instance;
+    }
+
+    private void syncFromMenuStore() {
+        syncingMenuStore = true;
+        try (var ignored = ConfigDirtyTracker.suppressScope()) {
+            globalMcTheme.setValue(MenuConfigStore.isGlobalMcTheme());
+            buttonMode.setValue(MenuConfigStore.getButtonMode());
+            buttonHoverFx.setValue(MenuConfigStore.getButtonHoverFx());
+        } catch (Throwable ignored) {
+        } finally {
+            syncingMenuStore = false;
+        }
+    }
+
+    public static void syncFromMenuStoreIfLoaded() {
+        if (instance != null && !instance.syncingMenuStore) {
+            instance.syncFromMenuStore();
+        }
     }
 
     @Override
@@ -96,6 +159,7 @@ public class InterfaceModule extends Module {
 
     public void invalidateBgOverridesCache() {
         widgetBgCache.clear();
+        syncFromMenuStore();
     }
 
     public static void invalidateCacheIfLoaded() {
@@ -133,5 +197,17 @@ public class InterfaceModule extends Module {
 
     public boolean isRightClickMenuEnabled() {
         return rightClickMenu.isEnabled();
+    }
+
+    public boolean isGlobalMcThemeEnabled() {
+        return globalMcTheme.isEnabled();
+    }
+
+    public String getButtonMode() {
+        return buttonMode.getMode();
+    }
+
+    public String getButtonHoverFx() {
+        return buttonHoverFx.getMode();
     }
 }

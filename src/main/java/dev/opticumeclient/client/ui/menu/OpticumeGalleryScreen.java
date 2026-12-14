@@ -3,11 +3,13 @@ package dev.opticumeclient.client.ui.menu;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.command.CommandFix;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
@@ -154,52 +156,60 @@ public class OpticumeGalleryScreen extends Screen {
         KawaseBlurRenderer.requestMenuBlur(1, 0.75f);
 
         Layout lay = computeLayout(reveal);
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
 
-        // Main Liquid Glass shell matched to MainMenu aesthetic
+        // Main Liquid Glass shell matched to Global UI Dark/Light aesthetic
         Render2DHelper.drawGlow(context, lay.panelX, lay.panelY + 3.0f, lay.panelW, lay.panelH, 12.0f,
-                ColorUtils.withAlpha(0xFF000000, Math.round(52 * reveal)));
-        Render2DHelper.drawBlurredRoundedRect(context, lay.panelX, lay.panelY, lay.panelW, lay.panelH, 14.0f, 0x100A0E18, reveal);
+                ColorUtils.withAlpha(0xFF000000, Math.round((dark ? 52 : 24) * reveal)));
+        Render2DHelper.drawBlurredRoundedRect(context, lay.panelX, lay.panelY, lay.panelW, lay.panelH, 14.0f,
+                dark ? 0x100A0E18 : 0x8AF4F7FC, reveal);
         Render2DHelper.drawRoundedRectFloat(context, lay.panelX, lay.panelY, lay.panelW, lay.panelH, 14.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(16 * reveal)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFFF4F7FC, Math.round((dark ? 16 : 196) * reveal)));
         Render2DHelper.drawRect(context, lay.panelX + 16.0f, lay.panelY + 1.0f, lay.panelW - 32.0f, 0.8f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(34 * reveal)));
-        Render2DHelper.drawRoundedOutlineFloat(context, lay.panelX, lay.panelY, lay.panelW, lay.panelH, 14.0f, 0.55f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(42 * reveal)));
+                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((dark ? 34 : 110) * reveal)));
+        Render2DHelper.drawRoundedOutlineFloat(context, lay.panelX, lay.panelY, lay.panelW, lay.panelH, 14.0f, 0.65f,
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 42 : 48) * reveal)));
 
-        renderHeader(context, lay, mouseX, mouseY, reveal, accent);
-        renderSidebar(context, lay, mouseX, mouseY, reveal, accent);
-        renderGrid(context, lay, dt, mouseX, mouseY, reveal, accent);
-        renderToast(context, lay, reveal, accent);
+        renderHeader(context, lay, mouseX, mouseY, reveal, accent, uiAccent, dark, pal);
+        renderSidebar(context, lay, mouseX, mouseY, reveal, accent, uiAccent, dark, pal);
+        renderGrid(context, lay, dt, mouseX, mouseY, reveal, accent, uiAccent, dark, pal);
+        renderToast(context, lay, reveal, uiAccent, dark, pal);
     }
 
-    private void renderHeader(GuiGraphicsExtractor context, Layout lay, int mouseX, int mouseY, float alpha, int accent) {
+    private void renderHeader(GuiGraphicsExtractor context, Layout lay, int mouseX, int mouseY, float alpha,
+                              int accent, int uiAccent, boolean dark, OpticumeButtonStyle.ButtonPalette pal) {
         List<MenuWallpapers.Wallpaper> filtered = getFilteredWallpapers();
         int totalCount = MenuWallpapers.size();
+        boolean shadow = pal.textShadow();
 
         float availTitleW = lay.searchX - (lay.panelX + lay.pad) - 10.0f;
         String galTitle = availTitleW >= 115.0f ? "Wallpaper Gallery" : "Gallery";
         OpticumeButtonStyle.drawScriptTitle(context, galTitle,
-                lay.panelX + lay.pad, lay.panelY + 6.0f, 18.5f, alpha, openAgeSec, true);
+                lay.panelX + lay.pad, lay.panelY + 6.0f, 18.5f, pal.textIdle(), alpha, openAgeSec, shadow);
         String subtitle = OpticumeButtonStyle.trimUiText(
                 filtered.size() + " / " + totalCount + " backgrounds · 3x Grid · Drop PNG/JPG",
                 Math.max(40.0f, availTitleW), 6.2f);
         OpticumeButtonStyle.drawUiText(context, subtitle,
-                lay.panelX + lay.pad, lay.panelY + 26.5f, 6.2f, ColorUtils.withAlpha(0xFFE2E8F0, Math.round(195 * alpha)), true);
+                lay.panelX + lay.pad, lay.bodyY - 19.5f, 6.2f, ColorUtils.withAlpha(pal.textMuted(), Math.round(215 * alpha)), shadow);
 
         // Search input box
         boolean searchHov = isInside(mouseX, mouseY, lay.searchX, lay.headerBtnY, lay.searchW, lay.headerBtnH);
-        Render2DHelper.drawRoundedRectFloat(context, lay.searchX, lay.headerBtnY, lay.searchW, lay.headerBtnH, 8.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((searchFocused ? 28 : (searchHov ? 22 : 16)) * alpha)));
-        Render2DHelper.drawRoundedOutlineFloat(context, lay.searchX, lay.headerBtnY, lay.searchW, lay.headerBtnH, 8.0f, 0.55f,
+        int searchBg = dark
+                ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round((searchFocused ? 28 : (searchHov ? 22 : 16)) * alpha))
+                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((searchFocused ? 235 : (searchHov ? 220 : 200)) * alpha));
+        Render2DHelper.drawRoundedRectFloat(context, lay.searchX, lay.headerBtnY, lay.searchW, lay.headerBtnH, 8.0f, searchBg);
+        Render2DHelper.drawRoundedOutlineFloat(context, lay.searchX, lay.headerBtnY, lay.searchW, lay.headerBtnH, 8.0f, 0.65f,
                 searchFocused
-                        ? ColorUtils.withAlpha(accent, Math.round(220 * alpha))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((searchHov ? 80 : 42) * alpha)));
+                        ? ColorUtils.withAlpha(uiAccent, Math.round(220 * alpha))
+                        : ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((searchHov ? 80 : 42) * alpha)));
         String caret = searchFocused && ((System.currentTimeMillis() / 500L) % 2L == 0) ? "|" : "";
         String txt = (searchQuery.isEmpty() && !searchFocused) ? "Search..." : (searchQuery + caret);
         int txtCol = (searchQuery.isEmpty() && !searchFocused)
-                ? ColorUtils.withAlpha(0xFFA0AEC0, Math.round(200 * alpha))
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(240 * alpha));
+                ? ColorUtils.withAlpha(pal.textMuted(), Math.round(200 * alpha))
+                : ColorUtils.withAlpha(pal.textIdle(), Math.round(245 * alpha));
         float maxTxtW = lay.searchW - (searchQuery.isEmpty() ? 14.0f : 24.0f);
         Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(txt, 0.78f, maxTxtW),
                 lay.searchX + 7.0f, lay.headerBtnY + 6.5f, txtCol, 0.78f, false);
@@ -207,7 +217,7 @@ public class OpticumeGalleryScreen extends Screen {
         if (!searchQuery.isEmpty()) {
             boolean clrHov = isInside(mouseX, mouseY, lay.searchX + lay.searchW - 16.0f, lay.headerBtnY, 16.0f, lay.headerBtnH);
             Render2DHelper.drawScaledText(context, "×", lay.searchX + lay.searchW - 11.5f, lay.headerBtnY + 6.0f,
-                    ColorUtils.withAlpha(clrHov ? 0xFFFFFFFF : 0xFF94A3B8, Math.round(230 * alpha)), 0.85f, false);
+                    ColorUtils.withAlpha(clrHov ? pal.textIdle() : pal.textMuted(), Math.round(230 * alpha)), 0.85f, false);
         }
 
         // + Upload, Folder, Back glass buttons
@@ -224,17 +234,18 @@ public class OpticumeGalleryScreen extends Screen {
 
         // Divider line under header
         Render2DHelper.drawRect(context, lay.panelX + lay.pad, lay.bodyY - 6.0f, lay.panelW - lay.pad * 2.0f, 1.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(30 * alpha)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 30 : 28) * alpha)));
     }
 
-    private void renderSidebar(GuiGraphicsExtractor context, Layout lay, int mouseX, int mouseY, float alpha, int accent) {
+    private void renderSidebar(GuiGraphicsExtractor context, Layout lay, int mouseX, int mouseY, float alpha,
+                               int accent, int uiAccent, boolean dark, OpticumeButtonStyle.ButtonPalette pal) {
         Render2DHelper.drawRoundedRectFloat(context, lay.sideX, lay.bodyY, lay.sideW, lay.bodyH, 10.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(14 * alpha)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFFE8EEF8, Math.round((dark ? 14 : 175) * alpha)));
         Render2DHelper.drawRoundedOutlineFloat(context, lay.sideX, lay.bodyY, lay.sideW, lay.bodyH, 10.0f, 0.55f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(28 * alpha)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 28 : 34) * alpha)));
 
         OpticumeButtonStyle.drawUiText(context, "FILTERS", lay.sideX + 10.0f, lay.bodyY + 9.0f, 6.2f,
-                ColorUtils.withAlpha(0xFFE2E8F0, Math.round(185 * alpha)), true);
+                ColorUtils.withAlpha(pal.textMuted(), Math.round(210 * alpha)), pal.textShadow());
 
         FilterTab[] tabs = FilterTab.values();
         float curY = lay.bodyY + 23.0f;
@@ -246,20 +257,20 @@ public class OpticumeGalleryScreen extends Screen {
             boolean hov = isInside(mouseX, mouseY, lay.sideX + 6.0f, curY, lay.sideW - 12.0f, rowH);
             if (active || hov) {
                 int fill = active
-                        ? ColorUtils.withAlpha(accent, Math.round(52 * alpha))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(18 * alpha));
+                        ? ColorUtils.withAlpha(uiAccent, Math.round((dark ? 52 : 34) * alpha))
+                        : ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 18 : 16) * alpha));
                 Render2DHelper.drawRoundedRectFloat(context, lay.sideX + 6.0f, curY, lay.sideW - 12.0f, rowH, 6.0f, fill);
                 if (active) {
                     Render2DHelper.drawRoundedOutlineFloat(context, lay.sideX + 6.0f, curY, lay.sideW - 12.0f, rowH, 6.0f, 0.85f,
-                            ColorUtils.withAlpha(accent, Math.round(170 * alpha)));
+                            ColorUtils.withAlpha(uiAccent, Math.round(170 * alpha)));
                     Render2DHelper.drawRoundedRectFloat(context, lay.sideX + 8.0f, curY + 5.0f, 2.5f, rowH - 10.0f, 1.2f,
-                            ColorUtils.withAlpha(accent, Math.round(240 * alpha)));
+                            ColorUtils.withAlpha(uiAccent, Math.round(240 * alpha)));
                 }
             }
 
             int count = countByFilter(tab);
-            int lblCol = active ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round(250 * alpha))
-                    : ColorUtils.withAlpha(hov ? 0xFFE2E8F0 : 0xFFB8C4DC, Math.round(225 * alpha));
+            int lblCol = active ? ColorUtils.withAlpha(pal.textIdle(), Math.round(250 * alpha))
+                    : ColorUtils.withAlpha(hov ? pal.textIdle() : pal.textMuted(), Math.round(230 * alpha));
             String countStr = String.valueOf(count);
             float countW = Render2DHelper.getTextWidth(countStr, 0.68f);
 
@@ -268,7 +279,7 @@ public class OpticumeGalleryScreen extends Screen {
                     lay.sideX + 15.0f, curY + 7.5f, lblCol, 0.76f, false);
             Render2DHelper.drawScaledText(context, countStr,
                     lay.sideX + lay.sideW - countW - 13.0f, curY + 8.0f,
-                    ColorUtils.withAlpha(active ? accent : 0xFF94A3B8, Math.round(215 * alpha)), 0.68f, false);
+                    ColorUtils.withAlpha(active ? uiAccent : pal.textMuted(), Math.round(215 * alpha)), 0.68f, false);
 
             curY += rowH + rowGap;
         }
@@ -279,19 +290,19 @@ public class OpticumeGalleryScreen extends Screen {
         float infoY = lay.bodyY + lay.bodyH - infoH - 7.0f;
         if (infoY > curY + 6.0f && selected != null) {
             Render2DHelper.drawRoundedRectFloat(context, lay.sideX + 6.0f, infoY, lay.sideW - 12.0f, infoH, 7.0f,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(12 * alpha)));
+                    ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFFFFFFFF, Math.round((dark ? 12 : 175) * alpha)));
             Render2DHelper.drawRoundedOutlineFloat(context, lay.sideX + 6.0f, infoY, lay.sideW - 12.0f, infoH, 7.0f, 0.65f,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(28 * alpha)));
+                    ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 28 : 34) * alpha)));
 
             Render2DHelper.drawScaledText(context, "ACTIVE", lay.sideX + 12.0f, infoY + 6.0f,
-                    ColorUtils.withAlpha(accent, Math.round(230 * alpha)), 0.62f, false);
+                    ColorUtils.withAlpha(uiAccent, Math.round(230 * alpha)), 0.62f, false);
             Render2DHelper.drawScaledText(context,
                     Render2DHelper.trimToWidth(selected.name(), 0.76f, lay.sideW - 24.0f),
                     lay.sideX + 12.0f, infoY + 16.0f,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(240 * alpha)), 0.76f, false);
+                    ColorUtils.withAlpha(pal.textIdle(), Math.round(240 * alpha)), 0.76f, false);
             Render2DHelper.drawScaledText(context, selected.category().label(),
                     lay.sideX + 12.0f, infoY + 27.0f,
-                    ColorUtils.withAlpha(0xFF94A3B8, Math.round(205 * alpha)), 0.64f, false);
+                    ColorUtils.withAlpha(pal.textMuted(), Math.round(205 * alpha)), 0.64f, false);
 
             float resetY = infoY + 40.0f;
             float resetH = 19.0f;
@@ -305,17 +316,20 @@ public class OpticumeGalleryScreen extends Screen {
     private void drawGlassButton(GuiGraphicsExtractor context, String idKey, float x, float y, float w, float h,
                                  String label, boolean interactive, boolean highlighted, boolean hovered,
                                  float alpha, int accent) {
-        OpticumeButtonStyle.renderGlassButton(context, "gal_" + idKey, x, y, w, h,
+        String fullKey = "gal_" + idKey;
+        OpticumeButtonStyle.renderGlassButton(context, fullKey, x, y, w, h,
                 interactive, highlighted, hovered, accent, alpha);
-        int textCol = ColorUtils.withAlpha(interactive ? 0xFFFFFFFF : 0xFFE2E8F0, Math.round((interactive ? 245 : 175) * alpha));
-        OpticumeButtonStyle.drawUiCenteredText(context, label, x + w * 0.5f, y + (h - 7.0f) * 0.5f, 7.0f, textCol, true);
+        int textCol = OpticumeButtonStyle.resolveGlassButtonTextColor(fullKey, interactive, highlighted, accent, alpha);
+        OpticumeButtonStyle.drawUiCenteredText(context, label, x + w * 0.5f, y + (h - 7.0f) * 0.5f, 7.0f,
+                textCol, OpticumeButtonStyle.shouldDrawTextShadow());
     }
 
-    private void renderGrid(GuiGraphicsExtractor context, Layout lay, float dt, int mouseX, int mouseY, float alpha, int accent) {
+    private void renderGrid(GuiGraphicsExtractor context, Layout lay, float dt, int mouseX, int mouseY, float alpha,
+                            int accent, int uiAccent, boolean dark, OpticumeButtonStyle.ButtonPalette pal) {
         Render2DHelper.drawRoundedRectFloat(context, lay.gridX, lay.bodyY, lay.gridW, lay.bodyH, 10.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(12 * alpha)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFFE8EEF8, Math.round((dark ? 12 : 160) * alpha)));
         Render2DHelper.drawRoundedOutlineFloat(context, lay.gridX, lay.bodyY, lay.gridW, lay.bodyH, 10.0f, 0.55f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(26 * alpha)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 26 : 32) * alpha)));
 
         List<MenuWallpapers.Wallpaper> items = getFilteredWallpapers();
         float padIn = lay.panelW < 340.0f ? 6.0f : 10.0f;
@@ -349,10 +363,10 @@ public class OpticumeGalleryScreen extends Screen {
                 float sw = Render2DHelper.getTextWidth(emptySub, 0.72f);
                 Render2DHelper.drawScaledText(context, emptyTitle,
                         lay.gridX + (lay.gridW - tw) * 0.5f, lay.bodyY + lay.bodyH * 0.43f,
-                        ColorUtils.withAlpha(0xFFE2E8F0, Math.round(230 * alpha)), 0.9f, false);
+                        ColorUtils.withAlpha(pal.textIdle(), Math.round(235 * alpha)), 0.9f, false);
                 Render2DHelper.drawScaledText(context, emptySub,
                         lay.gridX + (lay.gridW - sw) * 0.5f, lay.bodyY + lay.bodyH * 0.43f + 16.0f,
-                        ColorUtils.withAlpha(0xFF94A3B8, Math.round(205 * alpha)), 0.72f, false);
+                        ColorUtils.withAlpha(pal.textMuted(), Math.round(210 * alpha)), 0.72f, false);
                 return;
             }
 
@@ -466,16 +480,17 @@ public class OpticumeGalleryScreen extends Screen {
                 float thumbH = Math.max(24.0f, trackH * (lay.bodyH / Math.max(lay.bodyH, contentH)));
                 float thumbY = trackY + (trackH - thumbH) * (smoothScroll / maxScroll);
                 Render2DHelper.drawRoundedRectFloat(context, trackX, trackY, 3.0f, trackH, 1.5f,
-                        ColorUtils.withAlpha(0xFFFFFFFF, Math.round(24 * alpha)));
+                        ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round(24 * alpha)));
                 Render2DHelper.drawRoundedRectFloat(context, trackX, thumbY, 3.0f, thumbH, 1.5f,
-                        ColorUtils.withAlpha(accent, Math.round(205 * alpha)));
+                        ColorUtils.withAlpha(uiAccent, Math.round(205 * alpha)));
             }
         } finally {
             context.disableScissor();
         }
     }
 
-    private void renderToast(GuiGraphicsExtractor context, Layout lay, float alpha, int accent) {
+    private void renderToast(GuiGraphicsExtractor context, Layout lay, float alpha, int uiAccent,
+                             boolean dark, OpticumeButtonStyle.ButtonPalette pal) {
         if (statusToast.isEmpty()) return;
         long age = System.currentTimeMillis() - toastAtMs;
         if (age > 3400L) {
@@ -490,11 +505,11 @@ public class OpticumeGalleryScreen extends Screen {
         if (ty + 22.0f > height) ty = lay.panelY + lay.panelH - 28.0f;
 
         Render2DHelper.drawRoundedRectFloat(context, tx, ty, tw, 20.0f, 7.0f,
-                ColorUtils.withAlpha(0xFF0A0E17, Math.round(215 * ta)));
+                ColorUtils.withAlpha(dark ? 0xFF0A0E17 : 0xFFF4F7FC, Math.round(225 * ta)));
         Render2DHelper.drawRoundedOutlineFloat(context, tx, ty, tw, 20.0f, 7.0f, 0.85f,
-                ColorUtils.withAlpha(accent, Math.round(190 * ta)));
+                ColorUtils.withAlpha(uiAccent, Math.round(190 * ta)));
         Render2DHelper.drawScaledText(context, statusToast, tx + 11.0f, ty + 6.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(245 * ta)), 0.76f, false);
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(245 * ta)), 0.76f, false);
     }
 
     @Override

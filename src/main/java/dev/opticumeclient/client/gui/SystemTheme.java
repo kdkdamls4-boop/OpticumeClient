@@ -511,6 +511,36 @@ public final class SystemTheme {
         return relativeLuminance(fillArgb) > 0.179f ? 0xFF0A0A0A : 0xFFFAFAFA;
     }
 
+    /**
+     * Adjusts {@code fgArgb} luminance (preserving alpha and hue as much as possible)
+     * until its WCAG contrast ratio against {@code bgArgb} meets at least 4.5:1.
+     */
+    public static int ensureContrastOn(int fgArgb, int bgArgb) {
+        return ensureContrastOn(fgArgb, bgArgb, 4.5f);
+    }
+
+    /**
+     * Adjusts {@code fgArgb} luminance (preserving alpha) until its WCAG contrast ratio
+     * against {@code bgArgb} meets {@code minRatio}.
+     */
+    public static int ensureContrastOn(int fgArgb, int bgArgb, float minRatio) {
+        int alpha = fgArgb & 0xFF000000;
+        int cur = forceOpaque(fgArgb);
+        int bg = forceOpaque(bgArgb);
+        if (wcagContrast(cur, bg) >= minRatio) {
+            return fgArgb;
+        }
+        boolean lightBg = relativeLuminance(bg) > 0.40f;
+        int target = lightBg ? 0xFF0A0A0A : 0xFFFAFAFA;
+        for (int i = 0; i < 12 && wcagContrast(cur, bg) < minRatio; i++) {
+            cur = lerpArgb(cur, target, 0.25f);
+        }
+        if (wcagContrast(cur, bg) < minRatio) {
+            cur = target;
+        }
+        return alpha | (cur & 0x00FFFFFF);
+    }
+
     /** Theme-aware subtle track color (light tint in Dark mode, dark tint in Light mode). */
     public static int subtleTrack(float alpha) {
         int base = isDark() ? 0xFFFFFFFF : 0xFF0A0A0A;

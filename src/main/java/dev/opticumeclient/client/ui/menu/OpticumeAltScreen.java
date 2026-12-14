@@ -6,11 +6,13 @@ import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.command.CommandFix;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.services.auth.BanTrackerStore;
 import dev.opticumeclient.client.services.auth.MicrosoftOAuthService;
 import dev.opticumeclient.client.services.network.ProxyManager;
@@ -158,24 +160,29 @@ public class OpticumeAltScreen extends Screen {
         float panelH = Math.min(310.0f, height - 32.0f);
         float panelX = (width - panelW) * 0.5f;
         float panelY = (height - panelH) * 0.5f + (1.0f - reveal) * 12.0f;
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        boolean shadow = pal.textShadow();
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
 
         Render2DHelper.drawGlow(context, panelX, panelY + 3.0f, panelW, panelH, 12.0f,
-                ColorUtils.withAlpha(0xFF000000, Math.round(52 * reveal)));
+                ColorUtils.withAlpha(0xFF000000, Math.round((dark ? 52 : 24) * reveal)));
         Render2DHelper.drawBlurredRoundedRect(context, panelX, panelY, panelW, panelH, 14.0f,
-                0x100A0E18, reveal);
+                dark ? 0x100A0E18 : 0x8AF4F7FC, reveal);
         Render2DHelper.drawRoundedRectFloat(context, panelX, panelY, panelW, panelH, 14.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(16 * reveal)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFFF4F7FC, Math.round((dark ? 16 : 196) * reveal)));
         Render2DHelper.drawRect(context, panelX + 16.0f, panelY + 1.0f, panelW - 32.0f, 0.8f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(34 * reveal)));
-        Render2DHelper.drawRoundedOutlineFloat(context, panelX, panelY, panelW, panelH, 14.0f, 0.55f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(42 * reveal)));
+                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((dark ? 34 : 110) * reveal)));
+        Render2DHelper.drawRoundedOutlineFloat(context, panelX, panelY, panelW, panelH, 14.0f, 0.65f,
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((dark ? 42 : 48) * reveal)));
 
-        // Header in Welcome!'s signature EternalHeaven script font + glass pills
+        // Header in EternalHeaven script font + glass pills
         float pad = 14.0f;
         boolean compact = panelW < 340.0f;
         float titleSize = compact ? 15.5f : 21.5f;
         OpticumeButtonStyle.drawScriptTitle(context, compact ? "Alts" : "AltManager",
-                panelX + pad, panelY + (compact ? 11.0f : 8.5f), titleSize, reveal, openAgeSec, true);
+                panelX + pad, panelY + (compact ? 11.0f : 8.5f), titleSize, pal.textIdle(), reveal, openAgeSec, shadow);
 
         float backW = compact ? 42.0f : 54.0f;
         float backH = 20.0f;
@@ -185,44 +192,52 @@ public class OpticumeAltScreen extends Screen {
         OpticumeButtonStyle.renderGlassButton(context, "alt_back", backX, backY, backW, backH,
                 true, false, backHov, 0, reveal);
         OpticumeButtonStyle.drawUiCenteredText(context, "Back", backX + backW * 0.5f, backY + 6.5f, 7.2f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(240 * reveal)), true);
+                OpticumeButtonStyle.resolveGlassButtonTextColor("alt_back", true, false, 0, reveal), shadow);
 
         float proxyW = compact ? 44.0f : 56.0f;
         float proxyX = backX - proxyW - (compact ? 4.0f : 6.0f);
         boolean proxyOn = ProxyManager.getInstance().isEnabled();
         OpticumeButtonStyle.renderGlassButton(context, "alt_proxy", proxyX, backY, proxyW, backH,
                 true, proxyOn, isInside(mouseX, mouseY, proxyX, backY, proxyW, backH), 0xFF4ADE80, reveal);
+        int proxyTxt = OpticumeButtonStyle.resolveGlassButtonTextColor("alt_proxy", true, proxyOn, 0xFF4ADE80, reveal);
+        if (proxyOn && !isInside(mouseX, mouseY, proxyX, backY, proxyW, backH)) {
+            proxyTxt = ColorUtils.withAlpha(dark ? 0xFF86EFAC : 0xFF15803D, Math.round(240 * reveal));
+        }
         OpticumeButtonStyle.drawUiCenteredText(context, proxyOn ? "Proxy*" : "Proxy", proxyX + proxyW * 0.5f, backY + 6.5f, 7.2f,
-                ColorUtils.withAlpha(proxyOn ? 0xFF86EFAC : 0xFFFFFFFF, Math.round(240 * reveal)), true);
+                proxyTxt, shadow);
 
         float msW = compact ? 50.0f : 66.0f;
         float msX = proxyX - msW - (compact ? 4.0f : 6.0f);
         boolean msBusy = MicrosoftOAuthService.getInstance().isRunning();
         OpticumeButtonStyle.renderGlassButton(context, "alt_ms", msX, backY, msW, backH,
                 true, msBusy, isInside(mouseX, mouseY, msX, backY, msW, backH), 0xFF38BDF8, reveal);
+        int msTxt = OpticumeButtonStyle.resolveGlassButtonTextColor("alt_ms", true, msBusy, 0xFF38BDF8, reveal);
+        if (!isInside(mouseX, mouseY, msX, backY, msW, backH)) {
+            int idleTint = msBusy ? (dark ? 0xFFFACC15 : 0xFFB45309) : (dark ? 0xFFBAE6FD : 0xFF0369A1);
+            msTxt = ColorUtils.withAlpha(idleTint, Math.round(245 * reveal));
+        }
         OpticumeButtonStyle.drawUiCenteredText(context, msBusy ? "Auth..." : (compact ? "MS" : "MS Login"), msX + msW * 0.5f, backY + 6.5f, 7.2f,
-                ColorUtils.withAlpha(msBusy ? 0xFFFACC15 : 0xFFBAE6FD, Math.round(245 * reveal)), true);
+                msTxt, shadow);
 
-        // Active account card (MainMenu frosted glass)
+        // Active account card (frosted glass)
         String currentName = (minecraft != null && minecraft.getUser() != null) ? minecraft.getUser().getName() : "Player";
         UUID currentUuid = UUIDUtil.createOfflinePlayerUUID(currentName);
         float cardY = panelY + 38.0f;
         float cardH = 38.0f;
         float innerW = panelW - pad * 2.0f;
-        int accent = ThemeManager.getInstance().getAccentColor(0);
 
         Render2DHelper.drawRoundedRectFloat(context, panelX + pad, cardY, innerW, cardH, 10.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(20 * reveal)));
+                ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFFE8EEF8, Math.round((dark ? 20 : 185) * reveal)));
         Render2DHelper.drawRect(context, panelX + pad + 10.0f, cardY + 0.8f, innerW - 20.0f, 0.7f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(32 * reveal)));
+                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((dark ? 32 : 95) * reveal)));
         Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, cardY, innerW, cardH, 10.0f, 0.65f,
-                ColorUtils.withAlpha(accent, Math.round(130 * reveal)));
+                ColorUtils.withAlpha(uiAccent, Math.round(140 * reveal)));
 
         Render2DHelper.drawPlayerHeadByUuid(context, currentUuid, Math.round(panelX + pad + 7), Math.round(cardY + 7), 24, reveal);
         OpticumeButtonStyle.drawUiText(context, currentName, panelX + pad + 39.0f, cardY + 9.0f, 8.2f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(248 * reveal)), shadow);
         OpticumeButtonStyle.drawUiText(context, "Active Session", panelX + pad + 39.0f, cardY + 21.5f, 6.4f,
-                ColorUtils.withAlpha(0xFFE2E8F0, Math.round(210 * reveal)), true);
+                ColorUtils.withAlpha(pal.textMuted(), Math.round(220 * reveal)), shadow);
 
         // Input row: [ Nickname input ] [ Login ] [ Random ]
         float rowY = cardY + cardH + 10.0f;
@@ -233,37 +248,40 @@ public class OpticumeAltScreen extends Screen {
         float inputW = innerW - rndW - loginW - gap * 2.0f;
 
         boolean inputHov = isInside(mouseX, mouseY, panelX + pad, rowY, inputW, rowH);
-        int inputBg = ColorUtils.withAlpha(0xFFFFFFFF, Math.round((inputFocused ? 28 : (inputHov ? 22 : 16)) * reveal));
+        int inputBg = dark
+                ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round((inputFocused ? 28 : (inputHov ? 22 : 16)) * reveal))
+                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((inputFocused ? 235 : (inputHov ? 220 : 200)) * reveal));
         int inputBorder = inputFocused
-                ? ColorUtils.withAlpha(accent, Math.round(165 * reveal))
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((inputHov ? 52 : 28) * reveal));
+                ? ColorUtils.withAlpha(uiAccent, Math.round(180 * reveal))
+                : ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round((inputHov ? 64 : 42) * reveal));
         Render2DHelper.drawRoundedRectFloat(context, panelX + pad, rowY, inputW, rowH, 8.0f, inputBg);
-        Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, rowY, inputW, rowH, 8.0f, 0.55f, inputBorder);
+        Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, rowY, inputW, rowH, 8.0f, 0.65f, inputBorder);
 
         String displayInput = inputName.isEmpty() && !inputFocused ? "Enter nickname (3-16 chars)..." : inputName;
         String caret = inputFocused && (System.currentTimeMillis() / 500L) % 2L == 0 ? "|" : "";
         int inputTextColor = inputName.isEmpty() && !inputFocused
-                ? ColorUtils.withAlpha(0xFFE2E8F0, Math.round(175 * reveal))
-                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal));
+                ? ColorUtils.withAlpha(pal.textMuted(), Math.round(190 * reveal))
+                : ColorUtils.withAlpha(pal.textIdle(), Math.round(248 * reveal));
         String rawInput = displayInput + caret;
         String shownInput = (inputName.isEmpty() && !inputFocused)
                 ? OpticumeButtonStyle.trimUiText(rawInput, inputW - 16.0f, 7.2f)
                 : OpticumeButtonStyle.tailScrollUiText(rawInput, inputW - 16.0f, 7.2f);
-        OpticumeButtonStyle.drawUiText(context, shownInput, panelX + pad + 8.0f, rowY + 8.2f, 7.2f, inputTextColor, true);
+        OpticumeButtonStyle.drawUiText(context, shownInput, panelX + pad + 8.0f, rowY + 8.2f, 7.2f, inputTextColor, shadow);
 
         float loginX = panelX + pad + inputW + gap;
         boolean loginHov = isInside(mouseX, mouseY, loginX, rowY, loginW, rowH);
+        boolean canLogin = !inputName.isBlank();
         OpticumeButtonStyle.renderGlassButton(context, "alt_login", loginX, rowY, loginW, rowH,
-                !inputName.isBlank(), false, loginHov, accent, reveal);
+                canLogin, false, loginHov, accent, reveal);
         OpticumeButtonStyle.drawUiCenteredText(context, "Login", loginX + loginW * 0.5f, rowY + 8.2f, 7.2f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((inputName.isBlank() ? 155 : 245) * reveal)), true);
+                OpticumeButtonStyle.resolveGlassButtonTextColor("alt_login", canLogin, false, accent, reveal), shadow);
 
         float rndX = loginX + loginW + gap;
         boolean rndHov = isInside(mouseX, mouseY, rndX, rowY, rndW, rowH);
         OpticumeButtonStyle.renderGlassButton(context, "alt_random", rndX, rowY, rndW, rowH,
                 true, false, rndHov, accent, reveal);
         OpticumeButtonStyle.drawUiCenteredText(context, "Random", rndX + rndW * 0.5f, rowY + 8.2f, 7.2f,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(240 * reveal)), true);
+                OpticumeButtonStyle.resolveGlassButtonTextColor("alt_random", true, false, accent, reveal), shadow);
 
         // Saved accounts list
         String devCode = MicrosoftOAuthService.getInstance().getActiveUserCode();
@@ -284,7 +302,7 @@ public class OpticumeAltScreen extends Screen {
             if (entries.isEmpty()) {
                 OpticumeButtonStyle.drawUiCenteredText(context, "No saved alts yet — type a name and click Login",
                         panelX + panelW * 0.5f, listY + listH * 0.4f, 7.2f,
-                        ColorUtils.withAlpha(0xFFE2E8F0, Math.round(185 * reveal)), true);
+                        ColorUtils.withAlpha(pal.textMuted(), Math.round(210 * reveal)), shadow);
             } else {
                 for (int i = 0; i < entries.size(); i++) {
                     AltEntry entry = entries.get(i);
@@ -296,14 +314,16 @@ public class OpticumeAltScreen extends Screen {
                     entry.hover += ((rowHov ? 1.0f : 0.0f) - entry.hover) * (1.0f - (float) Math.exp(-14.0f * dt));
 
                     int rowBg = activeAcc
-                            ? ColorUtils.withAlpha(accent, Math.round(44 * reveal))
-                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 14.0f, 30.0f) * reveal));
+                            ? ColorUtils.withAlpha(uiAccent, Math.round((dark ? 44 : 36) * reveal))
+                            : (dark
+                                ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 14.0f, 30.0f) * reveal))
+                                : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 170.0f, 225.0f) * reveal)));
                     int rowOutline = activeAcc
-                            ? ColorUtils.withAlpha(accent, Math.round(150 * reveal))
-                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(entry.hover, 22.0f, 52.0f) * reveal));
+                            ? ColorUtils.withAlpha(uiAccent, Math.round(165 * reveal))
+                            : ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round(Mth.lerp(entry.hover, 26.0f, 56.0f) * reveal));
 
                     Render2DHelper.drawRoundedRectFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, rowBg);
-                    Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, 0.55f, rowOutline);
+                    Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 9.0f, 0.6f, rowOutline);
 
                     UUID accUuid = UUIDUtil.createOfflinePlayerUUID(entry.name);
                     Render2DHelper.drawPlayerHeadByUuid(context, accUuid, Math.round(panelX + pad + 6), Math.round(iy + 5), 18, reveal);
@@ -313,20 +333,23 @@ public class OpticumeAltScreen extends Screen {
                     float msaReserve = entry.msa ? OpticumeButtonStyle.getUiTextWidth(msaSuffix, 6.4f) + 4.0f : 0.0f;
                     String shownEntryName = OpticumeButtonStyle.trimUiText(entry.name, Math.max(18.0f, textMaxW - msaReserve), 7.6f);
                     OpticumeButtonStyle.drawUiText(context, shownEntryName, textLeft, iy + 5.8f, 7.6f,
-                            ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
+                            ColorUtils.withAlpha(pal.textIdle(), Math.round(248 * reveal)), shadow);
                     if (entry.msa) {
                         float nw = OpticumeButtonStyle.getUiTextWidth(shownEntryName, 7.6f);
                         OpticumeButtonStyle.drawUiText(context, "[MSA]", textLeft + nw + 4.0f, iy + 6.4f, 6.4f,
-                                ColorUtils.withAlpha(0xFF7DD3FC, Math.round(240 * reveal)), true);
+                                ColorUtils.withAlpha(dark ? 0xFF7DD3FC : 0xFF0369A1, Math.round(240 * reveal)), shadow);
                     }
 
                     BanTrackerStore.BanEntry ban = BanTrackerStore.getInstance().getBan(entry.name);
                     String subText = (ban != null)
                             ? ("BANNED" + (!ban.server().isBlank() ? " · " + ban.server() : ""))
                             : ((activeAcc ? "Active · " : "") + entry.date);
+                    int subCol = ban != null
+                            ? (dark ? 0xFFFCA5A5 : 0xFFB91C1C)
+                            : pal.textMuted();
                     OpticumeButtonStyle.drawUiText(context, OpticumeButtonStyle.trimUiText(subText, textMaxW, 6.0f),
                             textLeft, iy + 16.5f, 6.0f,
-                            ColorUtils.withAlpha(ban != null ? 0xFFFCA5A5 : 0xFFE2E8F0, Math.round((ban != null ? 235 : 195) * reveal)), true);
+                            ColorUtils.withAlpha(subCol, Math.round((ban != null ? 235 : 210) * reveal)), shadow);
 
                     // Ban toggle, Favorite star & Delete buttons
                     float delX = panelX + pad + innerW - 20.0f;
@@ -335,21 +358,26 @@ public class OpticumeAltScreen extends Screen {
                     float btnY = iy + 6.0f;
 
                     boolean banHov = isInside(mouseX, mouseY, banX, btnY, 24.0f, 16.0f);
+                    int banBgCol = ban != null ? 0xFFEF4444 : (dark ? 0xFFFFFFFF : 0xFF0F172A);
                     Render2DHelper.drawRoundedRectFloat(context, banX, btnY + 1.0f, 24.0f, 14.0f, 4.5f,
-                            ColorUtils.withAlpha(ban != null ? 0xFFEF4444 : 0xFFFFFFFF, Math.round((ban != null ? 78 : (banHov ? 36 : 16)) * reveal)));
+                            ColorUtils.withAlpha(banBgCol, Math.round((ban != null ? 78 : (banHov ? 36 : 16)) * reveal)));
+                    int banTxtCol = ban != null
+                            ? (dark ? 0xFFFEE2E2 : 0xFF991B1B)
+                            : pal.textMuted();
                     OpticumeButtonStyle.drawUiCenteredText(context, "BAN", banX + 12.0f, btnY + 4.8f, 5.8f,
-                            ColorUtils.withAlpha(ban != null ? 0xFFFEE2E2 : 0xFFE2E8F0, Math.round(235 * reveal)), true);
+                            ColorUtils.withAlpha(banTxtCol, Math.round(235 * reveal)), shadow);
 
                     int starTint = entry.favorite
-                            ? ColorUtils.withAlpha(0xFFFACC15, Math.round(245 * reveal))
-                            : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((rowHov ? 165 : 85) * reveal));
+                            ? ColorUtils.withAlpha(dark ? 0xFFFACC15 : 0xFFD97706, Math.round(245 * reveal))
+                            : ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF334155, Math.round((rowHov ? 185 : 105) * reveal));
                     Render2DHelper.drawTexture(context, entry.favorite ? TextureAssets.ICON_STAR_FILLED : TextureAssets.ICON_FAVORITES,
                             starX + 2.0f, btnY + 2.0f, 12.0f, 12.0f, starTint);
 
                     // Delete button
                     boolean delHov = isInside(mouseX, mouseY, delX, btnY, 16.0f, 16.0f);
+                    int delCol = delHov ? (dark ? 0xFFF87171 : 0xFFDC2626) : pal.textMuted();
                     OpticumeButtonStyle.drawUiCenteredText(context, "×", delX + 8.0f, btnY + 3.8f, 8.2f,
-                            ColorUtils.withAlpha(delHov ? 0xFFF87171 : 0xFFE2E8F0, Math.round((delHov ? 255 : 175) * reveal)), true);
+                            ColorUtils.withAlpha(delCol, Math.round((delHov ? 255 : 190) * reveal)), shadow);
                 }
             }
         } finally {
@@ -361,15 +389,15 @@ public class OpticumeAltScreen extends Screen {
             float bannerY = listY + listH + 4.0f;
             boolean banHov = isInside(mouseX, mouseY, panelX + pad, bannerY, innerW, bannerH);
             Render2DHelper.drawRoundedRectFloat(context, panelX + pad, bannerY, innerW, bannerH, 8.0f,
-                    ColorUtils.withAlpha(accent, Math.round((banHov ? 44 : 28) * reveal)));
+                    ColorUtils.withAlpha(uiAccent, Math.round((banHov ? 44 : 28) * reveal)));
             Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, bannerY, innerW, bannerH, 8.0f, 0.6f,
-                    ColorUtils.withAlpha(accent, Math.round(150 * reveal)));
+                    ColorUtils.withAlpha(uiAccent, Math.round(150 * reveal)));
             OpticumeButtonStyle.drawUiText(context, "MS Code: " + devCode + "  (click to copy)",
                     panelX + pad + 8.0f, bannerY + 5.0f, 6.8f,
-                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
+                    ColorUtils.withAlpha(pal.textIdle(), Math.round(248 * reveal)), shadow);
             OpticumeButtonStyle.drawUiText(context, devUrl,
                     panelX + pad + 8.0f, bannerY + 16.5f, 6.2f,
-                    ColorUtils.withAlpha(0xFF93C5FD, Math.round(235 * reveal)), true);
+                    ColorUtils.withAlpha(dark ? 0xFF93C5FD : 0xFF1D4ED8, Math.round(235 * reveal)), shadow);
         }
 
         // Status toast footer
@@ -377,7 +405,7 @@ public class OpticumeAltScreen extends Screen {
         if (!statusMessage.isEmpty() && System.currentTimeMillis() - statusTime < statusTtl) {
             OpticumeButtonStyle.drawUiCenteredText(context, Render2DHelper.trimToWidth(statusMessage, 1.0f, innerW),
                     panelX + panelW * 0.5f, panelY + panelH - 13.5f, 6.8f,
-                    ColorUtils.withAlpha(0xFF86EFAC, Math.round(240 * reveal)), true);
+                    ColorUtils.withAlpha(dark ? 0xFF86EFAC : 0xFF15803D, Math.round(240 * reveal)), shadow);
         }
     }
 

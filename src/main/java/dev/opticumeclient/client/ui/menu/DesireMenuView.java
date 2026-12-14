@@ -1,15 +1,18 @@
 package dev.opticumeclient.client.ui.menu;
 
 import dev.opticumeclient.OpticumeClient;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
 import dev.opticumeclient.client.services.network.ProxyManager;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.UUIDUtil;
+import net.minecraft.util.Mth;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fStack;
 
@@ -60,11 +63,13 @@ final class DesireMenuView {
 
     private final Host host;
     private final MenuSpring[] hover = MenuSpring.array(MenuLayoutCalculator.BUTTON_COUNT);
+    private final MenuSpring[] fill = MenuSpring.array(MenuLayoutCalculator.BUTTON_COUNT);
     private final MenuSpring[] press = MenuSpring.array(MenuLayoutCalculator.BUTTON_COUNT);
     private final boolean[] wasHovered = new boolean[MenuLayoutCalculator.BUTTON_COUNT];
     private final float[] sheen = new float[MenuLayoutCalculator.BUTTON_COUNT];
 
     private final MenuSpring galleryBtnHover = new MenuSpring();
+    private final MenuSpring galleryBtnFill = new MenuSpring();
     private final MenuSpring orbHover = new MenuSpring();
     private final MenuSpring stackExpand = new MenuSpring();
     private boolean stackExpanded = true;
@@ -99,10 +104,12 @@ final class DesireMenuView {
         Arrays.fill(this.sheen, 1.0f);
         for (int i = 0; i < MenuLayoutCalculator.BUTTON_COUNT; i++) {
             hover[i].reset(0.0f);
+            fill[i].reset(0.0f);
             press[i].reset(0.0f);
             wasHovered[i] = false;
         }
         this.galleryBtnHover.reset(0.0f);
+        this.galleryBtnFill.reset(0.0f);
         this.orbHover.reset(0.0f);
         this.stackExpanded = true;
         this.stackExpand.reset(1.0f);
@@ -324,7 +331,11 @@ final class DesireMenuView {
 
         float k = layout.layoutK;
         float u = layout.uiScale;
-        int accent = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        OpticumeButtonStyle.HoverFx fx = OpticumeButtonStyle.getActiveHoverFx();
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
         Matrix3x2fStack pose = context.pose();
         boolean isSide = mode != MenuLayoutPreferences.MenuLayoutMode.DESIRE_CENTER;
         float slant = layout.getActiveSlant(mode);
@@ -347,18 +358,21 @@ final class DesireMenuView {
             wasHovered[i] = hovered;
             sheen[i] = Math.min(1.0f, sheen[i] + dt / SHEEN_DUR);
 
-            hover[i].update(hovered ? 1.0f : 0.0f, dt, 260.0f, 0.62f);
+            hover[i].update(hovered ? 1.0f : 0.0f, dt, 260.0f, 0.78f);
+            fill[i].update(hovered ? 1.0f : 0.0f, dt, 220.0f, 0.86f);
             press[i].update(0.0f, dt, 420.0f, 0.5f);
             float hv = MenuSpring.clamp01(hover[i].value);
+            float fillT = MenuSpring.clamp01(fill[i].value);
 
             float scale = (0.9f + 0.1f * enter) * (isSide ? 1.0f : (1.0f + 0.035f * hover[i].value)) * (1.0f - 0.05f * press[i].value);
             float cx = curX + curW * 0.5f;
             float cy = y + h * 0.5f + (isSide ? 0.0f : (1.0f - enter) * 26.0f * k);
             float radius = isSide ? (8.5f * u) : (MenuLayoutCalculator.BUTTON_RADIUS * k);
 
-            if (hv > 0.01f) {
-                Render2DHelper.drawGlow(context, curX, y + 1.5f * u * hv, curW, h, 10.0f * u,
-                        ColorUtils.withAlpha(accent, Math.round(58.0f * hv * alpha)));
+            if ((fx == OpticumeButtonStyle.HoverFx.GLOW_LIFT || dark) && hv > 0.01f) {
+                Render2DHelper.drawGlow(context, curX, y + 1.5f * u * hv, curW, h,
+                        (fx == OpticumeButtonStyle.HoverFx.GLOW_LIFT ? 13.0f : 10.0f) * u,
+                        ColorUtils.withAlpha(uiAccent, Math.round((fx == OpticumeButtonStyle.HoverFx.GLOW_LIFT ? 72.0f : 52.0f) * hv * alpha)));
             }
 
             pose.pushMatrix();
@@ -369,22 +383,28 @@ final class DesireMenuView {
             }
             pose.translate(-(curX + curW * 0.5f), -(y + h * 0.5f));
 
-            Render2DHelper.drawBlurredRoundedRect(context, curX, y, curW, h, radius, isSide ? 0x120A0E18 : 0x200A0D16, alpha);
-            int fill = MenuSpring.fadeColor(MenuSpring.mixColor(FILL_IDLE, FILL_HOVER, hv), alpha);
-            Render2DHelper.drawRoundedRectFloat(context, curX, y, curW, h, radius, fill);
+            Render2DHelper.drawBlurredRoundedRect(context, curX, y, curW, h, radius,
+                    dark ? (isSide ? 0x120A0E18 : 0x200A0D16) : 0x8AF4F7FC, alpha);
+            int baseFill = dark
+                    ? MenuSpring.mixColor(FILL_IDLE, FILL_HOVER, hv)
+                    : MenuSpring.mixColor(pal.bgIdle(), pal.bgHover(), hv);
+            Render2DHelper.drawRoundedRectFloat(context, curX, y, curW, h, radius, MenuSpring.fadeColor(baseFill, alpha));
 
-            int borderCol = MenuSpring.fadeColor(MenuSpring.mixColor(OUTLINE_IDLE, ColorUtils.withAlpha(accent, 130), hv), alpha);
-            Render2DHelper.drawRoundedOutlineFloat(context, curX, y, curW, h, radius, 0.5f + 0.35f * hv, borderCol);
+            drawMenuButtonHoverFill(context, curX, y, curW, h, radius, pal, fx, fillT, sheen[i], alpha);
+
+            int borderIdle = dark ? OUTLINE_IDLE : pal.borderIdle();
+            int borderHover = ColorUtils.withAlpha(uiAccent, dark ? 145 : 185);
+            int borderCol = MenuSpring.fadeColor(MenuSpring.mixColor(borderIdle, borderHover, hv), alpha);
+            Render2DHelper.drawRoundedOutlineFloat(context, curX, y, curW, h, radius, 0.55f + 0.3f * hv, borderCol);
 
             if (isSide && hv > 0.02f) {
                 float barH = Math.max(4.0f, (h - 8.0f * u) * hv);
                 float barX = (mode == MenuLayoutPreferences.MenuLayoutMode.OSU_LEFT) ? (curX + curW - 3.5f * u) : (curX + 2.0f * u);
+                int barCol = (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP || fx == OpticumeButtonStyle.HoverFx.CENTER_FILL)
+                        ? ColorUtils.interpolateColor(uiAccent, pal.textHover(), fillT)
+                        : uiAccent;
                 Render2DHelper.drawRoundedRectFloat(context, barX, y + (h - barH) * 0.5f, 1.8f * u, barH, 1.0f * u,
-                        ColorUtils.withAlpha(accent, Math.round(235.0f * hv * alpha)));
-            }
-
-            if (sheen[i] < 1.0f) {
-                OpticumeButtonStyle.drawSheen(context, curX, y, curW, h, sheen[i], alpha);
+                        ColorUtils.withAlpha(barCol, Math.round(235.0f * hv * alpha)));
             }
             pose.popMatrix();
 
@@ -396,36 +416,97 @@ final class DesireMenuView {
             float iconSize = MenuLayoutCalculator.ICON_SIZE * k;
             float iconX = curX + (isSide ? 11.0f * u : MenuLayoutCalculator.ICON_X * k) + 3.0f * u * hv;
             float iconY = y + (h - iconSize) * 0.5f;
-            int iconCol = MenuSpring.fadeColor(MenuSpring.mixColor(ICON_IDLE, ColorUtils.withAlpha(accent, 255), hv), alpha);
+            int iconIdle = dark ? ICON_IDLE : ColorUtils.withAlpha(pal.textMuted(), 220);
+            int iconHover = (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP || fx == OpticumeButtonStyle.HoverFx.CENTER_FILL)
+                    ? ColorUtils.interpolateColor(uiAccent, pal.textHover(), fillT)
+                    : ColorUtils.withAlpha(uiAccent, 255);
+            int iconCol = MenuSpring.fadeColor(MenuSpring.mixColor(iconIdle, iconHover, hv), alpha);
             Render2DHelper.drawTextureFloat(context, MenuLayoutCalculator.BUTTON_ICONS[i], iconX, iconY, iconSize, iconSize, iconCol);
 
             float lblSize = MenuLayoutCalculator.LABEL_SIZE * k;
-            int lblCol = MenuSpring.fadeColor(MenuSpring.mixColor(LABEL_IDLE, 0xFFFFFFFF, hv), alpha);
+            int lblCol = (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP || fx == OpticumeButtonStyle.HoverFx.CENTER_FILL)
+                    ? OpticumeButtonStyle.resolveTextColor(pal, fx, fillT, alpha)
+                    : MenuSpring.fadeColor(MenuSpring.mixColor(dark ? LABEL_IDLE : pal.textMuted(), pal.textIdle(), hv), alpha);
+            boolean shadow = pal.textShadow();
             if (isSide) {
                 float lblX = iconX + iconSize + 8.0f * u;
                 float lblY = y + (h - lblSize) * 0.5f;
-                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, true);
+                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, shadow);
 
                 String hint = i == 0 ? host.getWorldsHint() : (i == 1 ? host.getServersHint() : "");
                 float rightPad = 10.0f * u;
                 if (hv > 0.08f) {
+                    int arrowCol = (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP || fx == OpticumeButtonStyle.HoverFx.CENTER_FILL)
+                            ? ColorUtils.interpolateColor(uiAccent, pal.textHover(), fillT)
+                            : uiAccent;
                     OpticumeButtonStyle.drawUiText(context, ">", curX + curW - rightPad - 3.0f * u * (1.0f - hv),
-                            y + (h - 7.0f * u) * 0.5f, 7.2f * u, ColorUtils.withAlpha(accent, Math.round(235.0f * hv * alpha)), false);
+                            y + (h - 7.0f * u) * 0.5f, 7.2f * u, ColorUtils.withAlpha(arrowCol, Math.round(235.0f * hv * alpha)), false);
                     rightPad += 9.0f * u;
                 }
                 if (hint != null && !hint.isEmpty()) {
                     float hw = OpticumeButtonStyle.getUiTextWidth(hint, 5.6f * u);
+                    int hintCol = ColorUtils.interpolateColor(pal.textMuted(), pal.textHover(),
+                            (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP || fx == OpticumeButtonStyle.HoverFx.CENTER_FILL) ? fillT : 0.0f);
                     OpticumeButtonStyle.drawUiText(context, hint, curX + curW - rightPad - hw,
-                            y + (h - 5.6f * u) * 0.5f, 5.6f * u, ColorUtils.rgba(215, 224, 240, Math.round((130.0f + 90.0f * hv) * alpha)), false);
+                            y + (h - 5.6f * u) * 0.5f, 5.6f * u, ColorUtils.withAlpha(hintCol, Math.round((165.0f + 70.0f * hv) * alpha)), false);
                 }
             } else {
                 float lblW = MenuSpring.optWidthMenu(MenuLayoutCalculator.BUTTON_TITLES[i], lblSize);
                 float lblX = curX + (curW - lblW) * 0.5f;
                 float lblY = y + (h - lblSize) * 0.5f;
-                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, true);
+                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, shadow);
             }
 
             pose.popMatrix();
+        }
+    }
+
+    private static void drawMenuButtonHoverFill(
+            GuiGraphicsExtractor context,
+            float x, float y, float w, float h, float radius,
+            OpticumeButtonStyle.ButtonPalette pal, OpticumeButtonStyle.HoverFx fx,
+            float fillT, float sheenProgress, float alpha
+    ) {
+        int fl = ColorUtils.withAlphaFactor(pal.fillLeft(), alpha);
+        int fr = ColorUtils.withAlphaFactor(pal.fillRight(), alpha);
+        if (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP && fillT > 0.005f) {
+            if (fillT >= 0.995f) {
+                Render2DHelper.drawGradientRoundedRectFloat(context, x, y, w, h, radius, fl, fl, fr, fr);
+            } else {
+                int sx1 = Mth.floor(x) - 1;
+                int sy1 = Mth.floor(y) - 1;
+                int sx2 = Math.round(x + w * fillT);
+                int sy2 = Mth.ceil(y + h) + 1;
+                if (sx2 > sx1 && sy2 > sy1) {
+                    context.enableScissor(sx1, sy1, sx2, sy2);
+                    try {
+                        Render2DHelper.drawGradientRoundedRectFloat(context, x, y, w, h, radius, fl, fl, fr, fr);
+                    } finally {
+                        context.disableScissor();
+                    }
+                }
+            }
+        } else if (fx == OpticumeButtonStyle.HoverFx.CENTER_FILL && fillT > 0.005f) {
+            if (fillT >= 0.995f) {
+                Render2DHelper.drawGradientRoundedRectFloat(context, x, y, w, h, radius, fl, fl, fr, fr);
+            } else {
+                float cx = x + w * 0.5f;
+                float half = w * 0.5f * fillT;
+                int sx1 = Math.round(cx - half);
+                int sy1 = Mth.floor(y) - 1;
+                int sx2 = Math.round(cx + half);
+                int sy2 = Mth.ceil(y + h) + 1;
+                if (sx2 > sx1 && sy2 > sy1) {
+                    context.enableScissor(sx1, sy1, sx2, sy2);
+                    try {
+                        Render2DHelper.drawGradientRoundedRectFloat(context, x, y, w, h, radius, fl, fl, fr, fr);
+                    } finally {
+                        context.disableScissor();
+                    }
+                }
+            }
+        } else if (fx == OpticumeButtonStyle.HoverFx.LIQUID_SHEEN && sheenProgress < 1.0f) {
+            OpticumeButtonStyle.drawSheen(context, x, y, w, h, sheenProgress, alpha);
         }
     }
 
@@ -449,8 +530,10 @@ final class DesireMenuView {
         float gy = layout.animGalY;
 
         boolean hovered = isGalleryButtonInteractive(time) && MenuSpring.isInside(mx, my, gx, gy, w, h);
-        galleryBtnHover.update(hovered ? 1.0f : 0.0f, dt, 260.0f, 0.62f);
+        galleryBtnHover.update(hovered ? 1.0f : 0.0f, dt, 260.0f, 0.78f);
+        galleryBtnFill.update(hovered ? 1.0f : 0.0f, dt, 220.0f, 0.86f);
         float hv = MenuSpring.clamp01(galleryBtnHover.value);
+        float fillT = MenuSpring.clamp01(galleryBtnFill.value);
 
         float sc = (0.9f + 0.1f * enter) * (1.0f + 0.04f * galleryBtnHover.value);
         float cx = gx + w * 0.5f;
@@ -460,17 +543,24 @@ final class DesireMenuView {
         float x = cx - sw * 0.5f;
         float y = cy - sh * 0.5f;
         float rad = sh * 0.5f;
-        int accent = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
 
-        if (hv > 0.01f) {
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        OpticumeButtonStyle.HoverFx fx = OpticumeButtonStyle.getActiveHoverFx();
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
+
+        if (hv > 0.01f && (dark || fx == OpticumeButtonStyle.HoverFx.GLOW_LIFT)) {
             Render2DHelper.drawGlow(context, x, y + 2.0f * k * hv, sw, sh, 10.0f * k,
-                    ColorUtils.withAlpha(accent, Math.round(65.0f * hv * alpha)));
+                    ColorUtils.withAlpha(uiAccent, Math.round(60.0f * hv * alpha)));
         }
 
-        Render2DHelper.drawBlurredRoundedRect(context, x, y, sw, sh, rad, 0x160A0E18, alpha);
-        Render2DHelper.drawRoundedRectFloat(context, x, y, sw, sh, rad, MenuSpring.fadeColor(MenuSpring.mixColor(FILL_IDLE, FILL_HOVER, hv), alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, sw, sh, rad, 0.45f + 0.35f * hv,
-                MenuSpring.fadeColor(MenuSpring.mixColor(OUTLINE_IDLE, ColorUtils.withAlpha(accent, 90), hv), alpha));
+        Render2DHelper.drawBlurredRoundedRect(context, x, y, sw, sh, rad, dark ? 0x160A0E18 : 0x8AF4F7FC, alpha);
+        int baseFill = dark ? MenuSpring.mixColor(FILL_IDLE, FILL_HOVER, hv) : MenuSpring.mixColor(pal.bgIdle(), pal.bgHover(), hv);
+        Render2DHelper.drawRoundedRectFloat(context, x, y, sw, sh, rad, MenuSpring.fadeColor(baseFill, alpha));
+        drawMenuButtonHoverFill(context, x, y, sw, sh, rad, pal, fx, fillT, 1.0f, alpha);
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, sw, sh, rad, 0.5f + 0.35f * hv,
+                MenuSpring.fadeColor(MenuSpring.mixColor(dark ? OUTLINE_IDLE : pal.borderIdle(), ColorUtils.withAlpha(uiAccent, 140), hv), alpha));
 
         float thumb = sh - 10.0f * k;
         float tx = x + (sh - thumb) * 0.5f;
@@ -478,7 +568,7 @@ final class DesireMenuView {
         MenuWallpapers.Wallpaper wp = MenuWallpapers.selected();
         if (wp != null) {
             if (wp.panorama()) {
-                int tint = ColorUtils.withAlpha(accent, Math.round(230.0f * alpha));
+                int tint = ColorUtils.withAlpha(uiAccent, Math.round(230.0f * alpha));
                 Render2DHelper.drawTextureFloat(context, TextureAssets.MENU_PANORAMA, tx, ty, thumb, thumb, tint);
             } else {
                 Render2DHelper.drawRoundedTextureFloat(context, wp.preview(), tx, ty, thumb, thumb,
@@ -491,28 +581,34 @@ final class DesireMenuView {
         String label = mode == MenuLayoutPreferences.MenuLayoutMode.DESIRE_CENTER ? "Gallery" : ("Gallery · " + MenuWallpapers.size());
         float lw = MenuSpring.optWidthMenu(label, lblSize);
         float lx = tx + thumb + (x + sw - tx - thumb - lw) * 0.5f - 1.0f * k;
-        int lblCol = MenuSpring.fadeColor(MenuSpring.mixColor(LABEL_IDLE, 0xFFFFFFFF, hv), alpha);
-        MenuSpring.drawMenuText(context, label, lx, y + (sh - lblSize) * 0.5f, lblSize, lblCol, true);
+        int lblCol = (fx == OpticumeButtonStyle.HoverFx.FILL_SWEEP || fx == OpticumeButtonStyle.HoverFx.CENTER_FILL)
+                ? OpticumeButtonStyle.resolveTextColor(pal, fx, fillT, alpha)
+                : MenuSpring.fadeColor(MenuSpring.mixColor(dark ? LABEL_IDLE : pal.textMuted(), pal.textIdle(), hv), alpha);
+        MenuSpring.drawMenuText(context, label, lx, y + (sh - lblSize) * 0.5f, lblSize, lblCol, pal.textShadow());
     }
 
     private void drawSplitLeftDock(GuiGraphicsExtractor context, MenuLayoutCalculator layout, float mx, float my, float alpha) {
         float u = layout.uiScale;
-        int accent = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
+        boolean shadow = pal.textShadow();
         String playerName = host.getPlayerName();
         UUID uuid = UUIDUtil.createOfflinePlayerUUID(playerName);
 
         boolean altHov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.dockX, layout.dockAltY, layout.dockW, layout.dockAltH);
-        drawDockCardShell(context, layout.dockX, layout.dockAltY, layout.dockW, layout.dockAltH, 9.0f * u, altHov, accent, alpha);
+        drawDockCardShell(context, layout.dockX, layout.dockAltY, layout.dockW, layout.dockAltH, 9.0f * u, altHov, uiAccent, alpha, dark, pal);
         int headSz = Math.max(12, Math.round(22.0f * u));
         Render2DHelper.drawPlayerHeadByUuid(context, uuid, Math.round(layout.dockX + 8.0f * u), Math.round(layout.dockAltY + (layout.dockAltH - headSz) * 0.5f), headSz, alpha);
         OpticumeButtonStyle.drawUiText(context, "ACTIVE ACCOUNT", layout.dockX + 12.0f * u + headSz, layout.dockAltY + 8.0f * u, 5.0f * u,
-                ColorUtils.withAlpha(accent, Math.round(230.0f * alpha)), false);
+                ColorUtils.withAlpha(uiAccent, Math.round(230.0f * alpha)), false);
         String trimmedName = OpticumeButtonStyle.trimUiText(playerName, Math.max(24.0f, layout.dockW - (18.0f * u + headSz)), 7.2f * u);
         OpticumeButtonStyle.drawUiText(context, trimmedName, layout.dockX + 12.0f * u + headSz, layout.dockAltY + 18.0f * u, 7.2f * u,
-                ColorUtils.rgba(255, 255, 255, Math.round(248.0f * alpha)), true);
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(248.0f * alpha)), shadow);
 
         boolean galHov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.dockX, layout.dockGalY, layout.dockW, layout.dockGalH);
-        drawDockCardShell(context, layout.dockX, layout.dockGalY, layout.dockW, layout.dockGalH, 9.0f * u, galHov, accent, alpha);
+        drawDockCardShell(context, layout.dockX, layout.dockGalY, layout.dockW, layout.dockGalH, 9.0f * u, galHov, uiAccent, alpha, dark, pal);
         MenuWallpapers.Wallpaper wp = MenuWallpapers.selected();
         float thumbSz = 22.0f * u;
         float tx = layout.dockX + 8.0f * u;
@@ -522,41 +618,51 @@ final class DesireMenuView {
                     ColorUtils.rgba(255, 255, 255, Math.round(255.0f * alpha)));
         } else {
             Render2DHelper.drawTextureFloat(context, TextureAssets.MENU_PANORAMA, tx, ty, thumbSz, thumbSz,
-                    ColorUtils.withAlpha(accent, Math.round(235.0f * alpha)));
+                    ColorUtils.withAlpha(uiAccent, Math.round(235.0f * alpha)));
         }
         String wpName = wp != null ? wp.name() : "Panorama";
         OpticumeButtonStyle.drawUiText(context, "GALLERY · " + MenuWallpapers.size(), tx + thumbSz + 7.0f * u, layout.dockGalY + 8.0f * u, 5.0f * u,
-                ColorUtils.rgba(215, 224, 240, Math.round(195.0f * alpha)), false);
+                ColorUtils.withAlpha(pal.textMuted(), Math.round(210.0f * alpha)), false);
         OpticumeButtonStyle.drawUiText(context, wpName, tx + thumbSz + 7.0f * u, layout.dockGalY + 18.0f * u, 7.2f * u,
-                ColorUtils.rgba(255, 255, 255, Math.round(248.0f * alpha)), true);
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(248.0f * alpha)), shadow);
 
         boolean pxHov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.dockX, layout.dockProxyY, layout.dockW, layout.dockProxyH);
-        drawDockCardShell(context, layout.dockX, layout.dockProxyY, layout.dockW, layout.dockProxyH, 8.5f * u, pxHov, accent, alpha);
+        drawDockCardShell(context, layout.dockX, layout.dockProxyY, layout.dockW, layout.dockProxyH, 8.5f * u, pxHov, uiAccent, alpha, dark, pal);
         boolean proxyOn = ProxyManager.getInstance().isEnabled();
+        int pxCol = proxyOn ? (dark ? 0xFF86EFAC : 0xFF15803D) : pal.textIdle();
         OpticumeButtonStyle.drawUiText(context, proxyOn ? "Proxy: ON" : "Proxy: OFF", layout.dockX + 10.0f * u, layout.dockProxyY + 7.5f * u, 6.6f * u,
-                ColorUtils.rgba(proxyOn ? 134 : 235, proxyOn ? 239 : 240, proxyOn ? 172 : 250, Math.round(240.0f * alpha)), true);
+                ColorUtils.withAlpha(pxCol, Math.round(240.0f * alpha)), shadow);
         OpticumeButtonStyle.drawUiText(context, CLIENT_VER_LABEL, layout.dockX + 10.0f * u, layout.dockProxyY + 17.5f * u, 5.3f * u,
-                ColorUtils.rgba(205, 215, 232, Math.round(180.0f * alpha)), false);
+                ColorUtils.withAlpha(pal.textMuted(), Math.round(200.0f * alpha)), false);
     }
 
-    private static void drawDockCardShell(GuiGraphicsExtractor context, float x, float y, float w, float h, float rad, boolean hov, int accent, float alpha) {
-        Render2DHelper.drawBlurredRoundedRect(context, x, y, w, h, rad, 0x120A0E18, alpha);
-        Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, rad,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((hov ? 28.0f : 15.0f) * alpha)));
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, rad, hov ? 0.8f : 0.5f,
-                hov ? ColorUtils.withAlpha(accent, Math.round(150.0f * alpha)) : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(28.0f * alpha)));
+    private static void drawDockCardShell(GuiGraphicsExtractor context, float x, float y, float w, float h, float rad,
+                                          boolean hov, int accent, float alpha, boolean dark, OpticumeButtonStyle.ButtonPalette pal) {
+        Render2DHelper.drawBlurredRoundedRect(context, x, y, w, h, rad, dark ? 0x120A0E18 : 0x8AF4F7FC, alpha);
+        int fill = dark
+                ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round((hov ? 28.0f : 15.0f) * alpha))
+                : ColorUtils.withAlphaFactor(hov ? pal.bgHover() : pal.bgIdle(), alpha);
+        Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, rad, fill);
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, rad, hov ? 0.8f : 0.55f,
+                hov ? ColorUtils.withAlpha(accent, Math.round(165.0f * alpha))
+                        : ColorUtils.withAlphaFactor(pal.borderIdle(), alpha));
     }
 
     private void drawProfileCornerPill(GuiGraphicsExtractor context, MenuLayoutCalculator layout, float mx, float my, float alpha) {
         float u = layout.uiScale;
-        int accent = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
         boolean hov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.profilePillX, layout.profilePillY, layout.profilePillW, layout.profilePillH);
         float rad = layout.profilePillH * 0.5f;
-        Render2DHelper.drawBlurredRoundedRect(context, layout.profilePillX, layout.profilePillY, layout.profilePillW, layout.profilePillH, rad, 0x120A0E18, alpha);
+        Render2DHelper.drawBlurredRoundedRect(context, layout.profilePillX, layout.profilePillY, layout.profilePillW, layout.profilePillH, rad,
+                dark ? 0x120A0E18 : 0x8AF4F7FC, alpha);
         Render2DHelper.drawRoundedRectFloat(context, layout.profilePillX, layout.profilePillY, layout.profilePillW, layout.profilePillH, rad,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((hov ? 30.0f : 16.0f) * alpha)));
+                dark ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round((hov ? 30.0f : 16.0f) * alpha))
+                        : ColorUtils.withAlphaFactor(hov ? pal.bgHover() : pal.bgIdle(), alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, layout.profilePillX, layout.profilePillY, layout.profilePillW, layout.profilePillH, rad, 0.55f,
-                hov ? ColorUtils.withAlpha(accent, Math.round(160.0f * alpha)) : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(32.0f * alpha)));
+                hov ? ColorUtils.withAlpha(uiAccent, Math.round(170.0f * alpha)) : ColorUtils.withAlphaFactor(pal.borderIdle(), alpha));
 
         String playerName = host.getPlayerName();
         UUID uuid = UUIDUtil.createOfflinePlayerUUID(playerName);
@@ -565,33 +671,43 @@ final class DesireMenuView {
                 Math.round(layout.profilePillX + 4.5f * u), Math.round(layout.profilePillY + (layout.profilePillH - headSz) * 0.5f), headSz, alpha);
         String trimmedName = OpticumeButtonStyle.trimUiText(playerName, Math.max(20.0f, layout.profilePillW - (14.0f * u + headSz)), 6.8f * u);
         OpticumeButtonStyle.drawUiText(context, trimmedName, layout.profilePillX + 8.5f * u + headSz,
-                layout.profilePillY + (layout.profilePillH - 6.8f * u) * 0.5f, 6.8f * u, ColorUtils.rgba(255, 255, 255, Math.round(240.0f * alpha)), true);
+                layout.profilePillY + (layout.profilePillH - 6.8f * u) * 0.5f, 6.8f * u,
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(242.0f * alpha)), pal.textShadow());
     }
 
     void drawStyleCornerControl(GuiGraphicsExtractor context, MenuLayoutCalculator layout, float mx, float my, MenuLayoutPreferences.MenuLayoutMode mode, float alpha) {
         float u = layout.uiScale;
-        int accent = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.VANILLA_UI, 0);
+        int uiAccent = dark ? accent : SystemTheme.ensureContrastOn(accent, pal.bgIdle());
         boolean pillHov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.stylePillX, layout.stylePillY, layout.stylePillW, layout.stylePillH);
         boolean gearHov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.gearBtnX, layout.gearBtnY, layout.gearBtnSize, layout.gearBtnSize);
 
         float rad = layout.stylePillH * 0.5f;
-        Render2DHelper.drawBlurredRoundedRect(context, layout.stylePillX, layout.stylePillY, layout.stylePillW, layout.stylePillH, rad, 0x120A0E18, alpha);
+        Render2DHelper.drawBlurredRoundedRect(context, layout.stylePillX, layout.stylePillY, layout.stylePillW, layout.stylePillH, rad,
+                dark ? 0x120A0E18 : 0x8AF4F7FC, alpha);
         Render2DHelper.drawRoundedRectFloat(context, layout.stylePillX, layout.stylePillY, layout.stylePillW, layout.stylePillH, rad,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round((pillHov ? 30.0f : 16.0f) * alpha)));
+                dark ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round((pillHov ? 30.0f : 16.0f) * alpha))
+                        : ColorUtils.withAlphaFactor(pillHov ? pal.bgHover() : pal.bgIdle(), alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, layout.stylePillX, layout.stylePillY, layout.stylePillW, layout.stylePillH, rad, 0.55f,
-                pillHov ? ColorUtils.withAlpha(accent, Math.round(160.0f * alpha)) : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(32.0f * alpha)));
+                pillHov ? ColorUtils.withAlpha(uiAccent, Math.round(170.0f * alpha)) : ColorUtils.withAlphaFactor(pal.borderIdle(), alpha));
         OpticumeButtonStyle.drawUiCenteredText(context, "Style: " + mode.shortLabel, layout.stylePillX + layout.stylePillW * 0.5f,
-                layout.stylePillY + (layout.stylePillH - 6.4f * u) * 0.5f, 6.4f * u, ColorUtils.rgba(245, 248, 255, Math.round(235.0f * alpha)), true);
+                layout.stylePillY + (layout.stylePillH - 6.4f * u) * 0.5f, 6.4f * u,
+                ColorUtils.withAlpha(pal.textIdle(), Math.round(240.0f * alpha)), pal.textShadow());
 
         float gRad = layout.gearBtnSize * 0.5f;
-        Render2DHelper.drawBlurredRoundedRect(context, layout.gearBtnX, layout.gearBtnY, layout.gearBtnSize, layout.gearBtnSize, gRad, 0x120A0E18, alpha);
+        Render2DHelper.drawBlurredRoundedRect(context, layout.gearBtnX, layout.gearBtnY, layout.gearBtnSize, layout.gearBtnSize, gRad,
+                dark ? 0x120A0E18 : 0x8AF4F7FC, alpha);
         Render2DHelper.drawRoundedRectFloat(context, layout.gearBtnX, layout.gearBtnY, layout.gearBtnSize, layout.gearBtnSize, gRad,
-                stylePopoverOpen ? ColorUtils.withAlpha(accent, Math.round(85.0f * alpha))
-                        : ColorUtils.withAlpha(0xFFFFFFFF, Math.round((gearHov ? 30.0f : 16.0f) * alpha)));
+                stylePopoverOpen ? ColorUtils.withAlpha(uiAccent, Math.round((dark ? 85.0f : 42.0f) * alpha))
+                        : (dark ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round((gearHov ? 30.0f : 16.0f) * alpha))
+                                : ColorUtils.withAlphaFactor(gearHov ? pal.bgHover() : pal.bgIdle(), alpha)));
         Render2DHelper.drawRoundedOutlineFloat(context, layout.gearBtnX, layout.gearBtnY, layout.gearBtnSize, layout.gearBtnSize, gRad, 0.55f,
-                (stylePopoverOpen || gearHov) ? ColorUtils.withAlpha(accent, Math.round(170.0f * alpha)) : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(32.0f * alpha)));
+                (stylePopoverOpen || gearHov) ? ColorUtils.withAlpha(uiAccent, Math.round(175.0f * alpha))
+                        : ColorUtils.withAlphaFactor(pal.borderIdle(), alpha));
 
-        int iconCol = ColorUtils.rgba(255, 255, 255, Math.round(240.0f * alpha));
+        int iconCol = ColorUtils.withAlpha(pal.textIdle(), Math.round(240.0f * alpha));
         float barW = 7.4f * u;
         float barH = Math.max(0.8f, 1.0f * u);
         float bx = layout.gearBtnX + (layout.gearBtnSize - barW) * 0.5f;
@@ -609,9 +725,12 @@ final class DesireMenuView {
         float popX = (layout.gearBtnX + layout.gearBtnSize) - popW;
         float popY = layout.gearBtnY - 6.0f * u - popH + (1.0f - stylePopoverAnim) * 6.0f * u;
 
-        Render2DHelper.drawBlurredRoundedRect(context, popX, popY, popW, popH, 9.0f * u, 0x160A0E18, popA);
-        Render2DHelper.drawRoundedRectFloat(context, popX, popY, popW, popH, 9.0f * u, ColorUtils.withAlpha(0xFFFFFFFF, Math.round(18.0f * popA)));
-        Render2DHelper.drawRoundedOutlineFloat(context, popX, popY, popW, popH, 9.0f * u, 0.55f, ColorUtils.withAlpha(0xFFFFFFFF, Math.round(42.0f * popA)));
+        Render2DHelper.drawBlurredRoundedRect(context, popX, popY, popW, popH, 9.0f * u, dark ? 0x160A0E18 : 0xAAF4F7FC, popA);
+        Render2DHelper.drawRoundedRectFloat(context, popX, popY, popW, popH, 9.0f * u,
+                dark ? ColorUtils.withAlpha(0xFFFFFFFF, Math.round(18.0f * popA))
+                        : ColorUtils.withAlphaFactor(pal.bgHover(), popA));
+        Render2DHelper.drawRoundedOutlineFloat(context, popX, popY, popW, popH, 9.0f * u, 0.55f,
+                ColorUtils.withAlphaFactor(pal.borderIdle(), popA));
 
         String[] names = {"Slant Buttons", "Pulse Logo", "Music SMTC", "Per-Wallpaper", "osu! Start Open"};
         boolean[] vals = {
@@ -626,14 +745,14 @@ final class DesireMenuView {
             boolean rHov = MenuSpring.isInside(mx, my, popX + 4.0f * u, ry, popW - 8.0f * u, rowH);
             if (rHov) {
                 Render2DHelper.drawRoundedRectFloat(context, popX + 4.0f * u, ry, popW - 8.0f * u, rowH - 1.5f * u, 5.0f * u,
-                        ColorUtils.withAlpha(0xFFFFFFFF, Math.round(20.0f * popA)));
+                        ColorUtils.withAlpha(dark ? 0xFFFFFFFF : 0xFF0F172A, Math.round(20.0f * popA)));
             }
             OpticumeButtonStyle.drawUiText(context, names[r], popX + 9.0f * u, ry + 4.2f * u, 6.2f * u,
-                    ColorUtils.rgba(255, 255, 255, Math.round(235.0f * popA)), true);
+                    ColorUtils.withAlpha(pal.textIdle(), Math.round(238.0f * popA)), pal.textShadow());
             String state = vals[r] ? "ON" : "OFF";
             float sw = OpticumeButtonStyle.getUiTextWidth(state, 5.8f * u);
             OpticumeButtonStyle.drawUiText(context, state, popX + popW - 9.0f * u - sw, ry + 4.4f * u, 5.8f * u,
-                    ColorUtils.withAlpha(vals[r] ? accent : 0xFFCBD5E1, Math.round(240.0f * popA)), false);
+                    ColorUtils.withAlpha(vals[r] ? uiAccent : pal.textMuted(), Math.round(240.0f * popA)), false);
         }
     }
 

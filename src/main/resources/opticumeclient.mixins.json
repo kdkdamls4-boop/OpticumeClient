@@ -25,6 +25,7 @@
     "ClientPlayerEntityMixin",
     "CloudRendererMixin",
     "DeltaTrackerTimerMixin",
+    "EditBoxMixin",
     "EntityMixin",
     "EntityRenderDispatcherMixin",
     "EntityRendererPoolMixin",
