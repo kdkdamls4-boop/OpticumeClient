@@ -1,6 +1,7 @@
 package dev.opticumeclient.client.modules.combat;
 
 import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
@@ -56,9 +57,11 @@ public class AutoSwapWheelScreen extends Screen {
         }
 
         // Center hub
-        Render2DHelper.drawRoundedRect(graphics, cx - 34, cy - 12, 68, 24, 10, ColorUtils.rgba(16, 18, 26, 215));
-        Render2DHelper.drawRoundedOutline(graphics, cx - 34, cy - 12, 68, 24, 10, 1, ColorUtils.withAlpha(accent, 180));
-        Render2DHelper.drawCenteredString(graphics, this.font, "AutoSwap", cx, cy - 4, 0xFFEAEFF8);
+        Render2DHelper.drawRoundedRectFloat(graphics, cx - 34.0f, cy - 12.0f, 68.0f, 24.0f, 10.0f,
+                SystemTheme.fade(SystemTheme.bg(), 0.90f));
+        Render2DHelper.drawRoundedOutlineFloat(graphics, cx - 34.0f, cy - 12.0f, 68.0f, 24.0f, 10.0f, 1.0f,
+                SystemTheme.isOpticumeStyle() ? ColorUtils.withAlpha(accent, 180) : SystemTheme.border());
+        Render2DHelper.drawCenteredText(graphics, "AutoSwap", cx, cy - 4.0f, SystemTheme.foreground(), false);
 
         int[][] offsets = new int[][]{
                 {0, -64},   // Top
@@ -71,20 +74,22 @@ public class AutoSwapWheelScreen extends Screen {
             int by = cy + offsets[i][1] - 22;
             boolean hovered = (i == hoveredSector);
 
-            int bg = hovered ? ColorUtils.withAlpha(accent, 170) : ColorUtils.rgba(18, 20, 30, 210);
-            int border = hovered ? 0xFFFFFFFF : ColorUtils.withAlpha(accent, 130);
+            int bg = hovered ? ColorUtils.withAlpha(accent, 210) : SystemTheme.fade(SystemTheme.surface(), 0.92f);
+            int border = hovered ? SystemTheme.contrastOn(bg) : (SystemTheme.isOpticumeStyle() ? ColorUtils.withAlpha(accent, 130) : SystemTheme.border());
+            int titleCol = hovered ? SystemTheme.contrastOn(bg) : SystemTheme.foreground();
+            int subCol = hovered ? SystemTheme.fade(titleCol, 0.82f) : SystemTheme.mutedFg();
 
-            Render2DHelper.drawRoundedRect(graphics, bx, by, 108, 44, 9, bg);
-            Render2DHelper.drawRoundedOutline(graphics, bx, by, 108, 44, 9, 1, border);
+            Render2DHelper.drawRoundedRectFloat(graphics, bx, by, 108.0f, 44.0f, 9.0f, bg);
+            Render2DHelper.drawRoundedOutlineFloat(graphics, bx, by, 108.0f, 44.0f, 9.0f, 1.0f, border);
 
             ItemStack icon = getPreviewStack(slots[i]);
             if (!icon.isEmpty()) {
                 graphics.item(icon, bx + 8, by + 14);
             }
 
-            Render2DHelper.drawString(graphics, this.font, slots[i], bx + 28, by + 10, 0xFFFFFFFF, true);
+            Render2DHelper.drawScaledText(graphics, slots[i], bx + 28.0f, by + 10.0f, titleCol, 0.88f, false);
             String sub = "Slot " + (i + 1);
-            Render2DHelper.drawString(graphics, this.font, sub, bx + 28, by + 24, hovered ? 0xFFF2F6FF : 0xFFAAB4C8, false);
+            Render2DHelper.drawScaledText(graphics, sub, bx + 28.0f, by + 24.0f, subCol, 0.72f, false);
         }
     }
 

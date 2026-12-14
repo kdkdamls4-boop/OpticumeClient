@@ -90,7 +90,8 @@ final class ClickGuiTopBar {
 
         l.boundPillW = 40.0f;
         l.stylePillW = Math.max(46.0f, Render2DHelper.getTextWidth(styleLabel, 0.70f) + 12.0f);
-        l.accentPillW = Math.min(82.0f, Render2DHelper.getTextWidth(themeName, 0.70f) + 18.0f);
+        float maxAccentW = tw >= 480.0f ? 96.0f : 82.0f;
+        l.accentPillW = Math.min(maxAccentW, Render2DHelper.getTextWidth(themeName, 0.70f) + 18.0f);
         l.sizePillW = Math.max(42.0f, Render2DHelper.getTextWidth(sizeLabel, 0.70f) + 12.0f);
 
         float gap = 4.0f;
@@ -102,8 +103,8 @@ final class ClickGuiTopBar {
         l.sizeBtnX = l.accentBtnX - (l.sizePillW + gap);
 
         l.titleX = l.sideBtnX + l.btnSize + 8.0f;
-        float minTitleReserve = 52.0f;
-        l.showSizePill = l.sizeBtnX >= l.titleX + minTitleReserve;
+        float minTitleReserve = 66.0f;
+        l.showSizePill = tw >= 440.0f && l.sizeBtnX >= l.titleX + minTitleReserve;
         float rightMostAfterSize = l.showSizePill ? l.sizeBtnX : l.accentBtnX;
         float freeForSearchAndTitle = rightMostAfterSize - l.titleX - gap;
 
@@ -239,7 +240,7 @@ final class ClickGuiTopBar {
                     boundOnly ? ColorUtils.withAlphaFactor(activeFill, alpha) : pillBorder);
             float boundTw = Render2DHelper.getTextWidth("Bound", 0.70f);
             Render2DHelper.drawScaledText(context, "Bound", l.boundBtnX + (l.boundPillW - boundTw) * 0.5f, l.btnY + 7.0f,
-                    SystemTheme.fade(boundOnly ? SystemTheme.onPrimary() : SystemTheme.foreground(), alpha), 0.70f, false);
+                    SystemTheme.fade(boundOnly ? SystemTheme.contrastOn(activeFill) : SystemTheme.foreground(), alpha), 0.70f, false);
             if (bHov) {
                 hoverTarget.title = "Bound Filter: " + (boundOnly ? "ON" : "OFF");
                 hoverTarget.description = "Show only modules with an assigned hotkey";
@@ -305,8 +306,8 @@ final class ClickGuiTopBar {
                     Render2DHelper.drawScaledText(context, "Search", l.searchBtnX + 17.0f, l.btnY + 7.0f,
                             SystemTheme.fade(srHov ? SystemTheme.foreground() : SystemTheme.mutedFg(), alpha), 0.68f, false);
                     if (l.searchMode == 3) {
-                        Render2DHelper.drawScaledText(context, "Ctrl+F", l.searchBtnX + 47.0f, l.btnY + 7.5f,
-                                SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.72f), 0.58f, false);
+                        Render2DHelper.drawScaledText(context, "Ctrl+F", l.searchBtnX + 47.0f, l.btnY + 7.0f,
+                                SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.85f), 0.65f, false);
                     }
                 }
                 if (srHov) {

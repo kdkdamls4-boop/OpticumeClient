@@ -1,11 +1,13 @@
 package dev.opticumeclient.client.modules.hud;
 
+import dev.opticumeclient.client.hud.HudManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
+import dev.opticumeclient.client.setting.RunSetting;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 
 import java.util.Map;
@@ -34,6 +36,9 @@ public class InterfaceModule extends Module {
     private final NumberSetting blurOffset = new NumberSetting("BlurRadius", "Радиус размытия жидкого стекла",
             2.0, 0.5, 4.0, 0.25);
     private final BooleanSetting rightClickMenu = new BooleanSetting("WidgetMenu", "ПКМ по виджету в чате открывает настройки фона", true);
+    private final RunSetting smartArrange = new RunSetting("Smart Arrange", "Автоматически расставить активные HUD-виджеты без наложений", () -> {
+        HudManager.getInstance().smartArrangeLayouts();
+    });
     private final Map<String, String> widgetBgCache = new ConcurrentHashMap<>();
 
     public InterfaceModule() {
@@ -47,6 +52,7 @@ public class InterfaceModule extends Module {
         addSetting(blurPasses);
         addSetting(blurOffset);
         addSetting(rightClickMenu);
+        addSetting(smartArrange);
         setEnabled(true);
     }
 

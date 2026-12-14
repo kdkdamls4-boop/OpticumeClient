@@ -39,7 +39,9 @@ void main() {
 
     vec3 blurred;
     if (distortStrength > 0.0005 && fresnel > 0.01) {
-        vec2 offset = dir * (fresnel * distortStrength);
+        vec2 texSize = max(vec2(textureSize(Sampler0, 0)), vec2(1.0));
+        vec2 aspectScale = vec2(min(texSize.x, texSize.y)) / texSize;
+        vec2 offset = dir * aspectScale * (fresnel * distortStrength);
         vec2 refrUv = clamp(screenUv + offset, vec2(0.001), vec2(0.999));
         if (fresnel > 0.03) {
             vec2 disp = offset * 0.16;
@@ -56,7 +58,14 @@ void main() {
 
     float topBias = clamp(-localPos.y / max(halfSize.y, 1.0), 0.0, 1.0) * 0.35 + 0.65;
     vec3 mixed = mix(blurred, tintColor.rgb, clamp(tintColor.a, 0.0, 1.0));
-    mixed = clamp(mixed + vec3(fresnel * fresnelIntensity * topBias), 0.0, 1.0);
+    float bgLuma = dot(mixed, vec3(0.299, 0.587, 0.114));
+    float rimAmt = fresnel * fresnelIntensity * topBias;
+    if (bgLuma < 0.55) {
+        mixed = clamp(mixed + vec3(rimAmt), 0.0, 1.0);
+    } else {
+        vec3 lightRim = mix(tintColor.rgb * 0.72, vec3(1.0), 0.28);
+        mixed = clamp(mix(mixed, lightRim, clamp(rimAmt * 0.85, 0.0, 1.0)), 0.0, 1.0);
+    }
     float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
     fragColor = vec4(mixed + vec3(dither), outAlpha);
 }

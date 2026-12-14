@@ -1,5 +1,7 @@
 package dev.opticumeclient.client.modules.visuals;
 
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.hud.HudPanelRenderer;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
@@ -97,10 +99,14 @@ public class ShulkerPreviewModule extends Module {
         if (y < 6) y = Math.min(sh - boxH - 6, mouseY + 18);
 
         int accent = ThemeManager.getInstance().getAccentColor(0);
-        Render2DHelper.drawRoundedRect(graphics, x, y, boxW, boxH, 5.0f, 0xEC0B0D14);
-        Render2DHelper.drawRoundedOutline(graphics, x, y, boxW, boxH, 5.0f, 1.0f, ColorUtils.withAlpha(accent, 175));
+        HudPanelRenderer.beginWidget("ShulkerPreview");
+        try {
+            HudPanelRenderer.drawSurface(graphics, "ShulkerPreview", x, y, boxW, boxH, 5.0f, 236, 36);
+        } finally {
+            HudPanelRenderer.endWidget();
+        }
         String shortTitle = Render2DHelper.trimToWidth(title, 0.72f, boxW - pad * 2.0f);
-        Render2DHelper.drawScaledText(graphics, shortTitle, x + pad, y + 4.5f, 0xFFF2F4FA, 0.72f, false);
+        Render2DHelper.drawScaledText(graphics, shortTitle, x + pad, y + 4.5f, HudPanelRenderer.hudTextColor(1.0f), 0.72f, false);
 
         int gridX = x + pad;
         int gridY = y + pad + headerH;
@@ -109,7 +115,8 @@ public class ShulkerPreviewModule extends Module {
                 int idx = r * cols + c;
                 int sx = gridX + c * slotSize;
                 int sy = gridY + r * slotSize;
-                Render2DHelper.drawRoundedRect(graphics, sx + 1, sy + 1, slotSize - 2, slotSize - 2, 2.5f, 0x55181C28);
+                Render2DHelper.drawRoundedRectFloat(graphics, sx + 1.0f, sy + 1.0f, slotSize - 2.0f, slotSize - 2.0f, 2.5f,
+                        SystemTheme.isDark() ? 0x55181C28 : SystemTheme.fade(SystemTheme.elevated(), 0.85f));
                 if (idx < slots.size()) {
                     ItemStack item = slots.get(idx);
                     if (!item.isEmpty()) {

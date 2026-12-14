@@ -78,7 +78,7 @@ void main() {
     float sc = mix(1.2, 3.6, clamp((u_Scale - 1.0) / 19.0, 0.0, 1.0));
     float energy = 0.65 + clamp(u_Intensity, 0.05, 1.5) * 1.1;
 
-    vec3 col = mix(vec3(0.005, 0.01, 0.03), vec3(0.01, 0.02, 0.06), smoothstep(-0.8, 0.9, rd.y));
+    vec3 col = mix(vec3(0.025, 0.010, 0.028), vec3(0.055, 0.018, 0.052), smoothstep(-0.8, 0.9, rd.y));
 
     float gSpin = t * 0.045;
     vec3 galaxyAxis = normalize(vec3(sin(gSpin) * 0.24 - 0.28, 0.77, cos(gSpin) * 0.24 + 0.57));
@@ -94,21 +94,22 @@ void main() {
     float neb = smoothstep(0.32, 0.86, neb1 * 0.62 + neb2 * 0.38);
     float darkLanes = smoothstep(0.25, 0.72, dust);
 
-    vec3 themePrimary = mix(vec3(0.23, 0.35, 0.90), u_Color.rgb, 0.5 * u_ThemeMix);
-    vec3 themeSecondary = mix(vec3(0.86, 0.44, 0.92), u_Color2, 0.5 * u_ThemeMix);
-    vec3 themeLight = vec3(0.45, 0.76, 1.0);
+    // Sakura cherry-blossom rose & soft violet palette
+    vec3 themePrimary = mix(vec3(0.95, 0.46, 0.70), u_Color.rgb, 0.45 * u_ThemeMix);
+    vec3 themeSecondary = mix(vec3(0.74, 0.32, 0.64), u_Color2, 0.45 * u_ThemeMix);
+    vec3 themeLight = vec3(1.0, 0.78, 0.88);
     vec3 nebula = mix(mix(themePrimary, themeSecondary, neb2), themeLight, neb1 * 0.35);
     nebula *= bandWide * (0.45 + 0.55 * neb);
-    nebula *= (1.0 - darkLanes * 0.58);
+    nebula *= (1.0 - darkLanes * 0.52);
 
     float pulse = 0.88 + 0.12 * sin(t * 0.65 + neb2 * 4.0);
     col += nebula * (1.0 + 0.2 * pulse) * energy;
 
-    vec3 core = vec3(1.0, 0.93, 0.79) * band * (0.46 + 0.54 * neb) * (1.0 - darkLanes * 0.4);
-    col += core * 0.74 * energy;
+    vec3 core = vec3(1.0, 0.84, 0.90) * band * (0.46 + 0.54 * neb) * (1.0 - darkLanes * 0.36);
+    col += core * 0.72 * energy;
 
-    vec3 halo = vec3(0.5, 0.62, 1.0) * bandWide * 0.26;
-    halo += vec3(1.0, 0.72, 0.92) * bandCore * 0.18;
+    vec3 halo = vec3(0.96, 0.56, 0.78) * bandWide * 0.26;
+    halo += vec3(1.0, 0.76, 0.88) * bandCore * 0.20;
     halo *= 0.9 + 0.1 * sin(t * 0.9 + dot(rd, vec3(2.3, 1.2, 1.7)) * 3.0);
     col += halo;
 

@@ -172,10 +172,17 @@ public final class MsdfFontFace {
         int fb = switch (cp) {
             case 0x2022 -> 0x00B7; // • -> ·
             case 0x2014 -> 0x2013; // — -> –
+            case 0x2013 -> '-';    // – -> -
             case 0x00D7 -> 'x';    // × -> x
+            case 0x2192 -> '>';    // → -> >
+            case 0x2190 -> '<';    // ← -> <
             case 0x25B2, 0x2191 -> '^'; // ▲ / ↑ -> ^
             case 0x25BC, 0x2193 -> 'v'; // ▼ / ↓ -> v
-            case 0x2606, 0x2605 -> '*'; // ☆ / ★ -> *
+            case 0x2606, 0x2605, 0x2726 -> '*'; // ☆ / ★ / ✦ -> *
+            case 0x2713, 0x2714 -> '+'; // ✓ / ✔ -> +
+            case 0x2717, 0x2718 -> 'x'; // ✗ / ✘ -> x
+            case 0x20BD -> 'P';    // ₽ -> P
+            case 0x2026 -> '.';    // … -> .
             case 0x00B0 -> 'o';    // ° -> o
             case 0x2018, 0x2019 -> '\'';
             case 0x201C, 0x201D -> '"';
@@ -248,6 +255,7 @@ public final class MsdfFontFace {
     }
 
     private float computeBaseWidth(String text) {
+        float maxWidth = 0.0f;
         float width = 0.0f;
         int prev = -1;
         int len = text.length();
@@ -255,6 +263,13 @@ public final class MsdfFontFace {
             char c = text.charAt(i);
             if (c == '\u00A7' && i + 1 < len) {
                 i++;
+                continue;
+            }
+            if (c == '\r') continue;
+            if (c == '\n') {
+                if (width > maxWidth) maxWidth = width;
+                width = 0.0f;
+                prev = -1;
                 continue;
             }
             if (c == '\t') {
@@ -277,7 +292,7 @@ public final class MsdfFontFace {
             width += g.advance;
             prev = g.unicode;
         }
-        return width;
+        return Math.max(maxWidth, width);
     }
 
     public String trimToWidth(String text, float pxSize, float maxWidth) {
@@ -362,7 +377,7 @@ public final class MsdfFontFace {
 
     public void emitText(VertexConsumer vc, Matrix3x2fc pose, String text, float x, float y, float pxSize, int baseColor, boolean shadow) {
         if (text == null || text.isEmpty()) return;
-        float baselineY = y + this.ascender * pxSize * 0.90f;
+        float baselineY = y + getBaselineHeight() * pxSize;
         if (shadow) {
             float shadowOffset = Math.max(0.55f, pxSize * 0.075f);
             emitPass(vc, pose, text, x + shadowOffset, baselineY + shadowOffset, pxSize, baseColor, true);
@@ -429,6 +444,13 @@ public final class MsdfFontFace {
                     explicitRgb = -1;
                 }
                 i++;
+                continue;
+            }
+            if (c == '\r') continue;
+            if (c == '\n') {
+                cursorX = startX;
+                baselineY += this.lineHeight * pxSize;
+                prev = -1;
                 continue;
             }
             if (c == '\t') {
@@ -505,6 +527,13 @@ public final class MsdfFontFace {
                 i++;
                 continue;
             }
+            if (c == '\r') continue;
+            if (c == '\n') {
+                cursorX = startX;
+                baselineY += this.lineHeight * pxSize;
+                prev = -1;
+                continue;
+            }
             if (c == '\t') {
                 Glyph sp = getGlyph(' ');
                 cursorX += (sp != null ? sp.advance : 0.28f) * 4.0f * pxSize;
@@ -539,11 +568,13 @@ public final class MsdfFontFace {
 
     private static int toShadowColor(int argb) {
         int a = (argb >>> 24) & 0xFF;
-        int r = ((argb >>> 16) & 0xFF) >> 2;
-        int g = ((argb >>> 8) & 0xFF) >> 2;
-        int b = (argb & 0xFF) >> 2;
-        int sa = Math.max(0, Math.min(255, Math.round(a * 0.78f)));
-        return (sa << 24) | (r << 16) | (g << 8) | b;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        float luma = (0.299f * r + 0.587f * g + 0.114f * b) / 255.0f;
+        float alphaScale = luma < 0.25f ? 0.22f : 0.78f;
+        int sa = Math.max(0, Math.min(255, Math.round(a * alphaScale)));
+        return (sa << 24) | ((r >> 2) << 16) | ((g >> 2) << 8) | (b >> 2);
     }
 
     private static int hexIndex(char c) {

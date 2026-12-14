@@ -59,6 +59,9 @@ public final class KawaseBlurRenderer {
     private static volatile int requestedPasses = 3;
     private static volatile float requestedOffset = 2.0f;
     private static long lastCaptureNs = 0L;
+    private static float lastCamYaw = Float.NaN;
+    private static float lastCamPitch = Float.NaN;
+    private static Object lastScreenRef = null;
 
     private static volatile boolean errorLogged = false;
 
@@ -101,11 +104,21 @@ public final class KawaseBlurRenderer {
         if (main == null || main.width <= 2 || main.height <= 2 || main.getColorTextureView() == null) return;
 
         long now = System.nanoTime();
-        long minInterval = (mc.getFps() > 0 && mc.getFps() < 55) ? MIN_INTERVAL_NS_LOW_FPS : MIN_INTERVAL_NS_NORMAL;
-        if (rateLimit && targetA != null && now - lastCaptureNs < minInterval) {
+        boolean lowFps = mc.getFps() > 0 && mc.getFps() < 55;
+        long minInterval = lowFps ? MIN_INTERVAL_NS_LOW_FPS : MIN_INTERVAL_NS_NORMAL;
+        float camYaw = mc.player != null ? mc.player.getYRot() : 0.0f;
+        float camPitch = mc.player != null ? mc.player.getXRot() : 0.0f;
+        Object curScreen = mc.gui != null ? mc.gui.screen() : null;
+        boolean cameraMoved = !Float.isNaN(lastCamYaw)
+                && (Math.abs(camYaw - lastCamYaw) > 0.35f || Math.abs(camPitch - lastCamPitch) > 0.35f);
+        boolean screenChanged = curScreen != lastScreenRef;
+        if (rateLimit && targetA != null && now - lastCaptureNs < minInterval && (lowFps || (!cameraMoved && !screenChanged))) {
             return;
         }
         lastCaptureNs = now;
+        lastCamYaw = camYaw;
+        lastCamPitch = camPitch;
+        lastScreenRef = curScreen;
 
         int halfW = Math.max(1, main.width / 2);
         int halfH = Math.max(1, main.height / 2);
@@ -123,7 +136,13 @@ public final class KawaseBlurRenderer {
                 float srcInvH = (i == 0) ? (1.0f / main.height) : (1.0f / halfH);
                 float step = (i == 0) ? Math.max(0.35f, offset) : (offset * (1.0f + i * 0.35f));
 
-                uniformBufA = writeUniform(encoder, uniformBufA, "OpticumeBlurUboA", srcInvW, srcInvH, step, 0.0f);
+                if (i == 0) {
+                    // 2D 5-tap Kawase downsample from full-res main to half-res targetB
+                    float downStep = Math.max(0.65f, step * 0.55f);
+                    uniformBufA = writeUniform(encoder, uniformBufA, "OpticumeBlurUboA", srcInvW, srcInvH, downStep, downStep);
+                } else {
+                    uniformBufA = writeUniform(encoder, uniformBufA, "OpticumeBlurUboA", srcInvW, srcInvH, step, 0.0f);
+                }
                 runPass(encoder, targetB.getColorTextureView(), srcH, linear, uniformBufA, i == 0);
 
                 uniformBufB = writeUniform(encoder, uniformBufB, "OpticumeBlurUboB", 1.0f / halfW, 1.0f / halfH, 0.0f, step);

@@ -102,6 +102,14 @@ public final class SystemSearchModal {
         scroll = SmoothScrollUtil.step(scroll, targetScroll, maxScroll, safeDt);
     }
 
+    private static float modalWidth(int screenW) {
+        return Math.max(200.0f, Math.min(MODAL_W, screenW - 16.0f));
+    }
+
+    private static float modalHeight(int screenH) {
+        return Math.max(150.0f, Math.min(MODAL_H, screenH - 16.0f));
+    }
+
     public void render(GuiGraphicsExtractor context, float winX, float winY, float winW, float winH,
                        int screenW, int screenH, int mouseX, int mouseY) {
         if (openAnim <= 0.01f) return;
@@ -111,8 +119,11 @@ public final class SystemSearchModal {
         Render2DHelper.drawRoundedRectFloat(context, winX, winY, winW, winH, 10.0f,
                 SystemTheme.fade(0xFF000000, a * 0.55f));
 
-        float mx = (screenW - MODAL_W) * 0.5f;
-        float my = (screenH - MODAL_H) * 0.5f;
+        float mW = modalWidth(screenW);
+        float mH = modalHeight(screenH);
+        float listH = Math.max(60.0f, mH - INPUT_H - 22.0f);
+        float mx = (screenW - mW) * 0.5f;
+        float my = (screenH - mH) * 0.5f;
         float cx = screenW * 0.5f;
         float cy = screenH * 0.5f;
         float scale = currentScale();
@@ -130,20 +141,20 @@ public final class SystemSearchModal {
         pose.translate(-cx, -cy);
         try {
             if (opticume) {
-                Render2DHelper.drawGlow(context, mx, my + 2.0f, MODAL_W, MODAL_H, 11.0f,
+                Render2DHelper.drawGlow(context, mx, my + 2.0f, mW, mH, 11.0f,
                         SystemTheme.fade(0xFF000000, a * 0.65f));
-                Render2DHelper.drawGlow(context, mx, my, MODAL_W, MODAL_H, 8.0f,
+                Render2DHelper.drawGlow(context, mx, my, mW, mH, 8.0f,
                         ColorUtils.withAlpha(accent, Math.round(28.0f * a)));
-                Render2DHelper.drawRoundedRectFloat(context, mx, my, MODAL_W, MODAL_H, 10.0f,
+                Render2DHelper.drawRoundedRectFloat(context, mx, my, mW, mH, 10.0f,
                         SystemTheme.fade(SystemTheme.bg(), a * 0.94f));
-                Render2DHelper.drawRoundedOutlineFloat(context, mx, my, MODAL_W, MODAL_H, 10.0f, 1.0f,
+                Render2DHelper.drawRoundedOutlineFloat(context, mx, my, mW, mH, 10.0f, 1.0f,
                         SystemTheme.fade(ColorUtils.interpolateColor(SystemTheme.border(), accent, 0.45f), a));
             } else {
-                Render2DHelper.drawGlow(context, mx, my + 2.0f, MODAL_W, MODAL_H, 8.0f,
+                Render2DHelper.drawGlow(context, mx, my + 2.0f, mW, mH, 8.0f,
                         SystemTheme.fade(0xFF000000, a * 0.45f));
-                Render2DHelper.drawRoundedRectFloat(context, mx, my, MODAL_W, MODAL_H, 10.0f,
+                Render2DHelper.drawRoundedRectFloat(context, mx, my, mW, mH, 10.0f,
                         SystemTheme.fade(SystemTheme.bg(), a * 0.98f));
-                Render2DHelper.drawRoundedOutlineFloat(context, mx, my, MODAL_W, MODAL_H, 10.0f, 1.0f,
+                Render2DHelper.drawRoundedOutlineFloat(context, mx, my, mW, mH, 10.0f, 1.0f,
                         SystemTheme.fade(SystemTheme.border(), a));
             }
 
@@ -155,34 +166,34 @@ public final class SystemSearchModal {
             String caret = open && (System.currentTimeMillis() / 500L) % 2L == 0 ? "_" : "";
             int textCol = query.isEmpty() ? SystemTheme.mutedFg() : SystemTheme.foreground();
             Render2DHelper.drawScaledText(context,
-                    Render2DHelper.trimToWidth(query.isEmpty() ? display : display + caret, 0.90f, MODAL_W - 64.0f),
+                    Render2DHelper.trimToWidth(query.isEmpty() ? display : display + caret, 0.90f, mW - 64.0f),
                     mx + 31.0f, my + 12.0f, SystemTheme.fade(textCol, a), 0.90f, false);
 
-            Render2DHelper.drawRect(context, mx, my + INPUT_H, MODAL_W, 1.0f, SystemTheme.fade(SystemTheme.border(), a));
+            Render2DHelper.drawRect(context, mx, my + INPUT_H, mW, 1.0f, SystemTheme.fade(SystemTheme.border(), a));
 
             // Results list
             float listX = mx + 6.0f;
             float listY = my + INPUT_H + 5.0f;
-            float listW = MODAL_W - 12.0f;
+            float listW = mW - 12.0f;
             float totalH = results.size() * ROW_H;
-            maxScroll = Math.max(0.0f, totalH - LIST_H);
+            maxScroll = Math.max(0.0f, totalH - listH);
             targetScroll = SmoothScrollUtil.clampTarget(targetScroll, maxScroll);
             scroll = SmoothScrollUtil.clampTarget(scroll, maxScroll);
 
             float rowW = maxScroll > 1.0f ? listW - 5.0f : listW;
 
-            context.enableScissor(Math.round(listX), Math.round(listY), Math.round(listX + listW), Math.round(listY + LIST_H));
+            context.enableScissor(Math.round(listX), Math.round(listY), Math.round(listX + listW), Math.round(listY + listH));
             try {
                 if (results.isEmpty()) {
                     Render2DHelper.drawCenteredText(context, "No matches for \"" + query + "\"",
-                            mx + MODAL_W * 0.5f, listY + LIST_H * 0.42f, SystemTheme.fade(SystemTheme.mutedFg(), a), false);
+                            mx + mW * 0.5f, listY + listH * 0.42f, SystemTheme.fade(SystemTheme.mutedFg(), a), false);
                 } else {
                     for (int i = 0; i < results.size(); i++) {
                         float ry = listY + i * ROW_H - scroll;
-                        if (ry + ROW_H < listY || ry > listY + LIST_H) continue;
+                        if (ry + ROW_H < listY || ry > listY + listH) continue;
                         SearchResult r = results.get(i);
                         boolean hov = open && localMx >= listX && localMx <= listX + rowW
-                                && localMy >= Math.max(ry, listY) && localMy <= Math.min(ry + ROW_H, listY + LIST_H);
+                                && localMy >= Math.max(ry, listY) && localMy <= Math.min(ry + ROW_H, listY + listH);
                         boolean sel = (i == selectedIndex) || hov;
                         if (sel) {
                             Render2DHelper.drawRoundedRectFloat(context, listX, ry + 1.0f, rowW, ROW_H - 2.0f, 6.0f,
@@ -214,16 +225,16 @@ public final class SystemSearchModal {
             }
 
             if (maxScroll > 1.0f) {
-                float viewRatio = LIST_H / (LIST_H + maxScroll);
-                float thumbH = Math.max(18.0f, (LIST_H - 4.0f) * viewRatio);
-                float thumbY = listY + 2.0f + (scroll / maxScroll) * (LIST_H - 4.0f - thumbH);
+                float viewRatio = listH / (listH + maxScroll);
+                float thumbH = Math.max(18.0f, (listH - 4.0f) * viewRatio);
+                float thumbY = listY + 2.0f + (scroll / maxScroll) * (listH - 4.0f - thumbH);
                 Render2DHelper.drawRoundedRectFloat(context, listX + listW - 3.0f, thumbY, 2.2f, thumbH, 1.1f,
                         SystemTheme.fade(SystemTheme.border(), a));
             }
 
             // Bottom hint bar
             Render2DHelper.drawScaledText(context, "↑↓ Navigate   •   Enter Jump   •   Esc Close",
-                    mx + 12.0f, my + MODAL_H - 12.0f, SystemTheme.fade(SystemTheme.mutedFg(), a * 0.85f), 0.70f, false);
+                    mx + 12.0f, my + mH - 12.0f, SystemTheme.fade(SystemTheme.mutedFg(), a * 0.85f), 0.70f, false);
         } finally {
             pose.popMatrix();
         }
@@ -233,16 +244,19 @@ public final class SystemSearchModal {
         if (!open) return false;
         double mx = toModalX(screenMx, screenW);
         double my = toModalY(screenMy, screenH);
-        float modX = (screenW - MODAL_W) * 0.5f;
-        float modY = (screenH - MODAL_H) * 0.5f;
-        if (mx < modX || mx > modX + MODAL_W || my < modY || my > modY + MODAL_H) {
+        float mW = modalWidth(screenW);
+        float mH = modalHeight(screenH);
+        float listH = Math.max(60.0f, mH - INPUT_H - 22.0f);
+        float modX = (screenW - mW) * 0.5f;
+        float modY = (screenH - mH) * 0.5f;
+        if (mx < modX || mx > modX + mW || my < modY || my > modY + mH) {
             close();
             return true;
         }
         float listX = modX + 6.0f;
         float listY = modY + INPUT_H + 5.0f;
-        float listW = MODAL_W - 12.0f;
-        if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + LIST_H) {
+        float listW = mW - 12.0f;
+        if (mx >= listX && mx <= listX + listW && my >= listY && my <= listY + listH) {
             int idx = (int) ((my - listY + scroll) / ROW_H);
             if (idx >= 0 && idx < results.size()) {
                 selectedIndex = idx;

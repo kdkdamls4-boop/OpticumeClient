@@ -108,7 +108,18 @@ public class HudManager {
             if (!dragging) {
                 this.x = extX;
                 this.y = extY;
+                if (!"TabList".equals(this.name)) {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc != null && mc.getWindow() != null) {
+                        clampDisplayToViewport(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+                    }
+                }
             }
+        }
+
+        public void clampDisplayToViewport(float screenW, float screenH) {
+            this.x = clampCoordForViewport(this.x, getScaledWidth(), screenW);
+            this.y = clampCoordForViewport(this.y, getScaledHeight(), screenH);
         }
 
         public void setBounds(float width, float height) {
@@ -307,6 +318,43 @@ public class HudManager {
         ConfigManager.getInstance().saveHudChangeQuietly();
     }
 
+    /** Arranges all enabled HUD widgets cleanly in left/right columns with 8px gaps without overlaps. */
+    public void smartArrangeLayouts() {
+        Minecraft mc = Minecraft.getInstance();
+        float screenW = mc != null && mc.getWindow() != null ? mc.getWindow().getGuiScaledWidth() : 960.0f;
+        float screenH = mc != null && mc.getWindow() != null ? mc.getWindow().getGuiScaledHeight() : 540.0f;
+        float gap = HudSnapEngine.NEIGHBOR_GAP;
+        float leftY = 8.0f;
+        float rightY = 8.0f;
+        for (DraggableWidget w : widgets) {
+            if (!w.isEnabled() || "TabList".equals(w.getName())) continue;
+            float ww = Math.max(24.0f, w.getScaledWidth());
+            float wh = Math.max(16.0f, w.getScaledHeight());
+            if ("DynamicIsland".equals(w.getName()) || "Watermark".equals(w.getName())) {
+                w.setPosition(Math.max(2.0f, (screenW - ww) * 0.5f), "DynamicIsland".equals(w.getName()) ? 8.0f : 44.0f);
+                continue;
+            }
+            if (leftY + wh <= screenH - 28.0f) {
+                w.setPosition(8.0f, leftY);
+                leftY += wh + gap;
+            } else {
+                float rx = Math.max(8.0f, screenW - ww - 8.0f);
+                float ry = Math.min(rightY, Math.max(8.0f, screenH - wh - 8.0f));
+                w.setPosition(rx, ry);
+                rightY += wh + gap;
+            }
+        }
+        guideStates.clear();
+        editorOverlay.close();
+        ConfigManager.getInstance().saveHudChangeQuietly();
+    }
+
+    /** Non-destructive viewport bounds clamp used at render time without mutating saved coordinates. */
+    public static float clampCoordForViewport(float pos, float size, float screenSize) {
+        float max = Math.max(2.0f, screenSize - size - 2.0f);
+        return net.minecraft.util.Mth.clamp(pos, 2.0f, max);
+    }
+
     public boolean isEditMode() {
         return editMode;
     }
@@ -327,16 +375,11 @@ public class HudManager {
         float screenW = mc.getWindow().getGuiScaledWidth();
         float screenH = mc.getWindow().getGuiScaledHeight();
 
-        // Viewport bounds clamping
+        // Non-destructive viewport bounds check (never mutates saved posX/posY on temporary window resize)
+        // Clamping only occurs permanently when the user explicitly drags a widget.
         for (DraggableWidget w : widgets) {
             if (!w.isDragging() && !"TabList".equals(w.getName())) {
-                float maxX = Math.max(2.0f, screenW - w.getScaledWidth() - 2.0f);
-                float maxY = Math.max(2.0f, screenH - w.getScaledHeight() - 2.0f);
-                float curX = net.minecraft.util.Mth.clamp(w.getX(), 2.0f, maxX);
-                float curY = net.minecraft.util.Mth.clamp(w.getY(), 2.0f, maxY);
-                if (Math.abs(curX - w.getX()) > 0.1f || Math.abs(curY - w.getY()) > 0.1f) {
-                    w.setPosition(curX, curY);
-                }
+                w.clampDisplayToViewport(screenW, screenH);
             }
         }
 

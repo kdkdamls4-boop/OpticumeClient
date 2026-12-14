@@ -22,7 +22,7 @@ import java.util.List;
  */
 public class PotionHud extends Module {
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 8.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 412.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 366.0, 0.0, 1080.0, 1.0);
 
     private final HudManager.DraggableWidget dragWidget;
 
@@ -86,9 +86,9 @@ public class PotionHud extends Module {
     public void onRender2D(GuiGraphicsExtractor context, float tickDelta) {
         if (!isEnabled() || mc.player == null) return;
 
-        boolean inChat = mc.gui.screen() instanceof ChatScreen;
+        boolean inEdit = HudManager.getInstance().isEditMode();
         boolean hasRealEffects = !cachedPotionLines.isEmpty();
-        if (!hasRealEffects && !inChat) {
+        if (!hasRealEffects && !inEdit) {
             return;
         }
 

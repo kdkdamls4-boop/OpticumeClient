@@ -142,7 +142,7 @@ public class BetterTabModule extends Module {
         boolean tabActive = tabCapturedThisFrame;
         tabCapturedThisFrame = false;
 
-        boolean inChat = mc.gui != null && mc.gui.screen() instanceof ChatScreen;
+        boolean inChat = dev.opticumeclient.client.hud.HudManager.getInstance().isEditMode();
         float target = (tabActive || inChat) ? 1.0f : 0.0f;
 
         long now = System.nanoTime();

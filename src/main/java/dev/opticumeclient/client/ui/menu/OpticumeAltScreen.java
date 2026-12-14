@@ -172,9 +172,12 @@ public class OpticumeAltScreen extends Screen {
 
         // Header in Welcome!'s signature EternalHeaven script font + glass pills
         float pad = 14.0f;
-        OpticumeButtonStyle.drawScriptTitle(context, "AltManager", panelX + pad, panelY + 8.5f, 21.5f, reveal, openAgeSec, true);
+        boolean compact = panelW < 340.0f;
+        float titleSize = compact ? 15.5f : 21.5f;
+        OpticumeButtonStyle.drawScriptTitle(context, compact ? "Alts" : "AltManager",
+                panelX + pad, panelY + (compact ? 11.0f : 8.5f), titleSize, reveal, openAgeSec, true);
 
-        float backW = 54.0f;
+        float backW = compact ? 42.0f : 54.0f;
         float backH = 20.0f;
         float backX = panelX + panelW - pad - backW;
         float backY = panelY + 11.0f;
@@ -184,20 +187,20 @@ public class OpticumeAltScreen extends Screen {
         OpticumeButtonStyle.drawUiCenteredText(context, "Back", backX + backW * 0.5f, backY + 6.5f, 7.2f,
                 ColorUtils.withAlpha(0xFFFFFFFF, Math.round(240 * reveal)), true);
 
-        float proxyW = 56.0f;
-        float proxyX = backX - proxyW - 6.0f;
+        float proxyW = compact ? 44.0f : 56.0f;
+        float proxyX = backX - proxyW - (compact ? 4.0f : 6.0f);
         boolean proxyOn = ProxyManager.getInstance().isEnabled();
         OpticumeButtonStyle.renderGlassButton(context, "alt_proxy", proxyX, backY, proxyW, backH,
                 true, proxyOn, isInside(mouseX, mouseY, proxyX, backY, proxyW, backH), 0xFF4ADE80, reveal);
         OpticumeButtonStyle.drawUiCenteredText(context, proxyOn ? "Proxy*" : "Proxy", proxyX + proxyW * 0.5f, backY + 6.5f, 7.2f,
                 ColorUtils.withAlpha(proxyOn ? 0xFF86EFAC : 0xFFFFFFFF, Math.round(240 * reveal)), true);
 
-        float msW = 66.0f;
-        float msX = proxyX - msW - 6.0f;
+        float msW = compact ? 50.0f : 66.0f;
+        float msX = proxyX - msW - (compact ? 4.0f : 6.0f);
         boolean msBusy = MicrosoftOAuthService.getInstance().isRunning();
         OpticumeButtonStyle.renderGlassButton(context, "alt_ms", msX, backY, msW, backH,
                 true, msBusy, isInside(mouseX, mouseY, msX, backY, msW, backH), 0xFF38BDF8, reveal);
-        OpticumeButtonStyle.drawUiCenteredText(context, msBusy ? "Auth..." : "MS Login", msX + msW * 0.5f, backY + 6.5f, 7.2f,
+        OpticumeButtonStyle.drawUiCenteredText(context, msBusy ? "Auth..." : (compact ? "MS" : "MS Login"), msX + msW * 0.5f, backY + 6.5f, 7.2f,
                 ColorUtils.withAlpha(msBusy ? 0xFFFACC15 : 0xFFBAE6FD, Math.round(245 * reveal)), true);
 
         // Active account card (MainMenu frosted glass)
@@ -242,7 +245,11 @@ public class OpticumeAltScreen extends Screen {
         int inputTextColor = inputName.isEmpty() && !inputFocused
                 ? ColorUtils.withAlpha(0xFFE2E8F0, Math.round(175 * reveal))
                 : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal));
-        OpticumeButtonStyle.drawUiText(context, displayInput + caret, panelX + pad + 8.0f, rowY + 8.2f, 7.2f, inputTextColor, true);
+        String rawInput = displayInput + caret;
+        String shownInput = (inputName.isEmpty() && !inputFocused)
+                ? OpticumeButtonStyle.trimUiText(rawInput, inputW - 16.0f, 7.2f)
+                : OpticumeButtonStyle.tailScrollUiText(rawInput, inputW - 16.0f, 7.2f);
+        OpticumeButtonStyle.drawUiText(context, shownInput, panelX + pad + 8.0f, rowY + 8.2f, 7.2f, inputTextColor, true);
 
         float loginX = panelX + pad + inputW + gap;
         boolean loginHov = isInside(mouseX, mouseY, loginX, rowY, loginW, rowH);
@@ -300,11 +307,16 @@ public class OpticumeAltScreen extends Screen {
 
                     UUID accUuid = UUIDUtil.createOfflinePlayerUUID(entry.name);
                     Render2DHelper.drawPlayerHeadByUuid(context, accUuid, Math.round(panelX + pad + 6), Math.round(iy + 5), 18, reveal);
-                    OpticumeButtonStyle.drawUiText(context, entry.name, panelX + pad + 30.0f, iy + 5.8f, 7.6f,
+                    float textLeft = panelX + pad + 30.0f;
+                    float textMaxW = Math.max(24.0f, (panelX + pad + innerW - 72.0f) - textLeft);
+                    String msaSuffix = entry.msa ? " [MSA]" : "";
+                    float msaReserve = entry.msa ? OpticumeButtonStyle.getUiTextWidth(msaSuffix, 6.4f) + 4.0f : 0.0f;
+                    String shownEntryName = OpticumeButtonStyle.trimUiText(entry.name, Math.max(18.0f, textMaxW - msaReserve), 7.6f);
+                    OpticumeButtonStyle.drawUiText(context, shownEntryName, textLeft, iy + 5.8f, 7.6f,
                             ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
                     if (entry.msa) {
-                        float nw = OpticumeButtonStyle.getUiTextWidth(entry.name, 7.6f);
-                        OpticumeButtonStyle.drawUiText(context, "[MSA]", panelX + pad + 34.0f + nw, iy + 6.4f, 6.4f,
+                        float nw = OpticumeButtonStyle.getUiTextWidth(shownEntryName, 7.6f);
+                        OpticumeButtonStyle.drawUiText(context, "[MSA]", textLeft + nw + 4.0f, iy + 6.4f, 6.4f,
                                 ColorUtils.withAlpha(0xFF7DD3FC, Math.round(240 * reveal)), true);
                     }
 
@@ -312,8 +324,8 @@ public class OpticumeAltScreen extends Screen {
                     String subText = (ban != null)
                             ? ("BANNED" + (!ban.server().isBlank() ? " · " + ban.server() : ""))
                             : ((activeAcc ? "Active · " : "") + entry.date);
-                    OpticumeButtonStyle.drawUiText(context, subText,
-                            panelX + pad + 30.0f, iy + 16.5f, 6.0f,
+                    OpticumeButtonStyle.drawUiText(context, OpticumeButtonStyle.trimUiText(subText, textMaxW, 6.0f),
+                            textLeft, iy + 16.5f, 6.0f,
                             ColorUtils.withAlpha(ban != null ? 0xFFFCA5A5 : 0xFFE2E8F0, Math.round((ban != null ? 235 : 195) * reveal)), true);
 
                     // Ban toggle, Favorite star & Delete buttons
@@ -343,6 +355,7 @@ public class OpticumeAltScreen extends Screen {
         } finally {
             context.disableScissor();
         }
+        OpticumeButtonStyle.drawGlassScrollThumb(context, panelX + panelW - pad + 2.0f, listY, listH, scroll, maxScroll, reveal);
 
         if (hasDeviceBanner) {
             float bannerY = listY + listH + 4.0f;
@@ -383,7 +396,8 @@ public class OpticumeAltScreen extends Screen {
         float innerW = panelW - pad * 2.0f;
 
         // Back, Proxy & MS Login buttons
-        float backW = 54.0f;
+        boolean compact = panelW < 340.0f;
+        float backW = compact ? 42.0f : 54.0f;
         float backH = 20.0f;
         float backX = panelX + panelW - pad - backW;
         float backY = panelY + 11.0f;
@@ -392,8 +406,8 @@ public class OpticumeAltScreen extends Screen {
             onClose();
             return true;
         }
-        float proxyW = 56.0f;
-        float proxyX = backX - proxyW - 6.0f;
+        float proxyW = compact ? 44.0f : 56.0f;
+        float proxyX = backX - proxyW - (compact ? 4.0f : 6.0f);
         if (isInside(mx, my, proxyX, backY, proxyW, backH)) {
             playClick();
             if (minecraft != null && minecraft.gui != null) {
@@ -401,8 +415,8 @@ public class OpticumeAltScreen extends Screen {
             }
             return true;
         }
-        float msW = 66.0f;
-        float msX = proxyX - msW - 6.0f;
+        float msW = compact ? 50.0f : 66.0f;
+        float msX = proxyX - msW - (compact ? 4.0f : 6.0f);
         if (isInside(mx, my, msX, backY, msW, backH)) {
             playClick();
             startMsaAuthFlow(null, null);

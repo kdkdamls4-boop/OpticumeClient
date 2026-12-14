@@ -17,7 +17,7 @@ public class BpsGraphHud extends Module {
     private static final int BPS_SAMPLES = 44;
 
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 8.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 228.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 190.0, 0.0, 1080.0, 1.0);
 
     private final HudManager.DraggableWidget dragWidget;
     private final float[] bpsHistory = new float[BPS_SAMPLES];
@@ -93,7 +93,7 @@ public class BpsGraphHud extends Module {
             HudPanelRenderer.drawSurface(context, "BPS Graph", x, y, w, h, 6.0f, 220, 38);
 
             Render2DHelper.drawTexture(context, TextureAssets.SPEED_ICON, x + 6.0f, y + 4.5f, 10.0f, 10.0f, c1);
-            Render2DHelper.drawScaledText(context, "Speed", x + 19.0f, y + 5.5f, 0xFFFFFFFF, 0.76f, true);
+            Render2DHelper.drawScaledText(context, "Speed", x + 19.0f, y + 5.5f, HudPanelRenderer.hudTextColor(1.0f), 0.76f, false);
             Render2DHelper.drawScaledText(context, cachedBpsStr, x + w - cachedBpsW - 6.0f, y + 5.5f, c2, 0.74f, true);
 
             float graphX = x + 6.0f;

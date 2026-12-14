@@ -185,7 +185,9 @@ final class CardSettingRenderer {
             float trackY = sy + 14.5f;
             float trackH = 2.6f;
             boolean hov = SystemModuleCard.isInside(mouseX, mouseY, sx - 2.0f, trackY - 5.0f, sw + 4.0f, 12.0f);
-            int trackBg = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFFFFFFF, accent, 0.14f), Math.round(24 * alpha));
+            int trackBase = SystemTheme.isDark() ? 0xFFFFFFFF : 0xFF0A0A0A;
+            int trackBg = ColorUtils.withAlpha(ColorUtils.interpolateColor(trackBase, accent, 0.14f),
+                    Math.round((SystemTheme.isDark() ? 24 : 32) * alpha));
             Render2DHelper.drawRoundedRectFloat(context, sx, trackY, sw, trackH, trackH * 0.5f, trackBg);
             float fillW = Math.max(0.0f, sw * vis);
             if (fillW > 0.8f) {
@@ -194,7 +196,10 @@ final class CardSettingRenderer {
             }
             float knobR = hov ? 3.5f : 2.9f;
             float kx = Mth.clamp(sx + fillW, sx + knobR, sx + sw - knobR);
-            Render2DHelper.drawCircle(context, kx, trackY + trackH * 0.5f, knobR,
+            float ky = trackY + trackH * 0.5f;
+            Render2DHelper.drawCircle(context, kx, ky, knobR + 0.8f,
+                    SystemTheme.fade(SystemTheme.sliderKnobBorder(), alpha));
+            Render2DHelper.drawCircle(context, kx, ky, knobR,
                     ColorUtils.rgba(255, 255, 255, Math.round(255.0f * alpha)));
             return;
         }
@@ -331,7 +336,7 @@ final class CardSettingRenderer {
             Render2DHelper.drawRoundedRectFloat(context, bx, sy + 1.0f, bw, bh, 4.5f,
                     ColorUtils.withAlphaFactor(fill, alpha));
             Render2DHelper.drawCenteredText(context, "Run", bx + bw * 0.5f, sy + 5.0f,
-                    ColorUtils.rgba(255, 255, 255, Math.round(255.0f * alpha)), false);
+                    SystemTheme.fade(SystemTheme.contrastOn(fill), alpha), false);
             return;
         }
 
@@ -472,9 +477,11 @@ final class CardSettingRenderer {
         float cellW = sw / cols;
         float totalH = rows * SEG_CELL_H;
 
+        int containerBase = SystemTheme.isDark() ? 0xFFFFFFFF : 0xFF0A0A0A;
         int containerCol = isMode
                 ? ColorUtils.withAlpha(accent, Math.round(30.0f * alpha))
-                : ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFFFFFFF, accent, 0.14f), Math.round(16.0f * alpha));
+                : ColorUtils.withAlpha(ColorUtils.interpolateColor(containerBase, accent, 0.14f),
+                        Math.round((SystemTheme.isDark() ? 16.0f : 22.0f) * alpha));
         Render2DHelper.drawRoundedRectFloat(context, sx, gridTopY, sw, totalH, 5.0f, containerCol);
 
         float[] anims = segCellAnims.get(setting);

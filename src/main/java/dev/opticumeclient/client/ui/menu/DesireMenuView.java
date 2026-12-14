@@ -404,7 +404,7 @@ final class DesireMenuView {
             if (isSide) {
                 float lblX = iconX + iconSize + 8.0f * u;
                 float lblY = y + (h - lblSize) * 0.5f;
-                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, false);
+                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, true);
 
                 String hint = i == 0 ? host.getWorldsHint() : (i == 1 ? host.getServersHint() : "");
                 float rightPad = 10.0f * u;
@@ -422,7 +422,7 @@ final class DesireMenuView {
                 float lblW = MenuSpring.optWidthMenu(MenuLayoutCalculator.BUTTON_TITLES[i], lblSize);
                 float lblX = curX + (curW - lblW) * 0.5f;
                 float lblY = y + (h - lblSize) * 0.5f;
-                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, false);
+                MenuSpring.drawMenuText(context, MenuLayoutCalculator.BUTTON_TITLES[i], lblX, lblY, lblSize, lblCol, true);
             }
 
             pose.popMatrix();
@@ -492,7 +492,7 @@ final class DesireMenuView {
         float lw = MenuSpring.optWidthMenu(label, lblSize);
         float lx = tx + thumb + (x + sw - tx - thumb - lw) * 0.5f - 1.0f * k;
         int lblCol = MenuSpring.fadeColor(MenuSpring.mixColor(LABEL_IDLE, 0xFFFFFFFF, hv), alpha);
-        MenuSpring.drawMenuText(context, label, lx, y + (sh - lblSize) * 0.5f, lblSize, lblCol, false);
+        MenuSpring.drawMenuText(context, label, lx, y + (sh - lblSize) * 0.5f, lblSize, lblCol, true);
     }
 
     private void drawSplitLeftDock(GuiGraphicsExtractor context, MenuLayoutCalculator layout, float mx, float my, float alpha) {
@@ -507,7 +507,8 @@ final class DesireMenuView {
         Render2DHelper.drawPlayerHeadByUuid(context, uuid, Math.round(layout.dockX + 8.0f * u), Math.round(layout.dockAltY + (layout.dockAltH - headSz) * 0.5f), headSz, alpha);
         OpticumeButtonStyle.drawUiText(context, "ACTIVE ACCOUNT", layout.dockX + 12.0f * u + headSz, layout.dockAltY + 8.0f * u, 5.0f * u,
                 ColorUtils.withAlpha(accent, Math.round(230.0f * alpha)), false);
-        OpticumeButtonStyle.drawUiText(context, playerName, layout.dockX + 12.0f * u + headSz, layout.dockAltY + 18.0f * u, 7.2f * u,
+        String trimmedName = OpticumeButtonStyle.trimUiText(playerName, Math.max(24.0f, layout.dockW - (18.0f * u + headSz)), 7.2f * u);
+        OpticumeButtonStyle.drawUiText(context, trimmedName, layout.dockX + 12.0f * u + headSz, layout.dockAltY + 18.0f * u, 7.2f * u,
                 ColorUtils.rgba(255, 255, 255, Math.round(248.0f * alpha)), true);
 
         boolean galHov = !host.isGalleryOpen() && MenuSpring.isInside(mx, my, layout.dockX, layout.dockGalY, layout.dockW, layout.dockGalH);
@@ -562,7 +563,8 @@ final class DesireMenuView {
         int headSz = Math.max(10, Math.round(13.0f * u));
         Render2DHelper.drawPlayerHeadByUuid(context, uuid,
                 Math.round(layout.profilePillX + 4.5f * u), Math.round(layout.profilePillY + (layout.profilePillH - headSz) * 0.5f), headSz, alpha);
-        OpticumeButtonStyle.drawUiText(context, playerName, layout.profilePillX + 8.5f * u + headSz,
+        String trimmedName = OpticumeButtonStyle.trimUiText(playerName, Math.max(20.0f, layout.profilePillW - (14.0f * u + headSz)), 6.8f * u);
+        OpticumeButtonStyle.drawUiText(context, trimmedName, layout.profilePillX + 8.5f * u + headSz,
                 layout.profilePillY + (layout.profilePillH - 6.8f * u) * 0.5f, 6.8f * u, ColorUtils.rgba(255, 255, 255, Math.round(240.0f * alpha)), true);
     }
 

@@ -158,8 +158,9 @@ void main() {
 
     float starsNear = starLayer(sphere, 230.0, 0.965, vec2(7.0, 13.0), time);
     float starsFar = starLayer(sphere, 430.0, 0.982, vec2(31.0, 5.0), time * 0.73);
-    float starVisibility = 1.0 - weather;
-    sky += vec3(0.63, 0.72, 0.94) * starsFar * 0.36 * starVisibility;
+    float fastStarAtten = (uRadius.z > 0.01 && uRadius.z < 0.75) ? 0.52 : 1.0;
+    float starVisibility = (1.0 - weather) * fastStarAtten;
+    sky += vec3(0.63, 0.72, 0.94) * starsFar * 0.36 * starVisibility * fastStarAtten;
     sky += vec3(0.82, 0.88, 1.00) * starsNear * 0.62 * starVisibility;
 
     vec3 themePrimary = mix(vec3(0.24, 0.40, 1.0), uColor, uThemeMix);

@@ -24,14 +24,22 @@ void main() {
     vec2 halfSize = size * 0.5;
     float radius = clamp(rectParams.z, 0.0, min(halfSize.x, halfSize.y));
 
-    // 4x4 screen-footprint Gaussian supersampling eliminates subpixel shimmer during parallax/scroll
+    // 4x4 screen-footprint Gaussian supersampling eliminates subpixel shimmer during parallax/scroll,
+    // while 1:1 unscaled icons take a single fast sample.
     vec2 dx = dFdx(texUv);
     vec2 dy = dFdy(texUv);
-    vec4 r0 = sampleRow(texUv, dx, -dy * 0.675);
-    vec4 r1 = sampleRow(texUv, dx, -dy * 0.225);
-    vec4 r2 = sampleRow(texUv, dx,  dy * 0.225);
-    vec4 r3 = sampleRow(texUv, dx,  dy * 0.675);
-    vec4 texSample = ((r0 + r3) * 0.15 + (r1 + r2) * 0.35) * vertColor;
+    vec2 texSize = max(vec2(textureSize(Sampler0, 0)), vec2(1.0));
+    float footprint = max(length(dx * texSize), length(dy * texSize));
+    vec4 texSample;
+    if (footprint <= 1.05) {
+        texSample = texture(Sampler0, clamp(texUv, vec2(0.0002), vec2(0.9998))) * vertColor;
+    } else {
+        vec4 r0 = sampleRow(texUv, dx, -dy * 0.675);
+        vec4 r1 = sampleRow(texUv, dx, -dy * 0.225);
+        vec4 r2 = sampleRow(texUv, dx,  dy * 0.225);
+        vec4 r3 = sampleRow(texUv, dx,  dy * 0.675);
+        texSample = ((r0 + r3) * 0.15 + (r1 + r2) * 0.35) * vertColor;
+    }
 
     float mask = 1.0;
     if (radius > 0.001) {

@@ -96,7 +96,7 @@ public class ProfilerHud extends Module {
                 int barCol = ms < 0.25 ? 0xFF4ADE80 : (ms < 0.80 ? 0xFFFBBF24 : 0xFFFF5252);
 
                 Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(s.moduleName, 0.70f, w - 58.0f),
-                        x + 7.0f, curY + 2.0f, 0xFFF1F5F9, 0.70f, false);
+                        x + 7.0f, curY + 2.0f, HudPanelRenderer.hudTextColor(1.0f), 0.70f, false);
                 String msStr = String.format(Locale.US, "%.2fms", ms);
                 float mw = Render2DHelper.getTextWidth(msStr, 0.65f);
                 Render2DHelper.drawScaledText(context, msStr, x + w - mw - 6.0f, curY + 2.2f, barCol, 0.65f, true);

@@ -41,6 +41,7 @@ public class BetterInventoryModule extends Module {
     private WeakReference<AbstractContainerScreen<?>> lastScreenRef = null;
     private float openProgress = 1.0f;
     private long lastRenderNs = 0L;
+    private boolean posePushed = false;
 
     public BetterInventoryModule() {
         super("BetterInventory", "Плавное открытие инвентаря, проценты прочности, подсветка слота и подсказка апгрейда брони", Category.VISUALS);
@@ -75,6 +76,10 @@ public class BetterInventoryModule extends Module {
 
     public void onScreenRenderPre(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                   int leftPos, int topPos, int imageWidth, int imageHeight) {
+        if (posePushed && graphics != null) {
+            graphics.pose().popMatrix();
+            posePushed = false;
+        }
         if (!isEnabled() || graphics == null) return;
         AbstractContainerScreen<?> prev = lastScreenRef != null ? lastScreenRef.get() : null;
         long nowNs = System.nanoTime();
@@ -91,18 +96,32 @@ public class BetterInventoryModule extends Module {
             openProgress = 1.0f;
         }
 
+        if (openAnimation.isEnabled() && openProgress < 0.995f) {
+            float cx = leftPos + imageWidth * 0.5f;
+            float cy = topPos + imageHeight * 0.5f;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(cx, cy);
+            graphics.pose().scale(openProgress, openProgress);
+            graphics.pose().translate(-cx, -cy);
+            posePushed = true;
+        }
+
         if (glassBackdrop.isEnabled()) {
             int accent = ThemeManager.getInstance().getAccentColor(0);
             float pad = 4.0f * openProgress;
             Render2DHelper.drawGlow(graphics, leftPos - pad, topPos - pad, imageWidth + pad * 2.0f, imageHeight + pad * 2.0f,
-                    8.0f, ColorUtils.withAlpha(accent, 52));
-            Render2DHelper.drawRoundedOutline(graphics, leftPos - 1.5f, topPos - 1.5f, imageWidth + 3.0f, imageHeight + 3.0f,
-                    6.0f, 1.0f, ColorUtils.withAlpha(accent, 145));
+                    8.0f, ColorUtils.withAlpha(accent, Math.round(52.0f * openProgress)));
+            Render2DHelper.drawRoundedOutlineFloat(graphics, leftPos - 1.5f, topPos - 1.5f, imageWidth + 3.0f, imageHeight + 3.0f,
+                    6.0f, 1.0f, ColorUtils.withAlpha(accent, Math.round(145.0f * openProgress)));
         }
     }
 
     public void onScreenRenderPost(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                    Slot hoveredSlot, int leftPos, int topPos) {
+        if (posePushed && graphics != null) {
+            graphics.pose().popMatrix();
+            posePushed = false;
+        }
         if (!isEnabled() || graphics == null || screen == null || mc.player == null) return;
 
         int accent = ThemeManager.getInstance().getAccentColor(0);

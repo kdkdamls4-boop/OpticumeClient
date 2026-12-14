@@ -137,6 +137,9 @@ public class Render2DHelper {
             context.fill(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h), colorLeft);
             return;
         }
+        if (RoundedRectRenderState.submitGradient(context, x, y, w, h, 0.0f, colorLeft, colorLeft, colorRight, colorRight)) {
+            return;
+        }
         int steps = Math.max(1, Math.min(12, (int) (w / 6.0f)));
         float stepW = w / steps;
         int iy1 = Math.round(y);
@@ -605,7 +608,7 @@ public class Render2DHelper {
         drawPlayerHeadByUuid(context, uuid, x, y, size, alpha);
         drawRoundedCornerCutout(context, x, y, size, size, radius, maskBgColor);
         if (((borderColor >>> 24) & 0xFF) > 0) {
-            drawRoundedOutline(context, x, y, size, size, radius, 1.0f, borderColor);
+            drawRoundedOutlineFloat(context, x, y, size, size, radius, 1.0f, borderColor);
         }
     }
 

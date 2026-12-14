@@ -16,8 +16,8 @@ import net.minecraft.world.item.Items;
  * Draggable inventory counter for Totems, Golden Apples, and Ender Pearls.
  */
 public class TotemCounterHud extends Module {
-    private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 380.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 435.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 156.0, 0.0, 1920.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 8.0, 0.0, 1080.0, 1.0);
     private final HudManager.DraggableWidget dragWidget;
 
     private int cachedTotems = 0;

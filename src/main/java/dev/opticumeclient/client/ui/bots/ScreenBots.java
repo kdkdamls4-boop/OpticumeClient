@@ -120,8 +120,21 @@ public class ScreenBots extends Screen {
         renderWindow(context, mouseX, mouseY);
 
         for (ItemDraw item : items) {
-            context.item(item.stack(), item.x(), item.y());
-            context.itemDecorations(font, item.stack(), item.x(), item.y());
+            if (item.slotSize() > 0.0f && item.slotSize() < 15.5f) {
+                float sc = item.slotSize() / 16.0f;
+                context.pose().pushMatrix();
+                context.pose().translate(item.x(), item.y());
+                context.pose().scale(sc, sc);
+                try {
+                    context.item(item.stack(), 0, 0);
+                    context.itemDecorations(font, item.stack(), 0, 0);
+                } finally {
+                    context.pose().popMatrix();
+                }
+            } else {
+                context.item(item.stack(), item.x(), item.y());
+                context.itemDecorations(font, item.stack(), item.x(), item.y());
+            }
         }
     }
 
@@ -211,8 +224,10 @@ public class ScreenBots extends Screen {
         float scale = h >= 18f ? 0.74f : 0.68f;
         String shown = Render2DHelper.trimToWidth(label, scale, w - 6f);
         float tw = Render2DHelper.getTextWidth(shown, scale);
+        int labelCol = !enabled ? SystemTheme.mutedFg()
+                : (fill != 0 ? SystemTheme.contrastOn(bg) : SystemTheme.foreground());
         Render2DHelper.drawScaledText(context, shown, x + (w - tw) * 0.5f, y + (h - 7f) * 0.5f,
-                enabled ? SystemTheme.foreground() : SystemTheme.mutedFg(), scale, false);
+                labelCol, scale, false);
         if (enabled) hit(x, y, w, h, action);
     }
 
@@ -230,7 +245,11 @@ public class ScreenBots extends Screen {
     }
 
     void queueItemDraw(ItemStack stack, int x, int y) {
-        items.add(new ItemDraw(stack, x, y));
+        queueItemDraw(stack, x, y, 16.0f);
+    }
+
+    void queueItemDraw(ItemStack stack, int x, int y, float slotSize) {
+        items.add(new ItemDraw(stack, x, y, slotSize));
     }
 
     void setClipBounds(float top, float bottom) {
@@ -495,7 +514,7 @@ public class ScreenBots extends Screen {
     private record Hit(float x, float y, float w, float h, Runnable action) {
     }
 
-    private record ItemDraw(ItemStack stack, int x, int y) {
+    private record ItemDraw(ItemStack stack, int x, int y, float slotSize) {
     }
 
     enum InlineMode {

@@ -268,13 +268,13 @@ public class DynamicIslandHud extends Module {
                 }
 
                 HudPanelRenderer.drawHudText(context, semiboldFont, musicTitle, tx, drawY + 4.8f, 6.9f,
-                        ColorUtils.withAlpha(0xFFF3F5FC, Math.round(250 * idleAlpha)));
+                        HudPanelRenderer.hudTextColor(idleAlpha));
 
                 float subY = drawY + 13.8f;
                 if (lyric != null) {
                     float subW = HudPanelRenderer.measureHud(mediumFont, musicSub, 6.1f);
                     HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
-                            ColorUtils.withAlpha(0xFF94A3B8, Math.round(215 * idleAlpha)));
+                            HudPanelRenderer.hudMutedColor(idleAlpha));
                     int scL = Math.max(Math.round(drawX + 3.0f), Math.round(tx));
                     int scR = Math.min(Math.round(drawX + curW - 3.0f), Math.round(tx + subW * lyric.progress()));
                     if (scR > scL) {
@@ -353,7 +353,7 @@ public class DynamicIslandHud extends Module {
                 HudPanelRenderer.drawHudText(context, mediumFont, title, tx, drawY + 5.2f, 6.2f,
                         ColorUtils.withAlpha(badgeCol, Math.round(235 * alertAlpha)));
                 HudPanelRenderer.drawHudText(context, semiboldFont, descName, tx, drawY + 13.8f, 7.6f,
-                        ColorUtils.withAlpha(0xFFF3F5FC, Math.round(250 * alertAlpha)));
+                        HudPanelRenderer.hudTextColor(alertAlpha));
 
                 if (!statusTag.isEmpty()) {
                     float nameW = HudPanelRenderer.measureHud(semiboldFont, descName, 7.6f);

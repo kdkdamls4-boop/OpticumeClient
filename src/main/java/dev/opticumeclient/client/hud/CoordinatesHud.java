@@ -18,7 +18,7 @@ import java.util.Locale;
  */
 public class CoordinatesHud extends Module {
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 8.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 470.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 426.0, 0.0, 1080.0, 1.0);
     private final HudManager.DraggableWidget dragWidget;
 
     public CoordinatesHud() {
@@ -70,7 +70,7 @@ public class CoordinatesHud extends Module {
             HudPanelRenderer.drawSurface(context, "Coordinates", x, y, w, h, 5.5f, 218, 36);
             Render2DHelper.drawTexture(context, TextureAssets.COORDS_ICON, x + 6.0f, y + 4.5f, 10.5f, 10.5f, c2);
             Render2DHelper.drawScaledText(context, text, x + 20.0f, y + 6.2f,
-                    ColorUtils.interpolateColor(0xFFFFFFFF, c1, 0.2f), scale, true);
+                    ColorUtils.interpolateColor(HudPanelRenderer.hudTextColor(1.0f), c1, 0.2f), scale, false);
         } finally {
             HudPanelRenderer.endWidget();
         }

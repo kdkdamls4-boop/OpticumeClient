@@ -27,7 +27,7 @@ void main() {
         return;
     }
 
-    float clipDepth = wave_params.z > 0.5 ? rawDepth : rawDepth * 2.0 - 1.0;
+    float clipDepth = reverseZ ? rawDepth : rawDepth * 2.0 - 1.0;
     vec4 wp = inv_mvp * vec4(texCoord * 2.0 - 1.0, clipDepth, 1.0);
     if (abs(wp.w) < 1e-6) {
         fragColor = texture(SceneSampler, texCoord);

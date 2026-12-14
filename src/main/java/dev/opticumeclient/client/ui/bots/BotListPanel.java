@@ -44,7 +44,8 @@ final class BotListPanel {
                 boolean hov = ScreenBots.isHovered(mouseX, mouseY, x + 5f, ry, w - 10f, ROW_H)
                         && mouseY >= listY && mouseY <= listY + listH;
                 if (sel || hov) {
-                    int fill = sel ? ColorUtils.withAlpha(accent, 42) : ColorUtils.withAlpha(0xFFFFFFFF, 16);
+                    int fill = sel ? ColorUtils.withAlpha(accent, 42)
+                            : SystemTheme.fade(SystemTheme.elevated(), 0.72f);
                     Render2DHelper.drawRoundedRectFloat(context, x + 5f, ry, w - 10f, ROW_H, 5f, fill);
                     if (sel) {
                         Render2DHelper.drawRoundedOutlineFloat(context, x + 5f, ry, w - 10f, ROW_H, 5f, 0.8f,

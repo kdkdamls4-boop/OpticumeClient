@@ -181,7 +181,10 @@ public class OpticumeGalleryScreen extends Screen {
         String galTitle = availTitleW >= 115.0f ? "Wallpaper Gallery" : "Gallery";
         OpticumeButtonStyle.drawScriptTitle(context, galTitle,
                 lay.panelX + lay.pad, lay.panelY + 6.0f, 18.5f, alpha, openAgeSec, true);
-        OpticumeButtonStyle.drawUiText(context, filtered.size() + " / " + totalCount + " backgrounds · 3x Grid · Drop PNG/JPG",
+        String subtitle = OpticumeButtonStyle.trimUiText(
+                filtered.size() + " / " + totalCount + " backgrounds · 3x Grid · Drop PNG/JPG",
+                Math.max(40.0f, availTitleW), 6.2f);
+        OpticumeButtonStyle.drawUiText(context, subtitle,
                 lay.panelX + lay.pad, lay.panelY + 26.5f, 6.2f, ColorUtils.withAlpha(0xFFE2E8F0, Math.round(195 * alpha)), true);
 
         // Search input box

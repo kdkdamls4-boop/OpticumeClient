@@ -44,8 +44,8 @@ public class AutoBuyReportHud extends Module {
     public void onRender2D(GuiGraphicsExtractor context, float tickDelta) {
         if (!isEnabled() || mc.player == null) return;
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
-        boolean inChat = mc.gui.screen() instanceof ChatScreen;
-        if (!cfg.enabled && !cfg.autoSell && cfg.totalSpent == 0L && cfg.totalEarned == 0L && !inChat) {
+        boolean inEdit = HudManager.getInstance().isEditMode();
+        if (!cfg.enabled && !cfg.autoSell && cfg.totalSpent == 0L && cfg.totalEarned == 0L && !inEdit) {
             return;
         }
 

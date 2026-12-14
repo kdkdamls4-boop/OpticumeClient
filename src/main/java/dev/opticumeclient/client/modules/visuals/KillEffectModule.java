@@ -49,7 +49,7 @@ public class KillEffectModule extends Module {
         return spawningClientExplosion;
     }
 
-    private final ModeSetting effect = new ModeSetting("Effect", "Тип визуального эффекта", "All", "Lightning", "Explosion", "Blood", "Theme Bloom", "All", "None");
+    private final ModeSetting effect = new ModeSetting("Effect", "Тип визуального эффекта", "Theme Bloom", "Lightning", "Explosion", "Blood", "Theme Bloom", "All", "None");
     private final ModeSetting deathAnim = new ModeSetting("Death Anim", "3D-анимация разрушения тела при смерти", "Shatter", "Off", "Shatter", "Dissolve", "Soul", "Ash");
     private final NumberSetting animDuration = new NumberSetting("Anim Duration", "Длительность 3D-анимации смерти (сек)", 1.4, 0.5, 3.0, 0.1)
             .visibleWhen(() -> !deathAnim.is("Off"));

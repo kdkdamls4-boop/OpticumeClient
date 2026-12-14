@@ -50,8 +50,9 @@ final class BotAddFormView {
         boolean full = manager.getAllBots().size() >= manager.getMaxBots();
         host.button(context, ix, cy, 110f, fh, full ? "Лимит " + manager.getMaxBots() : "+ Добавить",
                 ScreenBots.GREEN, !full, mouseX, mouseY, () -> addBot(host));
-        Render2DHelper.drawScaledText(context, "Enter — добавить  ·  Tab — следующее поле", ix + 118f, cy + 5.5f,
-                SystemTheme.mutedFg(), 0.65f, false);
+        Render2DHelper.drawScaledText(context,
+                Render2DHelper.trimToWidth("Enter — добавить  ·  Tab — следующее поле", 0.65f, Math.max(20f, iw - 120f)),
+                ix + 118f, cy + 5.5f, SystemTheme.mutedFg(), 0.65f, false);
     }
 
     void generateNick(ScreenBots host) {

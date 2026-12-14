@@ -276,7 +276,11 @@ public final class ThemesPage {
         Render2DHelper.drawRoundedRectFloat(context, x, trackY, fillW, trackH, 1.5f,
                 ColorUtils.withAlphaFactor(accent, alpha));
         float knobX = Mth.clamp(x + w * ratio, x + 2.5f, x + w - 2.5f);
-        Render2DHelper.drawCircle(context, knobX, trackY + trackH * 0.5f, hov ? 3.0f : 2.4f,
+        float knobR = hov ? 3.0f : 2.4f;
+        float knobCy = trackY + trackH * 0.5f;
+        Render2DHelper.drawCircle(context, knobX, knobCy, knobR + 0.8f,
+                SystemTheme.fade(SystemTheme.sliderKnobBorder(), alpha));
+        Render2DHelper.drawCircle(context, knobX, knobCy, knobR,
                 ColorUtils.rgba(255, 255, 255, Math.round(245.0f * alpha)));
     }
 
@@ -288,10 +292,7 @@ public final class ThemesPage {
     }
 
     private static int computeContrastText(int argb) {
-        float r = ((argb >>> 16) & 0xFF) / 255.0f;
-        float g = ((argb >>> 8) & 0xFF) / 255.0f;
-        float b = (argb & 0xFF) / 255.0f;
-        return (0.2126f * r + 0.7152f * g + 0.0722f * b) > 0.58f ? 0xFF0A0A0A : 0xFFFAFAFA;
+        return SystemTheme.contrastOn(argb);
     }
 
     private void renderThemeGrid(GuiGraphicsExtractor context, float dt, List<Theme> themes, Theme current,

@@ -110,7 +110,8 @@ public final class EventsPage {
         for (int i = 0; i < SOURCES.length; i++) {
             float sx = x + 2.0f + segW * i;
             float on = Math.max(0.0f, 1.0f - Math.abs(sourceAnim - i));
-            int col = ColorUtils.interpolateColor(SystemTheme.mutedFg(), SystemTheme.onPrimary(), on);
+            int activeTextCol = SystemTheme.contrastOn(accent);
+            int col = ColorUtils.interpolateColor(SystemTheme.mutedFg(), activeTextCol, on);
             Render2DHelper.drawCenteredText(context, SOURCES[i].name(), sx + segW * 0.5f, y + 7.0f,
                     SystemTheme.fade(col, alpha), false);
         }

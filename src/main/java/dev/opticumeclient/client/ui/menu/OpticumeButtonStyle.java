@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.ui.menu;
 
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
@@ -63,14 +64,33 @@ public final class OpticumeButtonStyle {
         }
 
         float hv = Mth.clamp(st.hover, 0.0f, 1.0f);
-        float radius = Math.min(8.0f, Math.min(width, height) * 0.36f);
+        boolean systemStyle = !SystemTheme.isOpticumeStyle();
+        float radius = systemStyle ? Math.min(6.0f, Math.min(width, height) * 0.30f)
+                : Math.min(8.0f, Math.min(width, height) * 0.36f);
         int accent = ThemeManager.getInstance().getAccentColor(0);
 
         if (!active) {
-            int disFill = ColorUtils.withAlpha(0xFF0A0D16, Math.round(115 * alpha));
-            int disBorder = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(20 * alpha));
+            int disFill = systemStyle ? ColorUtils.withAlpha(0xFF141416, Math.round(215 * alpha))
+                    : ColorUtils.withAlpha(0xFF0A0D16, Math.round(135 * alpha));
+            int disBorder = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(24 * alpha));
             Render2DHelper.drawRoundedRect(context, x, y, width, height, radius, disFill);
             Render2DHelper.drawRoundedOutline(context, x, y, width, height, radius, 1.0f, disBorder);
+            return;
+        }
+
+        if (systemStyle) {
+            int fill = ColorUtils.interpolateColor(
+                    ColorUtils.withAlpha(0xFF171717, Math.round(235 * alpha)),
+                    ColorUtils.withAlpha(0xFF262626, Math.round(245 * alpha)),
+                    hv
+            );
+            int border = ColorUtils.interpolateColor(
+                    ColorUtils.withAlpha(0xFF404040, Math.round(235 * alpha)),
+                    ColorUtils.withAlpha(0xFF737373, Math.round(245 * alpha)),
+                    hv
+            );
+            Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, fill);
+            Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, height, radius, 0.9f, border);
             return;
         }
 
@@ -80,13 +100,13 @@ public final class OpticumeButtonStyle {
                     ColorUtils.withAlpha(accent, Math.round(45 * hv * alpha)));
         }
 
-        // Translucent frosted glass backing matching MainMenu's clean Desire look
+        // Translucent frosted glass backing with guaranteed contrast for vanilla white labels
         int darkBack = ColorUtils.interpolateColor(
-                ColorUtils.withAlpha(0xFF0A0E18, Math.round(52 * alpha)),
-                ColorUtils.withAlpha(0xFF121829, Math.round(76 * alpha)),
+                ColorUtils.withAlpha(0xFF0A0E18, Math.round(78 * alpha)),
+                ColorUtils.withAlpha(0xFF121829, Math.round(108 * alpha)),
                 hv
         );
-        int whiteGlass = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 20.0f, 40.0f) * alpha));
+        int whiteGlass = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 18.0f, 36.0f) * alpha));
         Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, darkBack);
         Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, whiteGlass);
 
@@ -126,14 +146,20 @@ public final class OpticumeButtonStyle {
         st.hover += ((hovered ? 1.0f : 0.0f) - st.hover) * (1.0f - (float) Math.exp(-14.0f * dt));
         float hv = Mth.clamp(st.hover, 0.0f, 1.0f);
 
-        float radius = Math.min(8.0f, Math.min(width, height) * 0.36f);
-        int accent1 = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
-        int accent2 = ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
+        boolean systemStyle = !SystemTheme.isOpticumeStyle();
+        float radius = systemStyle ? Math.min(6.0f, Math.min(width, height) * 0.30f)
+                : Math.min(8.0f, Math.min(width, height) * 0.36f);
+        int accent1 = systemStyle ? 0xFFFAFAFA : ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
+        int accent2 = systemStyle ? 0xFFD4D4D8 : ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
 
-        int bg = ColorUtils.withAlpha(0xFF0A0E18, Math.round(Mth.lerp(hv, 54.0f, 78.0f) * alpha));
+        int bg = systemStyle
+                ? ColorUtils.withAlpha(0xFF171717, Math.round(Mth.lerp(hv, 232.0f, 244.0f) * alpha))
+                : ColorUtils.withAlpha(0xFF0A0E18, Math.round(Mth.lerp(hv, 82.0f, 110.0f) * alpha));
         Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius, bg);
-        Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
-                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 16.0f, 28.0f) * alpha)));
+        if (!systemStyle) {
+            Render2DHelper.drawRoundedRectFloat(context, x, y, width, height, radius,
+                    ColorUtils.withAlpha(0xFFFFFFFF, Math.round(Mth.lerp(hv, 16.0f, 28.0f) * alpha)));
+        }
 
         float clampedVal = (float) Math.max(0.0, Math.min(1.0, value));
         float fillW = Math.max(radius * 1.2f, width * clampedVal);
@@ -371,5 +397,38 @@ public final class OpticumeButtonStyle {
         } finally {
             context.disableScissor();
         }
+    }
+
+    public static String trimUiText(String text, float maxWidth, float pxSize) {
+        if (text == null || text.isEmpty() || maxWidth <= 0.0f) return "";
+        if (getUiTextWidth(text, pxSize) <= maxWidth) return text;
+        String dots = "..";
+        float dotsW = getUiTextWidth(dots, pxSize);
+        if (dotsW >= maxWidth) return "";
+        int end = text.length();
+        while (end > 0 && getUiTextWidth(text.substring(0, end), pxSize) + dotsW > maxWidth) {
+            end--;
+        }
+        return text.substring(0, end) + dots;
+    }
+
+    public static String tailScrollUiText(String text, float maxWidth, float pxSize) {
+        if (text == null || text.isEmpty() || maxWidth <= 0.0f) return "";
+        if (getUiTextWidth(text, pxSize) <= maxWidth) return text;
+        int start = 0;
+        while (start < text.length() && getUiTextWidth(text.substring(start), pxSize) > maxWidth) {
+            start++;
+        }
+        return text.substring(start);
+    }
+
+    public static void drawGlassScrollThumb(GuiGraphicsExtractor context, float x, float y, float trackH,
+                                            float scroll, float maxScroll, float alpha) {
+        if (maxScroll <= 1.0f || trackH <= 12.0f || alpha <= 0.01f) return;
+        float ratio = trackH / (trackH + maxScroll);
+        float thumbH = Math.max(16.0f, (trackH - 4.0f) * ratio);
+        float thumbY = y + 2.0f + Mth.clamp(scroll / maxScroll, 0.0f, 1.0f) * (trackH - 4.0f - thumbH);
+        Render2DHelper.drawRoundedRectFloat(context, x, thumbY, 2.5f, thumbH, 1.25f,
+                ColorUtils.withAlpha(0xFFFFFFFF, Math.round(85.0f * alpha)));
     }
 }

@@ -33,6 +33,10 @@ void main() {
             vec2 dir = vec2(cos(angle), sin(angle)) * px;
             ring = max(ring, texture(MaskSampler, TexCoord + dir * Screen.z).a);
             ring = max(ring, texture(MaskSampler, TexCoord + dir * Screen.z * 0.5).a);
+            if (Screen.z > 1.8) {
+                ring = max(ring, texture(MaskSampler, TexCoord + dir * Screen.z * 0.33).a);
+                ring = max(ring, texture(MaskSampler, TexCoord + dir * Screen.z * 0.66).a);
+            }
         }
         outline = smoothstep(0.08, 0.6, ring) * (1.0 - entityMask) * OutlineColor.a;
     }

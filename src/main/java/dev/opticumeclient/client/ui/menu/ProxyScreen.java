@@ -99,16 +99,18 @@ public class ProxyScreen extends Screen {
         Render2DHelper.drawRect(context, panelX + 16.0f, panelY + 1.0f, panelW - 32.0f, 0.8f, ColorUtils.withAlpha(0xFFFFFFFF, Math.round(34 * reveal)));
         Render2DHelper.drawRoundedOutlineFloat(context, panelX, panelY, panelW, panelH, 14.0f, 0.55f, ColorUtils.withAlpha(0xFFFFFFFF, Math.round(42 * reveal)));
 
-        OpticumeButtonStyle.drawScriptTitle(context, "Proxy Manager", panelX + pad, panelY + 9.0f, 19.5f, reveal, openAgeSec, true);
+        boolean compact = panelW < 340.0f;
+        OpticumeButtonStyle.drawScriptTitle(context, compact ? "Proxy" : "Proxy Manager",
+                panelX + pad, panelY + (compact ? 11.0f : 9.0f), compact ? 16.0f : 19.5f, reveal, openAgeSec, true);
 
         ProxyManager pm = ProxyManager.getInstance();
         boolean loadErr = pm.hasLoadFailure();
         boolean pmOn = pm.isEnabled();
-        float toggleW = 86.0f;
-        float backW = 54.0f;
+        float toggleW = compact ? 68.0f : 86.0f;
+        float backW = compact ? 44.0f : 54.0f;
         float btnH = 20.0f;
         float backX = panelX + panelW - pad - backW;
-        float toggleX = backX - toggleW - 6.0f;
+        float toggleX = backX - toggleW - (compact ? 4.0f : 6.0f);
 
         boolean togHov = isInside(mouseX, mouseY, toggleX, panelY + 11.0f, toggleW, btnH);
         OpticumeButtonStyle.renderGlassButton(context, "proxy_tog", toggleX, panelY + 11.0f,
@@ -187,7 +189,8 @@ public class ProxyScreen extends Screen {
                     Render2DHelper.drawRoundedRectFloat(context, panelX + pad, iy, innerW, itemH, 8.0f, bg);
                     Render2DHelper.drawRoundedOutlineFloat(context, panelX + pad, iy, innerW, itemH, 8.0f, 0.55f,
                             ColorUtils.withAlpha(isActive ? accent : 0xFFFFFFFF, Math.round((isActive ? 155 : 26) * reveal)));
-                    OpticumeButtonStyle.drawUiText(context, e.label(), panelX + pad + 8.0f, iy + 9.2f, 7.2f,
+                    OpticumeButtonStyle.drawUiText(context, OpticumeButtonStyle.trimUiText(e.label(), Math.max(24.0f, innerW - 30.0f), 7.2f),
+                            panelX + pad + 8.0f, iy + 9.2f, 7.2f,
                             ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal)), true);
                     OpticumeButtonStyle.drawUiCenteredText(context, "×", panelX + pad + innerW - 12.0f, iy + 8.8f, 8.2f,
                             ColorUtils.withAlpha(0xFFF87171, Math.round(220 * reveal)), true);
@@ -196,6 +199,7 @@ public class ProxyScreen extends Screen {
         } finally {
             context.disableScissor();
         }
+        OpticumeButtonStyle.drawGlassScrollThumb(context, panelX + panelW - pad + 2.0f, listY, listH, scroll, maxScroll, reveal);
 
         if (!statusMsg.isEmpty() && System.currentTimeMillis() - statusAt < 3000L) {
             OpticumeButtonStyle.drawUiCenteredText(context, statusMsg, panelX + panelW * 0.5f, panelY + panelH - 12.5f, 6.8f,
@@ -224,8 +228,11 @@ public class ProxyScreen extends Screen {
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 8.0f, 0.55f,
                 ColorUtils.withAlpha(focused ? accent : 0xFFFFFFFF, Math.round((focused ? 165 : 28) * reveal)));
         String txt = val.isEmpty() && !focused ? placeholder : val + (focused && (System.currentTimeMillis() / 500L) % 2L == 0 ? "|" : "");
+        String shown = (val.isEmpty() && !focused)
+                ? OpticumeButtonStyle.trimUiText(txt, w - 14.0f, 7.0f)
+                : OpticumeButtonStyle.tailScrollUiText(txt, w - 14.0f, 7.0f);
         int col = val.isEmpty() && !focused ? ColorUtils.withAlpha(0xFFE2E8F0, Math.round(175 * reveal)) : ColorUtils.withAlpha(0xFFFFFFFF, Math.round(248 * reveal));
-        OpticumeButtonStyle.drawUiText(context, Render2DHelper.trimToWidth(txt, 0.85f, w - 12.0f), x + 7.0f, y + (h - 7.0f) * 0.5f, 7.0f, col, true);
+        OpticumeButtonStyle.drawUiText(context, shown, x + 7.0f, y + (h - 7.0f) * 0.5f, 7.0f, col, true);
     }
 
     @Override
@@ -242,10 +249,11 @@ public class ProxyScreen extends Screen {
         float pad = 14.0f;
         float innerW = panelW - pad * 2.0f;
 
-        float toggleW = 86.0f;
-        float backW = 54.0f;
+        boolean compact = panelW < 340.0f;
+        float toggleW = compact ? 68.0f : 86.0f;
+        float backW = compact ? 44.0f : 54.0f;
         float backX = panelX + panelW - pad - backW;
-        float toggleX = backX - toggleW - 6.0f;
+        float toggleX = backX - toggleW - (compact ? 4.0f : 6.0f);
 
         if (isInside(mx, my, backX, panelY + 11.0f, backW, 20.0f)) {
             onClose();

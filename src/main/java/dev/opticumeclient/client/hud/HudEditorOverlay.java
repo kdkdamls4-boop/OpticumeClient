@@ -293,8 +293,12 @@ public final class HudEditorOverlay {
             Render2DHelper.drawRoundedRectFloat(context, ix, trackY, fillW, trackH, 1.5f,
                     ColorUtils.withAlphaFactor(accent, a));
             float knobX = Mth.clamp(ix + iw * frac, ix + 3.0f, ix + iw - 3.0f);
-            Render2DHelper.drawCircle(context, knobX, trackY + trackH * 0.5f, hovSlider ? 3.5f : 2.9f,
-                    ColorUtils.rgba(255, 255, 255, Math.round(250.0f * a)));
+            float knobR = hovSlider ? 3.5f : 2.9f;
+            float knobCy = trackY + trackH * 0.5f;
+            Render2DHelper.drawCircle(context, knobX, knobCy, knobR + 0.8f,
+                    SystemTheme.fade(SystemTheme.sliderKnobBorder(), a));
+            Render2DHelper.drawCircle(context, knobX, knobCy, knobR,
+                    SystemTheme.fade(SystemTheme.isDark() ? 0xFFFFFFFF : SystemTheme.primary(), a));
 
             // Row 3: Background mode chips (Global / Glass / Solid)
             float bgLabelY = by + 62.0f;

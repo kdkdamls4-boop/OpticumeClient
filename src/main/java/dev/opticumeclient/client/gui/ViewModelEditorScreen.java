@@ -2,9 +2,11 @@ package dev.opticumeclient.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.SwingAnimationsModule;
 import dev.opticumeclient.client.modules.visuals.ViewModelModule;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.setting.NumberSetting;
@@ -27,6 +29,7 @@ public class ViewModelEditorScreen extends Screen {
     private int draggingHandle = 0; // 1 = P1, 2 = P2
     private NumberSetting draggingSlider = null;
     private float sliderDragX, sliderDragW;
+    private float scrollY = 0.0f;
 
     public ViewModelEditorScreen(Screen parent) {
         super(Component.literal("3D ViewModel & Bezier Editor"));
@@ -62,16 +65,27 @@ public class ViewModelEditorScreen extends Screen {
         float pad = 10.0f;
         float innerW = panelW - pad * 2.0f;
 
-        Render2DHelper.drawBlurredRoundedRect(context, px, py, panelW, panelH, 9.0f, 0xCC090B12, 1.0f);
-        Render2DHelper.drawRoundedRectFloat(context, px, py, panelW, panelH, 9.0f, 0xD80A0C14);
-        Render2DHelper.drawRoundedOutlineFloat(context, px, py, panelW, panelH, 9.0f, 1.0f, ColorUtils.withAlpha(accent, 140));
+        boolean useGlass = SystemTheme.isOpticumeStyle() && AdaptiveVisualsController.getInstance().isLiquidGlassAllowed();
+        if (useGlass) {
+            KawaseBlurRenderer.requestWorldBlur(SystemTheme.getBlurPasses(), SystemTheme.getBlurOffset());
+            Render2DHelper.drawBlurredRoundedRect(context, px, py, panelW, panelH, 9.0f,
+                    SystemTheme.fade(SystemTheme.bg(), 0.78f), 1.0f);
+        } else {
+            Render2DHelper.drawRoundedRectFloat(context, px, py, panelW, panelH, 9.0f,
+                    SystemTheme.fade(SystemTheme.bg(), 0.94f));
+        }
+        Render2DHelper.drawRoundedOutlineFloat(context, px, py, panelW, panelH, 9.0f, 1.0f,
+                SystemTheme.isOpticumeStyle() ? ColorUtils.withAlpha(accent, 140) : SystemTheme.border());
 
+        context.enableScissor(Math.round(px), Math.round(py), Math.round(px + panelW), Math.round(py + panelH));
+        try {
         // Header
-        Render2DHelper.drawScaledText(context, "ViewModel & Bezier Editor", px + pad, py + 10.0f, 0xFFF2F5FA, 0.92f, true);
+        Render2DHelper.drawScaledText(context, "ViewModel & Bezier Editor", px + pad, py + 10.0f,
+                SystemTheme.foreground(), 0.92f, false);
         float closeW = 46.0f;
         float closeX = px + panelW - pad - closeW;
-        Render2DHelper.drawRoundedRectFloat(context, closeX, py + 7.0f, closeW, 15.0f, 4.0f, 0x33FFFFFF);
-        Render2DHelper.drawCenteredText(context, "Close", closeX + closeW * 0.5f, py + 11.0f, 0xFFFFFFFF, false);
+        Render2DHelper.drawRoundedRectFloat(context, closeX, py + 7.0f, closeW, 15.0f, 4.0f, SystemTheme.elevated());
+        Render2DHelper.drawCenteredText(context, "Close", closeX + closeW * 0.5f, py + 11.0f, SystemTheme.foreground(), false);
 
         // Hand switcher + Reset + Test Swing
         float tabY = py + 28.0f;
@@ -82,7 +96,13 @@ public class ViewModelEditorScreen extends Screen {
 
         // Hand transform sliders
         ViewModelModule vm = ViewModelModule.getInstance();
-        float curY = tabY + 22.0f;
+        float contentH = 22.0f + 7.0f * 18.0f + 96.0f;
+        float viewH = panelH - 34.0f;
+        float maxScroll = Math.max(0.0f, contentH - viewH);
+        scrollY = Mth.clamp(scrollY, 0.0f, maxScroll);
+        float curY = tabY + 22.0f - scrollY;
+        context.enableScissor(Math.round(px), Math.round(tabY + 20.0f), Math.round(px + panelW), Math.round(py + panelH - 4.0f));
+        try {
         if (vm != null) {
             NumberSetting[] sliders = getActiveHandSliders(vm);
             for (NumberSetting ns : sliders) {
@@ -94,7 +114,8 @@ public class ViewModelEditorScreen extends Screen {
         // Interactive Cubic Bezier Graph (for SwingAnimations -> Custom)
         SwingAnimationsModule swing = SwingAnimationsModule.getInstance();
         if (swing != null) {
-            float graphH = Math.max(76.0f, py + panelH - curY - 34.0f);
+            float baseAfterSlidersY = tabY + 22.0f + 7.0f * 18.0f;
+            float graphH = Math.max(76.0f, py + panelH - baseAfterSlidersY - 34.0f);
             float graphY = curY + 6.0f;
             float gx = px + pad;
             float gw = innerW;
@@ -103,10 +124,10 @@ public class ViewModelEditorScreen extends Screen {
                     String.format(Locale.US, "Swing Bezier (%.2f, %.2f) / (%.2f, %.2f)",
                             swing.getCurve1X().getFloatValue(), swing.getCurve1Y().getFloatValue(),
                             swing.getCurve2X().getFloatValue(), swing.getCurve2Y().getFloatValue()),
-                    gx, curY - 2.0f, 0xFFCBD5E1, 0.68f, false);
+                    gx, curY - 2.0f, SystemTheme.mutedFg(), 0.68f, false);
 
-            Render2DHelper.drawRoundedRectFloat(context, gx, graphY, gw, graphH, 6.0f, 0x99111420);
-            Render2DHelper.drawRoundedOutlineFloat(context, gx, graphY, gw, graphH, 6.0f, 0.8f, 0x44FFFFFF);
+            Render2DHelper.drawRoundedRectFloat(context, gx, graphY, gw, graphH, 6.0f, SystemTheme.surface());
+            Render2DHelper.drawRoundedOutlineFloat(context, gx, graphY, gw, graphH, 6.0f, 0.8f, SystemTheme.border());
 
             float padG = 8.0f;
             float plotX = gx + padG;
@@ -115,7 +136,7 @@ public class ViewModelEditorScreen extends Screen {
             float plotH = graphH - padG * 2.0f;
 
             // Grid diagonal reference
-            Render2DHelper.drawLine(context, plotX, plotY + plotH, plotX + plotW, plotY, 0.8f, 0x33FFFFFF);
+            Render2DHelper.drawLine(context, plotX, plotY + plotH, plotX + plotW, plotY, 0.8f, SystemTheme.subtleTrack(0.20f));
 
             float p1x = plotX + swing.getCurve1X().getFloatValue() * plotW;
             float p1y = plotY + (1.0f - swing.getCurve1Y().getFloatValue()) * plotH;
@@ -149,6 +170,18 @@ public class ViewModelEditorScreen extends Screen {
             Render2DHelper.drawCircle(context, p1x, p1y, 4.2f, draggingHandle == 1 ? 0xFFFFFFFF : accent);
             Render2DHelper.drawCircle(context, p2x, p2y, 4.2f, draggingHandle == 2 ? 0xFFFFFFFF : accent2);
         }
+        } finally {
+            context.disableScissor();
+        }
+        } finally {
+            context.disableScissor();
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mx, double my, double scrollX, double scrollYDelta) {
+        scrollY = Math.max(0.0f, scrollY - (float) scrollYDelta * 14.0f);
+        return true;
     }
 
     private NumberSetting[] getActiveHandSliders(ViewModelModule vm) {
@@ -165,23 +198,27 @@ public class ViewModelEditorScreen extends Screen {
     }
 
     private void drawMiniBtn(GuiGraphicsExtractor ctx, float x, float y, float w, float h, String txt, boolean active, int col) {
-        Render2DHelper.drawRoundedRectFloat(ctx, x, y, w, h, 4.0f, active ? ColorUtils.withAlpha(col, 85) : 0x26FFFFFF);
-        Render2DHelper.drawRoundedOutlineFloat(ctx, x, y, w, h, 4.0f, 0.8f, ColorUtils.withAlpha(col, active ? 200 : 80));
-        Render2DHelper.drawCenteredText(ctx, txt, x + w * 0.5f, y + 4.5f, 0xFFF1F5F9, false);
+        Render2DHelper.drawRoundedRectFloat(ctx, x, y, w, h, 4.0f, active ? ColorUtils.withAlpha(col, 85) : SystemTheme.elevated());
+        Render2DHelper.drawRoundedOutlineFloat(ctx, x, y, w, h, 4.0f, 0.8f,
+                active ? ColorUtils.withAlpha(col, 200) : SystemTheme.border());
+        Render2DHelper.drawCenteredText(ctx, txt, x + w * 0.5f, y + 4.5f, SystemTheme.foreground(), false);
     }
 
     private void drawSliderRow(GuiGraphicsExtractor ctx, NumberSetting ns, float x, float y, float w, int c1, int c2) {
         String val = String.format(Locale.US, "%.2f", ns.getValue());
-        Render2DHelper.drawScaledText(ctx, ns.getName(), x, y, 0xFFE2E8F0, 0.70f, false);
+        Render2DHelper.drawScaledText(ctx, ns.getName(), x, y, SystemTheme.foreground(), 0.70f, false);
         float vw = Render2DHelper.getTextWidth(val, 0.70f);
         Render2DHelper.drawScaledText(ctx, val, x + w - vw, y, c1, 0.70f, false);
 
         float barY = y + 9.0f;
         float barH = 4.0f;
         float pct = Mth.clamp((float) ((ns.getValue() - ns.getMin()) / Math.max(1e-5, ns.getMax() - ns.getMin())), 0.0f, 1.0f);
-        Render2DHelper.drawRoundedRectFloat(ctx, x, barY, w, barH, 2.0f, 0x38FFFFFF);
+        Render2DHelper.drawRoundedRectFloat(ctx, x, barY, w, barH, 2.0f, SystemTheme.subtleTrack(0.22f));
         Render2DHelper.drawGradientRoundedRect(ctx, x, barY, Math.max(4.0f, w * pct), barH, 2.0f, c1, c2);
-        Render2DHelper.drawCircle(ctx, x + w * pct, barY + barH * 0.5f, 3.2f, 0xFFFFFFFF);
+        float kx = x + w * pct;
+        float ky = barY + barH * 0.5f;
+        Render2DHelper.drawCircle(ctx, kx, ky, 4.0f, SystemTheme.sliderKnobBorder());
+        Render2DHelper.drawCircle(ctx, kx, ky, 3.2f, 0xFFFFFFFF);
     }
 
     @Override
@@ -233,43 +270,48 @@ public class ViewModelEditorScreen extends Screen {
         }
 
         ViewModelModule vm = ViewModelModule.getInstance();
-        float curY = tabY + 22.0f;
-        if (vm != null) {
-            if (!vm.isEnabled()) vm.setEnabled(true);
-            for (NumberSetting ns : getActiveHandSliders(vm)) {
-                if (mx >= px + pad && mx <= px + pad + innerW && my >= curY && my <= curY + 16.0f) {
-                    draggingSlider = ns;
-                    sliderDragX = px + pad;
-                    sliderDragW = innerW;
-                    updateSliderValue(mx);
+        float clipTop = tabY + 20.0f;
+        float clipBottom = py + panelH - 4.0f;
+        float curY = tabY + 22.0f - scrollY;
+        if (my >= clipTop && my <= clipBottom) {
+            if (vm != null) {
+                if (!vm.isEnabled()) vm.setEnabled(true);
+                for (NumberSetting ns : getActiveHandSliders(vm)) {
+                    if (mx >= px + pad && mx <= px + pad + innerW && my >= curY && my <= curY + 16.0f) {
+                        draggingSlider = ns;
+                        sliderDragX = px + pad;
+                        sliderDragW = innerW;
+                        updateSliderValue(mx);
+                        return true;
+                    }
+                    curY += 18.0f;
+                }
+            }
+
+            SwingAnimationsModule swing = SwingAnimationsModule.getInstance();
+            if (swing != null) {
+                float baseAfterSlidersY = tabY + 22.0f + 7.0f * 18.0f;
+                float graphH = Math.max(76.0f, py + panelH - baseAfterSlidersY - 34.0f);
+                float graphY = curY + 6.0f;
+                float gx = px + pad;
+                float gw = innerW;
+                if (mx >= gx && mx <= gx + gw && my >= graphY && my <= graphY + graphH) {
+                    if (!swing.isEnabled()) swing.setEnabled(true);
+                    swing.mode.setMode("Custom");
+                    float plotX = gx + 8.0f;
+                    float plotY = graphY + 8.0f;
+                    float plotW = gw - 16.0f;
+                    float plotH = graphH - 16.0f;
+                    float p1x = plotX + swing.getCurve1X().getFloatValue() * plotW;
+                    float p1y = plotY + (1.0f - swing.getCurve1Y().getFloatValue()) * plotH;
+                    float p2x = plotX + swing.getCurve2X().getFloatValue() * plotW;
+                    float p2y = plotY + (1.0f - swing.getCurve2Y().getFloatValue()) * plotH;
+                    double d1 = Math.hypot(mx - p1x, my - p1y);
+                    double d2 = Math.hypot(mx - p2x, my - p2y);
+                    draggingHandle = d1 <= d2 ? 1 : 2;
+                    updateBezierHandle(mx, my);
                     return true;
                 }
-                curY += 18.0f;
-            }
-        }
-
-        SwingAnimationsModule swing = SwingAnimationsModule.getInstance();
-        if (swing != null) {
-            float graphH = Math.max(76.0f, py + panelH - curY - 34.0f);
-            float graphY = curY + 6.0f;
-            float gx = px + pad;
-            float gw = innerW;
-            if (mx >= gx && mx <= gx + gw && my >= graphY && my <= graphY + graphH) {
-                if (!swing.isEnabled()) swing.setEnabled(true);
-                swing.mode.setMode("Custom");
-                float plotX = gx + 8.0f;
-                float plotY = graphY + 8.0f;
-                float plotW = gw - 16.0f;
-                float plotH = graphH - 16.0f;
-                float p1x = plotX + swing.getCurve1X().getFloatValue() * plotW;
-                float p1y = plotY + (1.0f - swing.getCurve1Y().getFloatValue()) * plotH;
-                float p2x = plotX + swing.getCurve2X().getFloatValue() * plotW;
-                float p2y = plotY + (1.0f - swing.getCurve2Y().getFloatValue()) * plotH;
-                double d1 = Math.hypot(mx - p1x, my - p1y);
-                double d2 = Math.hypot(mx - p2x, my - p2y);
-                draggingHandle = d1 <= d2 ? 1 : 2;
-                updateBezierHandle(mx, my);
-                return true;
             }
         }
         return super.mouseClicked(click, doubled);
@@ -300,8 +342,9 @@ public class ViewModelEditorScreen extends Screen {
         float py = (height - panelH) * 0.5f;
         float pad = 10.0f;
         float innerW = panelW - pad * 2.0f;
-        float curY = py + 28.0f + 22.0f + 7 * 18.0f;
-        float graphH = Math.max(76.0f, py + panelH - curY - 34.0f);
+        float baseAfterSlidersY = py + 28.0f + 22.0f + 7.0f * 18.0f;
+        float curY = baseAfterSlidersY - scrollY;
+        float graphH = Math.max(76.0f, py + panelH - baseAfterSlidersY - 34.0f);
         float graphY = curY + 6.0f;
         float plotX = 14.0f + pad + 8.0f;
         float plotY = graphY + 8.0f;

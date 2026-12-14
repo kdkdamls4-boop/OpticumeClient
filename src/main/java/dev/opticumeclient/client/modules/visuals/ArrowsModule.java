@@ -6,6 +6,7 @@ import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.combat.AntiBotModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.Render3DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
@@ -55,9 +56,12 @@ public class ArrowsModule extends Module {
     private final ColorSetting itemColor = new ColorSetting("Цвет предметов", "Цвет стрелок для предметов", 0xFFFF3030)
             .visibleWhen(() -> rendering.isEnabled("Предметы"));
     private final NumberSetting radius = new NumberSetting("Радиус", "Радиус кольца стрелок от прицела", 40.0, 25.0, 120.0, 2.0);
-    private final NumberSetting arrowSize = new NumberSetting("Размер", "Размер стрелки (Desire = 46)", 46.0, 20.0, 72.0, 2.0);
+    private final NumberSetting arrowSize = new NumberSetting("Размер", "Размер стрелки", 30.0, 20.0, 72.0, 2.0);
+    private final BooleanSetting hideOnScreen = new BooleanSetting("Скрывать на экране", "Скрывать стрелку, если цель уже видна на экране", true);
     private final BooleanSetting onlyIfNotVisible = new BooleanSetting("Только вне зоны видимости", "Скрывать стрелку, если цель видна напрямую", false);
     private final BooleanSetting showDistance = new BooleanSetting("Дистанция", "Показывать расстояние под стрелкой", false);
+    private final float[] projTmp = new float[2];
+    private final List<Double> usedAngles = new ArrayList<>();
 
     public ArrowsModule() {
         super("Arrows", "Стрелки к игрокам и предметам вне экрана", Category.VISUALS);
@@ -69,6 +73,7 @@ public class ArrowsModule extends Module {
         addSetting(itemColor);
         addSetting(radius);
         addSetting(arrowSize);
+        addSetting(hideOnScreen);
         addSetting(onlyIfNotVisible);
         addSetting(showDistance);
     }
@@ -96,16 +101,25 @@ public class ArrowsModule extends Module {
         float drawSize = arrowSize.getFloatValue();
 
         Matrix3x2fStack pose = context.pose();
+        usedAngles.clear();
 
         for (Entity entity : collectTargets()) {
             if (!isValidEntity(entity, tickDelta)) continue;
+
+            double ex = Mth.lerp(tickDelta, entity.xOld, entity.getX());
+            double ey = Mth.lerp(tickDelta, entity.yOld, entity.getY()) + entity.getBbHeight() * 0.5;
+            double ez = Mth.lerp(tickDelta, entity.zOld, entity.getZ());
+            if (hideOnScreen.isEnabled() && Render3DHelper.worldToScreen(ex, ey, ez, projTmp)) {
+                if (projTmp[0] >= 8.0f && projTmp[0] <= width - 8.0f
+                        && projTmp[1] >= 8.0f && projTmp[1] <= height - 8.0f) {
+                    continue;
+                }
+            }
 
             double adjustedRadius = (entity instanceof ItemEntity) ? Math.max(baseRadius - 20.0, 10.0) : baseRadius;
             double xOffset = (width * 0.5) - adjustedRadius;
             double yOffset = (height * 0.5) - adjustedRadius;
 
-            double ex = Mth.lerp(tickDelta, entity.xOld, entity.getX());
-            double ez = Mth.lerp(tickDelta, entity.zOld, entity.getZ());
             double xWay = (ex - cameraPos.x) * 0.01D;
             double zWay = (ez - cameraPos.z) * 0.01D;
 
@@ -114,10 +128,26 @@ public class ArrowsModule extends Module {
             if (!isValidRotation(rotationX, rotationY, adjustedRadius)) continue;
 
             double angle = Math.toDegrees(Math.atan2(rotationY, rotationX));
+            for (int pass = 0; pass < 4; pass++) {
+                boolean conflict = false;
+                for (double used : usedAngles) {
+                    double diff = Math.abs(Mth.wrapDegrees(angle - used));
+                    if (diff < 14.0) {
+                        angle += (angle >= used ? 14.0 - diff + 1.0 : -(14.0 - diff + 1.0));
+                        conflict = true;
+                        break;
+                    }
+                }
+                if (!conflict) break;
+            }
+            usedAngles.add(angle);
+
             double x = (adjustedRadius * Math.cos(Math.toRadians(angle))) + xOffset + adjustedRadius;
             double y = (adjustedRadius * Math.sin(Math.toRadians(angle))) + yOffset + adjustedRadius;
 
-            int color = determineEntityColor(entity);
+            double dist = mc.player.distanceTo(entity);
+            float distFade = Mth.clamp(1.0f - (float) ((dist - 12.0) / 68.0) * 0.62f, 0.38f, 1.0f);
+            int color = ColorUtils.withAlphaFactor(determineEntityColor(entity), distFade);
 
             pose.pushMatrix();
             pose.translate((float) x, (float) y);
@@ -134,7 +164,6 @@ public class ArrowsModule extends Module {
             pose.popMatrix();
 
             if (showDistance.isEnabled()) {
-                double dist = mc.player.distanceTo(entity);
                 String distText = String.format(Locale.US, "%.0fm", dist);
                 float tw = Render2DHelper.getTextWidth(distText, 0.65f);
                 Render2DHelper.drawScaledText(
@@ -142,7 +171,7 @@ public class ArrowsModule extends Module {
                         distText,
                         (float) x - tw * 0.5f,
                         (float) y + drawSize * 0.25f + 2.0f,
-                        ColorUtils.withAlpha(color, 210),
+                        ColorUtils.withAlpha(color, Math.round(210 * distFade)),
                         0.65f,
                         true
                 );

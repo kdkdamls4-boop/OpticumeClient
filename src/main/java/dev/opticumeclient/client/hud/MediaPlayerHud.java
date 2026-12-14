@@ -71,8 +71,8 @@ public class MediaPlayerHud extends Module {
         SmtcBridge.getInstance().notifyConsumerActive();
 
         SmtcBridge.TrackSnapshot track = SmtcBridge.getInstance().getSnapshot();
-        boolean inChat = mc.gui != null && mc.gui.screen() instanceof ChatScreen;
-        if (!track.active() && !inChat) return;
+        boolean inEdit = HudManager.getInstance().isEditMode();
+        if (!track.active() && !inEdit) return;
 
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
         int c1 = theme.getPrimaryColor();
@@ -115,13 +115,13 @@ public class MediaPlayerHud extends Module {
             float textMaxW = w - (tx - x) - 8.0f;
             String trimTitle = Render2DHelper.trimToWidth(title, 0.78f, textMaxW);
             String trimArtist = Render2DHelper.trimToWidth(artist, 0.66f, textMaxW - 44.0f);
-            HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_SEMIBOLD, trimTitle, tx, y + 7.5f, 7.6f, 0xFFF3F6FC);
-            HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, trimArtist, tx, y + 17.5f, 6.4f, 0xFF94A3B8);
+            HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_SEMIBOLD, trimTitle, tx, y + 7.5f, 7.6f, HudPanelRenderer.hudTextColor(1.0f));
+            HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, trimArtist, tx, y + 17.5f, 6.4f, HudPanelRenderer.hudMutedColor(1.0f));
 
             // Interactive media buttons on right row (Prev | Play/Pause | Next)
             float ctrlY = y + 16.5f;
             float ctrlX = x + w - 45.0f;
-            drawControlsAndHandleClicks(context, inChat, ctrlX, ctrlY, track.playing(), c1);
+            drawControlsAndHandleClicks(context, inEdit, ctrlX, ctrlY, track.playing(), c1);
 
             // Timeline bar + timestamp
             float barY = artY + artSize - 3.0f;

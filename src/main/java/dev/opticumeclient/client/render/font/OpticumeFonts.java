@@ -196,7 +196,7 @@ public final class OpticumeFonts {
     public static float getDirectWidth(String key, String text, float pxSize) {
         if (text == null || text.isEmpty()) return 0.0f;
         MsdfFontFace face = getDirectFace(key);
-        if (face == null) return 0.0f;
+        if (face == null || !face.supportsText(text)) return 0.0f;
         return face.getWidth(text, pxSize);
     }
 

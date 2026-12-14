@@ -8,6 +8,7 @@ import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.services.ServerEventsService;
+import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import dev.opticumeclient.client.util.ServerDetection;
@@ -24,6 +25,7 @@ public class SchedulesHud extends Module {
 
     private final ModeSetting source = new ModeSetting("Source", "Источник расписания ивентов", "Auto", "Auto", "FunTime", "HolyWorld");
     private final NumberSetting maxEvents = new NumberSetting("Max Events", "Максимум отображаемых ивентов", 4.0, 1.0, 8.0, 1.0);
+    private final BooleanSetting hideEmpty = new BooleanSetting("Hide Empty", "Скрывать виджет, пока ивенты не загружены", true);
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 12.0, 0.0, 1920.0, 1.0);
     private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 230.0, 0.0, 1080.0, 1.0);
     private final ServerEventsService eventsService = ServerEventsService.createDetached();
@@ -34,6 +36,7 @@ public class SchedulesHud extends Module {
         instance = this;
         addSetting(source);
         addSetting(maxEvents);
+        addSetting(hideEmpty);
         addSetting(posX);
         addSetting(posY);
         setEnabled(false);
@@ -76,6 +79,9 @@ public class SchedulesHud extends Module {
 
         List<ServerEventsService.Card> cards = eventsService.getCards();
         int limit = Math.min(cards.size(), maxEvents.getIntValue());
+        if (limit == 0 && hideEmpty.isEnabled() && !HudManager.getInstance().isEditMode()) {
+            return;
+        }
 
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
         float w = 166.0f;
@@ -108,7 +114,7 @@ public class SchedulesHud extends Module {
                 Render2DHelper.drawCircle(context, x + 9.5f, curY + 6.0f, 2.3f, dotCol);
 
                 String name = Render2DHelper.trimToWidth(c.title() + " " + c.server(), 0.70f, w - 58.0f);
-                Render2DHelper.drawScaledText(context, name, x + 16.0f, curY + 2.5f, 0xFFF1F5F9, 0.70f, false);
+                Render2DHelper.drawScaledText(context, name, x + 16.0f, curY + 2.5f, HudPanelRenderer.hudTextColor(1.0f), 0.70f, false);
 
                 String timeTag = c.phase() != null && !c.phase().isBlank() ? c.phase() : (c.live() ? "LIVE" : "--");
                 float tw = Render2DHelper.getTextWidth(timeTag, 0.66f);

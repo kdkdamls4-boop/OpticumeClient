@@ -393,7 +393,7 @@ public final class SystemTheme {
         int lOptElevated = lerpArgb(0xFFE3E8F2, opPrim, 0.10f);
         int lOptBorder = lerpArgb(0xFFD0D7E5, opPrim, 0.22f);
         int lOptMuted = 0xFF5E6576;
-        int lOptPrimary = opPrim;
+        int lOptPrimary = darkenForLightSurface(opPrim, 0.18f);
         int lOptFg = L_FG;
 
         int bg = lerpArgb(lOptBg, dOptBg, clampedMix);
@@ -403,7 +403,7 @@ public final class SystemTheme {
         int muted = lerpArgb(lOptMuted, dOptMuted, clampedMix);
         int primary = lerpArgb(lOptPrimary, dOptPrimary, clampedMix);
         int fg = lerpArgb(lOptFg, dOptFg, clampedMix);
-        int onPrimary = relativeLuminance(primary) > 0.58f ? 0xFF0A0A0A : 0xFFFAFAFA;
+        int onPrimary = relativeLuminance(primary) > 0.179f ? 0xFF0A0A0A : 0xFFFAFAFA;
         return new PaletteSnapshot(bg, surface, elevated, border, muted, primary, fg, onPrimary);
     }
 
@@ -446,6 +446,27 @@ public final class SystemTheme {
     public static int onPrimary() {
         ensurePaletteFresh();
         return cachedOnPrimary;
+    }
+
+    /** Returns crisp dark or light foreground with guaranteed WCAG contrast against any fill color. */
+    public static int contrastOn(int fillArgb) {
+        return relativeLuminance(fillArgb) > 0.179f ? 0xFF0A0A0A : 0xFFFAFAFA;
+    }
+
+    /** Theme-aware subtle track color (light tint in Dark mode, dark tint in Light mode). */
+    public static int subtleTrack(float alpha) {
+        int base = isDark() ? 0xFFFFFFFF : 0xFF0A0A0A;
+        return fade(base, alpha);
+    }
+
+    /** Theme-aware subtle container fill for nested controls (e.g. MultiBox, progress tracks). */
+    public static int subtleContainer() {
+        return subtleTrack(isDark() ? 0.06f : 0.08f);
+    }
+
+    /** Crisp 1px border around white slider knobs so they stay legible on Light surfaces. */
+    public static int sliderKnobBorder() {
+        return isDark() ? 0x6E0A0A0A : border();
     }
 
     public static int fade(int argb, float alpha) {
@@ -514,10 +535,23 @@ public final class SystemTheme {
         return (a << 24) | (nr << 16) | (ng << 8) | nb;
     }
 
+    private static int darkenForLightSurface(int argb, float maxLuma) {
+        int cur = argb;
+        for (int i = 0; i < 6 && relativeLuminance(cur) > maxLuma; i++) {
+            cur = lerpArgb(cur, 0xFF141824, 0.28f);
+        }
+        return cur;
+    }
+
+    private static float srgbToLinear(int channel) {
+        double c = channel / 255.0;
+        return (float) (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+    }
+
     private static float relativeLuminance(int argb) {
-        float r = ((argb >>> 16) & 0xFF) / 255.0f;
-        float g = ((argb >>> 8) & 0xFF) / 255.0f;
-        float b = (argb & 0xFF) / 255.0f;
+        float r = srgbToLinear((argb >>> 16) & 0xFF);
+        float g = srgbToLinear((argb >>> 8) & 0xFF);
+        float b = srgbToLinear(argb & 0xFF);
         return 0.2126f * r + 0.7152f * g + 0.0722f * b;
     }
 }

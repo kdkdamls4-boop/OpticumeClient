@@ -356,11 +356,11 @@ public final class SystemModuleCard {
 
         float iy = sy + 10.5f;
         Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_INFO, sx, iy, 6.5f, 6.5f,
-                SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.65f));
+                SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.85f));
         String desc = (module.getDescription() != null && !module.getDescription().isBlank())
                 ? module.getDescription() : module.getFlatSettings().size() + " settings";
-        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(desc, 0.63f, sw - 10.0f),
-                sx + 9.5f, iy, SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.65f), 0.63f, false);
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(desc, 0.66f, sw - 10.0f),
+                sx + 9.5f, iy, SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.85f), 0.66f, false);
 
         return sy + 22.0f;
     }
@@ -421,7 +421,7 @@ public final class SystemModuleCard {
             float by = y + (HEADER_HEIGHT - bh) * 0.5f;
             float bAlpha = alpha * (isBinding || module.getKeyBind() > 0 ? 1.0f : hoverAnim);
             int bFill = isBinding ? accent : ColorUtils.withAlpha(accent, 42);
-            int bText = isBinding ? 0xFFFFFFFF : accent;
+            int bText = isBinding ? SystemTheme.contrastOn(accent) : accent;
             Render2DHelper.drawRoundedRectFloat(context, bx, by, bw, bh, 3.0f, ColorUtils.withAlphaFactor(bFill, bAlpha));
             Render2DHelper.drawScaledText(context, bindText,
                     bx + (bw - Render2DHelper.getTextWidth(bindText, bindScale)) * 0.5f, by + 2.8f,
@@ -439,7 +439,7 @@ public final class SystemModuleCard {
         float knobSize = 8.0f;
         float knobX = switchX + 2.0f + toggleAnim * (switchW - knobSize - 4.0f);
         float knobY = switchY + (switchH - knobSize) * 0.5f;
-        int knobCol = ColorUtils.interpolateColor(SystemTheme.mutedFg(), 0xFFFFFFFF, toggleAnim);
+        int knobCol = ColorUtils.interpolateColor(SystemTheme.mutedFg(), SystemTheme.contrastOn(accent), toggleAnim);
         float knobCx = knobX + knobSize * 0.5f;
         float knobCy = knobY + knobSize * 0.5f;
         if (toggleAnim > 0.05f) {

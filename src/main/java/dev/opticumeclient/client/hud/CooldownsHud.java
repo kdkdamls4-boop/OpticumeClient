@@ -28,7 +28,7 @@ import java.util.Map;
  */
 public class CooldownsHud extends Module {
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 8.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 260.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 246.0, 0.0, 1080.0, 1.0);
 
     private final HudManager.DraggableWidget dragWidget;
 
@@ -114,8 +114,8 @@ public class CooldownsHud extends Module {
             }
         }
 
-        boolean inChat = mc.gui.screen() instanceof ChatScreen;
-        if (activeEntries.isEmpty() && !inChat) {
+        boolean inEdit = HudManager.getInstance().isEditMode();
+        if (activeEntries.isEmpty() && !inEdit) {
             return;
         }
 
@@ -147,7 +147,7 @@ public class CooldownsHud extends Module {
         float curY = y + headerH + 3.0f;
         for (CooldownEntry e : list) {
             drawScaledItem(context, e.stack(), x + 6.5f, curY + 1.5f, 11.5f);
-            Render2DHelper.drawScaledText(context, e.name(), x + 21.0f, curY + 3.0f, 0xFFF2F5FF, 0.72f, false);
+            Render2DHelper.drawScaledText(context, e.name(), x + 21.0f, curY + 3.0f, HudPanelRenderer.hudTextColor(1.0f), 0.72f, false);
 
             String secStr = String.format(Locale.US, "%.1fc", e.approxSeconds());
             float sw = Render2DHelper.getTextWidth(secStr, 0.70f);

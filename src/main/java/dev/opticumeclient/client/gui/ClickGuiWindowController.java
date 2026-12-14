@@ -291,7 +291,7 @@ public final class ClickGuiWindowController {
         Render2DHelper.drawRoundedRectFloat(context, rx, dy, resetW, 18.0f, 5.0f,
                 hovReset ? SystemTheme.DANGER : SystemTheme.elevated());
         Render2DHelper.drawCenteredText(context, "Reset HUD", rx + resetW * 0.5f, dy + 5.0f,
-                hovReset ? SystemTheme.onPrimary() : SystemTheme.foreground(), false);
+                hovReset ? SystemTheme.contrastOn(SystemTheme.DANGER) : SystemTheme.foreground(), false);
 
         boolean hov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, dx, dy, doneW, 18.0f);
         Render2DHelper.drawRoundedRectFloat(context, dx, dy, doneW, 18.0f, 5.0f,

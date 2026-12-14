@@ -60,7 +60,7 @@ public class AmbienceModule extends Module {
     private final NumberSetting skyScale = new NumberSetting("Sky Scale", "Масштаб узоров неба", 5.0, 1.0, 20.0, 0.5);
     private final NumberSetting skyIntensity = new NumberSetting("Sky Intensity", "Яркость и насыщенность свечения", 0.40, 0.05, 1.50, 0.05);
     private final NumberSetting skyOpacity = new NumberSetting("Sky Opacity", "Непрозрачность шейдерного неба", 1.0, 0.1, 1.0, 0.05);
-    private final NumberSetting nightBlend = new NumberSetting("Night Blend", "Степень ночного тона (Summer/Sakura)", 1.0, 0.0, 1.0, 0.05);
+    private final NumberSetting nightBlend = new NumberSetting("Night Blend", "Степень ночного тона (Summer Sky)", 1.0, 0.0, 1.0, 0.05);
     private final NumberSetting themeMix = new NumberSetting("Theme Mix", "Сила смешивания с цветом темы", 0.65, 0.0, 1.0, 0.05);
     private final NumberSetting thunderInterval = new NumberSetting("Thunder Interval", "Интервал молний в Thunder Sky", 8.0, 2.0, 20.0, 0.5);
     private final NumberSetting thunderChance = new NumberSetting("Thunder Chance", "Шанс вспышки молнии", 0.55, 0.05, 1.0, 0.05);
@@ -131,12 +131,19 @@ public class AmbienceModule extends Module {
         timeTicks.visibleWhen(() -> customTime.isEnabled() && timeMode.is("Custom"));
         moonPhase.visibleWhen(moonPhaseOverride::isEnabled);
 
-        customColor.visibleWhen(() -> colorMode.is("Custom"));
-        customColor2.visibleWhen(() -> colorMode.is("Custom"));
+        colorMode.visibleWhen(this::isShaderSkyMode);
+        customColor.visibleWhen(() -> isShaderSkyMode() && colorMode.is("Custom"));
+        customColor2.visibleWhen(() -> isShaderSkyMode() && colorMode.is("Custom"));
+        skySpeed.visibleWhen(this::isShaderSkyMode);
+        skyScale.visibleWhen(this::isShaderSkyMode);
+        skyIntensity.visibleWhen(this::isShaderSkyMode);
+        skyOpacity.visibleWhen(this::isShaderSkyMode);
+        nightBlend.visibleWhen(() -> skyMode.is("Summer Sky"));
+        themeMix.visibleWhen(this::isShaderSkyMode);
         thunderInterval.visibleWhen(() -> skyMode.is("Thunder"));
         thunderChance.visibleWhen(() -> skyMode.is("Thunder"));
         thunderGlow.visibleWhen(() -> skyMode.is("Thunder"));
-        hideVanillaSky.visibleWhen(this::isShaderSkyActive);
+        hideVanillaSky.visibleWhen(this::isShaderSkyMode);
 
         fogColor.visibleWhen(customFog::isEnabled);
         fogStart.visibleWhen(customFog::isEnabled);
@@ -271,12 +278,13 @@ public class AmbienceModule extends Module {
         return getShaderQualityIndex() == 0 ? 0.5f : 1.0f;
     }
 
-    public boolean isShaderSkyActive() {
-        if (!isEnabled()) {
-            return false;
-        }
+    public boolean isShaderSkyMode() {
         String mode = skyMode.getValue();
         return !"Vanilla".equals(mode) && !"Fog Only".equals(mode);
+    }
+
+    public boolean isShaderSkyActive() {
+        return isEnabled() && isShaderSkyMode();
     }
 
     public boolean isFogOnlyMode() {

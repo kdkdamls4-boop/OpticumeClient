@@ -51,13 +51,14 @@ public class NotificationsHud extends Module {
     public void onRender2D(GuiGraphicsExtractor context, float tickDelta) {
         if (!isEnabled() || mc.player == null) return;
 
-        boolean inChat = mc.gui.screen() instanceof ChatScreen;
-        if (DynamicIslandHud.shouldSuppressToasts() && !inChat) {
+        boolean inEdit = HudManager.getInstance().isEditMode();
+        boolean suppressed = DynamicIslandHud.shouldSuppressToasts();
+        if (suppressed && !inEdit) {
             return;
         }
 
         List<HudAlertBus.ToggleAlert> alerts = HudAlertBus.getInstance().getActiveAlerts();
-        if (alerts.isEmpty() && !inChat) {
+        if (alerts.isEmpty() && !inEdit) {
             return;
         }
 
@@ -79,11 +80,14 @@ public class NotificationsHud extends Module {
 
         HudPanelRenderer.beginWidget("Notifications");
         try {
-            if (alerts.isEmpty() && inChat) {
+            if (alerts.isEmpty() && inEdit) {
                 HudPanelRenderer.drawSurface(context, "Notifications", startX, startY, w, cardH, 5.5f, 210, 35);
                 Render2DHelper.drawCircle(context, startX + 11.0f, startY + cardH * 0.5f, 3.5f, 0xFF22C55E);
-                Render2DHelper.drawScaledText(context, "Notifications Preview", startX + 20.0f, startY + 5.5f, 0xFFFFFFFF, 0.74f, true);
-                Render2DHelper.drawScaledText(context, "Module toggle alerts", startX + 20.0f, startY + 14.5f, 0xFF9CA3AF, 0.66f, false);
+                Render2DHelper.drawScaledText(context, "Notifications Preview", startX + 20.0f, startY + 5.5f,
+                        HudPanelRenderer.hudTextColor(1.0f), 0.74f, false);
+                String subMsg = suppressed ? "Redirected to DynamicIsland" : "Module toggle alerts";
+                Render2DHelper.drawScaledText(context, subMsg, startX + 20.0f, startY + 14.5f,
+                        HudPanelRenderer.hudMutedColor(1.0f), 0.66f, false);
                 return;
             }
 

@@ -122,9 +122,10 @@ public final class NeuroPage {
                 : ColorUtils.interpolateColor(accent, 0xFFFFFFFF, tHov ? 0.18f : 0.0f);
         Render2DHelper.drawRoundedRectFloat(context, x + 9.0f, btnY, toggleW, btnH, 5.5f,
                 ColorUtils.withAlphaFactor(toggleBg, alpha));
+        int recTextCol = rec ? 0xFFFFFFFF : SystemTheme.contrastOn(toggleBg);
         Render2DHelper.drawCenteredText(context, rec ? "Stop Recording" : "Start Recording",
                 x + 9.0f + toggleW * 0.5f, btnY + 6.5f,
-                ColorUtils.rgba(rec ? 255 : 14, rec ? 255 : 16, rec ? 255 : 22, Math.round(255 * alpha)), false);
+                SystemTheme.fade(recTextCol, alpha), false);
 
         float clearX = x + 9.0f + toggleW + 6.0f;
         boolean cHov = isInside(mouseX, mouseY, clearX, btnY, clearW, btnH);
@@ -188,7 +189,7 @@ public final class NeuroPage {
                 : (samples < 8 ? "Need 8+ samples" : "Train Async");
         int trainTextCol = isTraining
                 ? SystemTheme.foreground()
-                : (canTrain ? ColorUtils.rgba(14, 16, 22, 255) : SystemTheme.mutedFg());
+                : (canTrain ? SystemTheme.contrastOn(trainBg) : SystemTheme.mutedFg());
         Render2DHelper.drawCenteredText(context, trainLabel, sx + trainW * 0.5f, actY + 6.5f,
                 ColorUtils.withAlphaFactor(trainTextCol, alpha), false);
 
@@ -212,7 +213,7 @@ public final class NeuroPage {
         float barW = sw - 14.0f;
         float barY = statY + 7.0f;
         Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 4.0f, 2.0f,
-                ColorUtils.rgba(255, 255, 255, Math.round(28 * alpha)));
+                SystemTheme.fade(SystemTheme.subtleTrack(0.11f), alpha));
         if (prog > 0.005f) {
             int c2 = ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
             Render2DHelper.drawGradientRoundedRectFloat(context, barX, barY, Math.max(4.0f, barW * prog), 4.0f, 2.0f,
@@ -372,7 +373,11 @@ public final class NeuroPage {
         Render2DHelper.drawRoundedRectFloat(context, x, trackY, fillW, trackH, 2.0f,
                 ColorUtils.withAlphaFactor(accent, alpha));
         float knobX = Mth.clamp(x + w * frac, x + 3.5f, x + w - 3.5f);
-        Render2DHelper.drawCircle(context, knobX, trackY + trackH * 0.5f, highlight ? 4.2f : 3.5f,
+        float knobR = highlight ? 4.2f : 3.5f;
+        float knobCy = trackY + trackH * 0.5f;
+        Render2DHelper.drawCircle(context, knobX, knobCy, knobR + 0.8f,
+                SystemTheme.fade(SystemTheme.sliderKnobBorder(), alpha));
+        Render2DHelper.drawCircle(context, knobX, knobCy, knobR,
                 ColorUtils.rgba(248, 250, 252, Math.round(255 * alpha)));
     }
 

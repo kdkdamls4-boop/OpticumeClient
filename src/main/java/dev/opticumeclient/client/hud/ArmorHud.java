@@ -19,8 +19,8 @@ import java.util.Locale;
  * Liquid Glass Armor & Hand Equipment HUD widget with durability bars and Smart Snap dragging.
  */
 public class ArmorHud extends Module {
-    private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 8.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 226.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 834.0, 0.0, 1920.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 180.0, 0.0, 1080.0, 1.0);
     private final ModeSetting layout = new ModeSetting("Layout", "Расположение слотов брони", "Vertical", "Vertical", "Horizontal");
 
     private final HudManager.DraggableWidget dragWidget;
@@ -102,6 +102,17 @@ public class ArmorHud extends Module {
             onTick();
         }
 
+        boolean anyNotEmpty = false;
+        for (int i = 0; i < 6; i++) {
+            if (cachedNotEmpty[i]) {
+                anyNotEmpty = true;
+                break;
+            }
+        }
+        if (!anyNotEmpty && !HudManager.getInstance().isEditMode()) {
+            return;
+        }
+
         boolean horizontal = layout.is("Horizontal");
         float cardW = horizontal ? (6 * 24.0f + 8.0f) : 118.0f;
         float cardH = horizontal ? 34.0f : (18.0f + 6 * 20.0f + 6.0f);
@@ -143,7 +154,7 @@ public class ArmorHud extends Module {
         }
 
         // Vertical Layout with Header + Durability Bars
-        Render2DHelper.drawScaledText(context, "Equipment", x + 7.0f, y + 5.0f, 0xFFFFFFFF, 0.78f, true);
+        Render2DHelper.drawScaledText(context, "Equipment", x + 7.0f, y + 5.0f, HudPanelRenderer.hudTextColor(1.0f), 0.78f, false);
         Render2DHelper.drawGradientRoundedRectFloat(context, x + 6.0f, y + 15.5f, cardW - 12.0f, 1.4f, 0.7f, c1, c1, c2, c2);
 
         float curY = y + 19.0f;
@@ -171,11 +182,11 @@ public class ArmorHud extends Module {
                 } else {
                     String itemName = cachedItemName[i];
                     if (itemName != null) {
-                        Render2DHelper.drawScaledText(context, itemName, x + 26.0f, curY + 4.0f, 0xFFFFFFFF, 0.70f, false);
+                        Render2DHelper.drawScaledText(context, itemName, x + 26.0f, curY + 4.0f, HudPanelRenderer.hudTextColor(1.0f), 0.70f, false);
                     }
                 }
             } else {
-                Render2DHelper.drawScaledText(context, "Empty slot", x + 26.0f, curY + 4.0f, 0x669CA3AF, 0.68f, false);
+                Render2DHelper.drawScaledText(context, "Empty slot", x + 26.0f, curY + 4.0f, HudPanelRenderer.hudMutedColor(0.90f), 0.68f, false);
             }
             curY += 20.0f;
         }

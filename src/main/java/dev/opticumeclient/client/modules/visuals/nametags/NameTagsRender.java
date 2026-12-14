@@ -173,6 +173,13 @@ public class NameTagsRender {
         int glassStartIdx = Math.max(0, drawList.size() - MAX_LIQUID_GLASS_TAGS);
         for (int i = 0; i < drawList.size(); i++) {
             TagState state = drawList.get(i);
+            // Light vertical overlap nudging against already placed tags
+            for (int j = 0; j < i; j++) {
+                TagState prev = drawList.get(j);
+                if (Math.abs(state.screenX - prev.screenX) < 68.0f && Math.abs(state.screenY - prev.screenY) < 16.0f) {
+                    state.screenY = prev.screenY - 17.0f;
+                }
+            }
             boolean allowGlass = (i >= glassStartIdx) && state.alpha > 0.7f;
             if (state.entity instanceof ItemEntity item) {
                 renderItemTag(context, state, item, allowGlass);
@@ -402,15 +409,16 @@ public class NameTagsRender {
             );
         }
 
-        if (module.viewArmor.isEnabled()) {
+        boolean closeLod = state.distanceSq <= 28.0 * 28.0;
+        if (closeLod && module.viewArmor.isEnabled()) {
             drawArmorRow(context, entity, centerX, y, sc, alpha);
         }
 
         float belowY = state.screenY + 3.0f * sc;
-        if (module.viewItem.isEnabled()) {
+        if (closeLod && module.viewItem.isEnabled()) {
             belowY = drawHeldItems(context, entity, centerX, belowY, sc, alpha);
         }
-        if (module.viewEffects.isEnabled()) {
+        if (closeLod && module.viewEffects.isEnabled()) {
             renderEffects(context, entity, centerX, belowY, sc, alpha);
         }
     }

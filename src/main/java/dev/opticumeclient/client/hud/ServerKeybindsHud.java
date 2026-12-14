@@ -86,7 +86,7 @@ public class ServerKeybindsHud extends Module {
             }
         }
 
-        boolean preview = mc.gui != null && mc.gui.screen() instanceof ChatScreen;
+        boolean preview = HudManager.getInstance().isEditMode();
         if (visibleBuffer.isEmpty() && !preview) {
             return;
         }
@@ -134,7 +134,7 @@ public class ServerKeybindsHud extends Module {
                 }
 
                 String name = Render2DHelper.trimToWidth(b.name(), 0.72f, w - 74.0f);
-                int textCol = b.count() > 0 ? 0xFFF1F5F9 : 0xFF7B8498;
+                int textCol = b.count() > 0 ? HudPanelRenderer.hudTextColor(1.0f) : HudPanelRenderer.hudMutedColor(0.90f);
                 Render2DHelper.drawScaledText(context, name, x + 21.0f, curY + 3.0f, textCol, 0.72f, false);
 
                 CachedBindTag tag = tagCache.computeIfAbsent(b.name(), k -> new CachedBindTag());

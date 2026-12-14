@@ -31,8 +31,8 @@ public class ColorUtils {
 
     public static int withAlphaFactor(int color, float alphaFactor) {
         int baseAlpha = (color >>> 24) & 0xFF;
-        if (baseAlpha == 0) baseAlpha = 255;
-        int newAlpha = Math.max(0, Math.min(255, (int) (baseAlpha * Math.max(0.0f, Math.min(1.0f, alphaFactor)))));
+        if (baseAlpha == 0) return color;
+        int newAlpha = Math.max(0, Math.min(255, Math.round(baseAlpha * Math.max(0.0f, Math.min(1.0f, alphaFactor)))));
         return (color & 0x00FFFFFF) | (newAlpha << 24);
     }
 
@@ -48,10 +48,10 @@ public class ColorUtils {
         int g2 = (c2 >>> 8) & 0xFF;
         int b2 = c2 & 0xFF;
 
-        int a = (int) (a1 + (a2 - a1) * f);
-        int r = (int) (r1 + (r2 - r1) * f);
-        int g = (int) (g1 + (g2 - g1) * f);
-        int b = (int) (b1 + (b2 - b1) * f);
+        int a = Math.round(a1 + (a2 - a1) * f);
+        int r = Math.round(r1 + (r2 - r1) * f);
+        int g = Math.round(g1 + (g2 - g1) * f);
+        int b = Math.round(b1 + (b2 - b1) * f);
         return rgba(r, g, b, a);
     }
 

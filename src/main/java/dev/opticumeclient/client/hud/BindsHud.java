@@ -23,7 +23,7 @@ import java.util.List;
  */
 public class BindsHud extends Module {
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 8.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 330.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 306.0, 0.0, 1080.0, 1.0);
     private final BooleanSetting onlyActiveSetting = new BooleanSetting("Only Enabled", "Показывать только включённые в данный момент модули", true);
 
     private final HudManager.DraggableWidget dragWidget;
@@ -68,8 +68,8 @@ public class BindsHud extends Module {
             rows.add(new BindRow(m.getName(), formatKey(m.getKeyBind()), m.isEnabled()));
         }
 
-        boolean inChat = mc.gui.screen() instanceof ChatScreen;
-        if (rows.isEmpty() && !inChat) {
+        boolean inEdit = HudManager.getInstance().isEditMode();
+        if (rows.isEmpty() && !inEdit) {
             return;
         }
 
@@ -100,7 +100,7 @@ public class BindsHud extends Module {
 
             float curY = y + headerH + 3.0f;
             for (BindRow r : list) {
-                int nameCol = r.active() ? 0xFFF4F6FF : 0xFF9CA3AF;
+                int nameCol = r.active() ? HudPanelRenderer.hudTextColor(1.0f) : HudPanelRenderer.hudMutedColor(1.0f);
                 Render2DHelper.drawScaledText(context, r.moduleName(), x + 7.0f, curY + 3.2f, nameCol, 0.74f, false);
 
                 String k = "[" + r.keyName() + "]";

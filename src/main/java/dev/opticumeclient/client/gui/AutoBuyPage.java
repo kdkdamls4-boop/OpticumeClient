@@ -300,11 +300,12 @@ public final class AutoBuyPage {
         boolean parsing = AutoBuyEngine.INSTANCE.parser.isActive();
 
         // Action buttons right-aligned: [AutoBuy ON/OFF] [Парсер] [Вкл все] [Выкл все]
-        float gap = 4.0f;
-        float disW = 48.0f;
-        float enW = 46.0f;
-        float parseW = 54.0f;
-        float abW = 62.0f;
+        float gap = w < 300.0f ? 2.5f : 4.0f;
+        float scale = w < 300.0f ? Math.max(0.72f, (w - 86.0f) / 222.0f) : 1.0f;
+        float disW = 48.0f * scale;
+        float enW = 46.0f * scale;
+        float parseW = 54.0f * scale;
+        float abW = 62.0f * scale;
 
         float disX = x + w - disW;
         float enX = disX - gap - enW;
@@ -321,7 +322,7 @@ public final class AutoBuyPage {
                 cfg.enabled, isInside(mouseX, mouseY, abX, y + 1.0f, abW, h - 2.0f), SystemTheme.SUCCESS, alpha);
 
         // Search input box on left
-        float searchW = Math.max(60.0f, abX - gap - x);
+        float searchW = Math.max(40.0f, abX - gap - x);
         boolean sHov = isInside(mouseX, mouseY, x, y + 1.0f, searchW, h - 2.0f);
         Render2DHelper.drawRoundedRectFloat(context, x, y + 1.0f, searchW, h - 2.0f, 5.0f,
                 SystemTheme.fade(searchFocused ? SystemTheme.elevated() : (sHov ? SystemTheme.surface() : SystemTheme.bg()), alpha));
@@ -587,9 +588,10 @@ public final class AutoBuyPage {
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.75f,
                 (active || hovered) ? ColorUtils.withAlphaFactor(accentColor, alpha * 0.8f)
                         : SystemTheme.fade(SystemTheme.border(), alpha * 0.7f));
-        float tw = Render2DHelper.getTextWidth(label, 0.58f);
+        String shown = Render2DHelper.trimToWidth(label, 0.58f, Math.max(8.0f, w - 6.0f));
+        float tw = Render2DHelper.getTextWidth(shown, 0.58f);
         int txtCol = active ? accentColor : (hovered ? SystemTheme.foreground() : SystemTheme.mutedFg());
-        Render2DHelper.drawScaledText(context, label, x + (w - tw) * 0.5f, y + (h - 6.0f) * 0.5f,
+        Render2DHelper.drawScaledText(context, shown, x + (w - tw) * 0.5f, y + (h - 6.0f) * 0.5f,
                 ColorUtils.withAlphaFactor(txtCol, alpha), 0.58f, false);
     }
 
@@ -625,16 +627,17 @@ public final class AutoBuyPage {
 
         // Toolbar clicks
         float topBarH = 22.0f;
-        float gap = 4.0f;
-        float disW = 48.0f;
-        float enW = 46.0f;
-        float parseW = 54.0f;
-        float abW = 62.0f;
+        float gap = mainW < 300.0f ? 2.5f : 4.0f;
+        float scale = mainW < 300.0f ? Math.max(0.72f, (mainW - 86.0f) / 222.0f) : 1.0f;
+        float disW = 48.0f * scale;
+        float enW = 46.0f * scale;
+        float parseW = 54.0f * scale;
+        float abW = 62.0f * scale;
         float disX = mainX + mainW - disW;
         float enX = disX - gap - enW;
         float parseX = enX - gap - parseW;
         float abX = parseX - gap - abW;
-        float searchW = Math.max(60.0f, abX - gap - mainX);
+        float searchW = Math.max(40.0f, abX - gap - mainX);
 
         if (isInside(mx, my, disX, iy + 1.0f, disW, topBarH - 2.0f)) {
             setAllShown(false);

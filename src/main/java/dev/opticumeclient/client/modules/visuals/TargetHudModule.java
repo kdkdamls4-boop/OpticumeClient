@@ -2,7 +2,9 @@ package dev.opticumeclient.client.modules.visuals;
 
 import dev.opticumeclient.client.friend.FriendManager;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.hud.HudManager;
+import dev.opticumeclient.client.hud.HudPanelRenderer;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
@@ -59,7 +61,8 @@ public class TargetHudModule extends Module {
     private final BooleanSetting showDistance = new BooleanSetting("Distance", "Отображать дистанцию до цели", true);
     private final NumberSetting posX = new NumberSetting("PosX", "Позиция X на экране", 520.0, 0.0, 1920.0, 2.0);
     private final NumberSetting posY = new NumberSetting("PosY", "Позиция Y на экране", 320.0, 0.0, 1080.0, 2.0);
-    private final ColorSetting barColor = new ColorSetting("BarColor", "Дополнительный цвет полосы здоровья (THM = под тему)", ColorUtils.OPTICUME_CYAN, true);
+    private final ColorSetting barColor = new ColorSetting("BarColor", "Дополнительный цвет полосы здоровья (THM = под тему)",
+            ThemeManager.getInstance().getCurrentTheme().getSecondaryColor(), true);
 
     private final Animation openAnim = new Animation(0.0f, 280L, Easing.EASE_OUT_BACK);
     private final List<HeadParticle> headParticles = new ArrayList<>();
@@ -441,17 +444,22 @@ public class TargetHudModule extends Module {
         int c1 = theme.getPrimaryColor();
         int c2 = barColor.isThemeSync() ? theme.getSecondaryColor() : barColor.getColor();
 
-        // Dual-tone obsidian glass card inspired by ThunderHack Recode
-        Render2DHelper.drawGlow(context, x, y, w, h, 8.0f, ColorUtils.withAlpha(c1, (int) (60 * alpha)));
-        Render2DHelper.drawRoundedRect(context, x, y, w, h, 7.0f, ColorUtils.withAlpha(0xFF0A0B10, (int) (235 * alpha)));
-        Render2DHelper.drawRoundedRect(context, x + 48.0f, y + 1.0f, w - 49.0f, h - 2.0f, 6.0f,
-                ColorUtils.withAlpha(0xFF11131D, (int) (220 * alpha)));
+        // Dual-tone obsidian / Liquid Glass card inspired by ThunderHack Recode
+        HudPanelRenderer.beginWidget("TargetHUD");
+        try {
+            HudPanelRenderer.drawSurface(context, "TargetHUD", x, y, w, h, 7.0f, Math.round(235 * alpha), 44);
+        } finally {
+            HudPanelRenderer.endWidget();
+        }
+        Render2DHelper.drawRoundedRectFloat(context, x + 48.0f, y + 1.0f, w - 49.0f, h - 2.0f, 6.0f,
+                SystemTheme.isDark() ? ColorUtils.withAlpha(0xFF11131D, (int) (145 * alpha))
+                        : SystemTheme.fade(SystemTheme.elevated(), 0.55f * alpha));
 
         // Subtle THUD / glow watermark texture on right side
-        Render2DHelper.drawTexture(context, TextureAssets.THUD, x + w - 46.0f, y + 4.0f, 40.0f, h - 8.0f,
+        Render2DHelper.drawTextureFloat(context, TextureAssets.THUD, x + w - 46.0f, y + 4.0f, 40.0f, h - 8.0f,
                 ColorUtils.withAlpha(c1, (int) (28 * alpha)));
 
-        Render2DHelper.drawRoundedOutline(context, x, y, w, h, 7.0f, 1.0f,
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 7.0f, 0.9f,
                 ColorUtils.withAlpha(ColorUtils.interpolateColor(c1, c2, 0.5f), (int) (130 * alpha)));
 
         float headSize = 40.0f;
@@ -464,7 +472,7 @@ public class TargetHudModule extends Module {
 
         String rawName = safeTargetName(target, 13);
         Render2DHelper.drawScaledText(context, rawName, contentX, y + 5.5f,
-                ColorUtils.withAlpha(0xFFFFFFFF, (int) (255 * alpha)), 0.85f, true);
+                HudPanelRenderer.hudTextColor(alpha), 0.85f, false);
 
         renderWinLoseBadge(context, target, curHp, absorption, x + w - 6.0f, y + 5.0f, alpha);
 

@@ -28,7 +28,7 @@ public class WatermarkHud extends Module {
     private final BooleanSetting autoCenter = new BooleanSetting(
             "Auto Center", "Всегда центрировать ватермарку по горизонтали экрана", true);
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 396.0, 0.0, 1920.0, 1.0);
-    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 37.0, 0.0, 1080.0, 1.0);
+    private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 44.0, 0.0, 1080.0, 1.0);
     private final HudManager.DraggableWidget dragWidget;
 
     private String cachedFpsStr = "0 FPS";

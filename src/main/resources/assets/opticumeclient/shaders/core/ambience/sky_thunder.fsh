@@ -18,6 +18,7 @@ layout(std140) uniform AmbienceSkyUniforms {
 #define ParamsIntensity (uBottomRightColor.y)
 #define ParamsSpeed     (uBottomRightColor.z)
 #define FogColor        uTopLeftColor
+#define uThemeMix       clamp(uTopRightColor.z, 0.0, 1.0)
 #define ThunderInterval (uText.x)
 #define ThunderChance   (uText.y)
 #define ThunderGlow     (uText.z)
@@ -146,20 +147,26 @@ void main() {
         }
     }
 
-    vec3 stormTop = mix(vec3(0.006, 0.007, 0.020), FogColor.rgb * 0.05, 0.5);
-    vec3 stormHorizon = mix(vec3(0.020, 0.022, 0.040), FogColor.rgb * 0.08, 0.5);
+    vec3 themeC1 = uTopLeftColor.rgb;
+    vec3 themeC2 = uBottomLeftColor.rgb;
+    float tMix = uThemeMix;
+
+    vec3 stormTop = mix(vec3(0.006, 0.007, 0.020), mix(FogColor.rgb * 0.05, themeC1 * 0.22, tMix), 0.65);
+    vec3 stormHorizon = mix(vec3(0.020, 0.022, 0.040), mix(FogColor.rgb * 0.08, themeC2 * 0.28, tMix), 0.65);
     vec3 stormBase = mix(stormHorizon, stormTop, smoothstep(-0.15, 0.7, rayW.y));
-    vec3 flashColor = vec3(0.75, 0.82, 1.0) * flash * ThunderGlow;
+    vec3 flashTint = mix(vec3(0.75, 0.82, 1.0), mix(themeC1, themeC2, 0.5) * 1.15, tMix * 0.45);
+    vec3 flashColor = flashTint * flash * ThunderGlow;
     vec3 finalSky = stormBase + flashColor * 0.25;
 
-    vec3 cloudBaseColor = mix(vec3(0.012, 0.012, 0.024), vec3(0.06, 0.07, 0.12), cloudDensity);
-    vec3 cloudLitColor = mix(vec3(0.02, 0.025, 0.05), vec3(0.8, 0.85, 1.0), cloudDensity * flash * ThunderGlow * 0.7);
+    vec3 cloudBaseColor = mix(vec3(0.012, 0.012, 0.024), mix(vec3(0.06, 0.07, 0.12), themeC1 * 0.24, tMix * 0.4), cloudDensity);
+    vec3 cloudLitColor = mix(vec3(0.02, 0.025, 0.05), mix(vec3(0.8, 0.85, 1.0), themeC2 * 1.1, tMix * 0.4), cloudDensity * flash * ThunderGlow * 0.7);
     vec3 finalCloud = mix(cloudBaseColor, cloudLitColor, min(flash * ThunderGlow, 1.0));
 
     float cloudMix = smoothstep(0.18, 0.48, cloudDensity);
     vec3 color = mix(finalSky, finalCloud, cloudMix);
 
-    color += vec3(0.85, 0.92, 1.0) * boltGlow * ThunderGlow * skyMask;
+    vec3 boltTint = mix(vec3(0.85, 0.92, 1.0), mix(themeC1, themeC2, 0.35), tMix * 0.35);
+    color += boltTint * boltGlow * ThunderGlow * skyMask;
     color *= mix(0.65, 1.55, clamp(ParamsIntensity, 0.05, 1.5));
 
     color = vec3(1.0) - exp(-max(color, vec3(0.0)) * 1.25);

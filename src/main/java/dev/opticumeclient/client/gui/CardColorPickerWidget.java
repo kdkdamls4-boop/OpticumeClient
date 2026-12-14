@@ -205,10 +205,6 @@ final class CardColorPickerWidget {
     }
 
     private static int contrastTextOn(int bgColor) {
-        int r = (bgColor >> 16) & 0xFF;
-        int g = (bgColor >> 8) & 0xFF;
-        int b = bgColor & 0xFF;
-        double luma = 0.299 * r + 0.587 * g + 0.114 * b;
-        return luma > 150.0 ? 0xFF0A0A0A : 0xFFFFFFFF;
+        return SystemTheme.contrastOn(bgColor);
     }
 }

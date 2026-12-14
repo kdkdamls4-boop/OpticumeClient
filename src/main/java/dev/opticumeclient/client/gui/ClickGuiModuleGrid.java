@@ -170,7 +170,7 @@ final class ClickGuiModuleGrid {
         int modCount = modules.size();
         float pad = 8.5f;
         float gap = 6.5f;
-        int cols = cw >= 390.0f ? 3 : 2;
+        int cols = cw >= 440.0f ? 3 : 2;
         float colW = (cw - pad * 2.0f - gap * (cols - 1)) / cols;
         if (colHeightsBuf.length < cols) {
             colHeightsBuf = new float[cols];

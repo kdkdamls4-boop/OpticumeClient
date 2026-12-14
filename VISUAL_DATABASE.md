@@ -20,7 +20,7 @@
   * Шейдер [`ui_liquid_glass.fsh`](src/main/resources/assets/opticumeclient/shaders/core/ui_liquid_glass.fsh) (`BlurredRectRenderState`): суперэллиптический SDF-край, краевой блик `Fresnel` (`glassFresnel`), преломление UV вдоль нормали и хроматическая дисперсия (`glassRefraction`), настраиваемые параметры `glassIntensity` / `glassBlur` на вкладке `Themes`.
   * Градиентные 4-угловые контуры [`RoundedRectRenderState.submitOutlineGradient`](src/main/java/dev/opticumeclient/client/render/RoundedRectRenderState.java) за **1 draw-call** (без 4× `enableScissor`).
   * Внешний радиальный ореол (`TextureAssets.GLOW_RADIAL`), мягкие угловые акценты и тактильный hover/press карточек.
-* **Палитра 12 Встроенных Тем (`ThemeManager.java`) + Кастомные Темы (Экспорт/Импорт `OC_THM1:`):**
+* **Палитра 27 Встроенных Тем (`ThemeManager.java`: 12 Opticume + 15 Desire) + Кастомные Темы (Экспорт/Импорт `OC_THM1:`):**
   1. 🌸 **Nursultan Alpha** (`#7B61FF` $\to$ `#00E5FF`)
   2. ⚡ **Catlavan Acid** (`#FF2A85` $\to$ `#00F0FF`)
   3. 💜 **Expensive Purple** (`#8A5CF6` $\to$ `#D946EF`)
@@ -96,7 +96,7 @@
 * **TargetESP (`targetesp/*`):** `7` режимов, `16` классов, `35` SPIR-V шейдеров и `12` текстур в `assets/opticumeclient/targetesp/`.
 * **Atmosphere 2.0 & Ambience (`AmbienceModule`, `AtmosphereRenderer`, `SkyPipelines`):** `9` процедурных шейдеров неба, 368-байтный UBO (`God Rays`, 3D DDA-частицы, Reverse-Z `Fog Softness`, `Post Grade`, `Vignette`, `Frost`, `Inferno Embers`) и `Shader Quality` (`Fast / Balanced / Ultra`).
 * **KillEffect 3D (`Shatter`, `Dissolve`, `Soul`, `Ash`), JumpCircles (`jump_effect.fsh`), MotionBlur, Hands, GlowESP, ShulkerPreview, ViewModel + SwingAnimations (`ViewModelEditorScreen` Bezier P1/P2).**
-* **CustomFont (`OpticumeFonts` / `MsdfFontFace`):** MSDF-шрифты (`Inter Medium`, `Inter Regular`, `Inter SemiBold`, `Outfit SemiBold`), `Long2FloatOpenHashMap` для кернинга и кэш `getWidth`/`trimToWidth` без аллокаций.
+* **CustomFont (`OpticumeFonts` / `MsdfFontFace`):** 8 MSDF-шрифтов (`sf_regular`, `productsans_regular`, `mainmenu_inter`, `sf_pro_medium`, `sf_pro_semibold`, `sf_pro_bold`, `dreamlinesf`, `eternal_heaven`), `Long2FloatOpenHashMap` для кернинга и кэш `getWidth`/`trimToWidth` без аллокаций.
 * **Zero-reflection Scissor & RenderPearl Batching:** прямой `@Shadow` доступ к `scissorStack` в [`ScissorStackAccessor.java`](src/main/java/dev/opticumeclient/mixin/ScissorStackAccessor.java) и [`OpticumeGuiContext.java`](src/main/java/dev/opticumeclient/client/render/font/OpticumeGuiContext.java); **0** прямых вызовов `GL11`/`glBegin`/`glEnd`/`GlStateManager`/`Tessellator`.
 
 ---

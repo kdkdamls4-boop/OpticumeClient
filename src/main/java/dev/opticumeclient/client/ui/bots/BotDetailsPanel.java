@@ -6,6 +6,7 @@ import dev.opticumeclient.client.bots.SessionState;
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.ThemeManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -133,37 +134,42 @@ final class BotDetailsPanel {
     private void renderInventory(ScreenBots host, GuiGraphicsExtractor context, LocalPlayer player,
                                  float x, float y, float w, float h, float labelY, int mouseX, int mouseY) {
         float sectionGap = 5f;
-        float slot = Math.min((w - SLOT_GAP * 8f) / 9f, (h - SLOT_GAP * 2f - sectionGap * 2f) / 5f);
-        slot = Math.max(12f, Math.min(slot, 32f));
+        float slot = Math.min((w - SLOT_GAP * 8f) / 9f, (h - SLOT_GAP * 4f - sectionGap * 2f) / 5f);
+        slot = Math.max(10f, Math.min(slot, 32f));
         float gridW = slot * 9f + SLOT_GAP * 8f;
         float gx = x + (w - gridW) / 2f;
 
         ItemStack hovered = ItemStack.EMPTY;
-        EquipmentSlot[] armor = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-        for (int col = 0; col < armor.length; col++) {
-            ItemStack stack = player != null ? player.getItemBySlot(armor[col]) : ItemStack.EMPTY;
-            if (slot(host, context, stack, gx + col * (slot + SLOT_GAP), y, slot, false, mouseX, mouseY)) hovered = stack;
-        }
-        ItemStack offhand = player != null ? player.getItemBySlot(EquipmentSlot.OFFHAND) : ItemStack.EMPTY;
-        if (slot(host, context, offhand, gx + 8f * (slot + SLOT_GAP), y, slot, false, mouseX, mouseY)) hovered = offhand;
+        context.enableScissor(Math.round(x), Math.round(y), Math.round(x + w), Math.round(y + h));
+        try {
+            EquipmentSlot[] armor = {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
+            for (int col = 0; col < armor.length; col++) {
+                ItemStack stack = player != null ? player.getItemBySlot(armor[col]) : ItemStack.EMPTY;
+                if (slot(host, context, stack, gx + col * (slot + SLOT_GAP), y, slot, false, mouseX, mouseY)) hovered = stack;
+            }
+            ItemStack offhand = player != null ? player.getItemBySlot(EquipmentSlot.OFFHAND) : ItemStack.EMPTY;
+            if (slot(host, context, offhand, gx + 8f * (slot + SLOT_GAP), y, slot, false, mouseX, mouseY)) hovered = offhand;
 
-        float rowsY = y + slot + sectionGap + SLOT_GAP;
-        for (int row = 0; row < 3; row++) {
+            float rowsY = y + slot + sectionGap + SLOT_GAP;
+            for (int row = 0; row < 3; row++) {
+                for (int col = 0; col < 9; col++) {
+                    ItemStack stack = player != null ? player.getInventory().getItem(9 + row * 9 + col) : ItemStack.EMPTY;
+                    if (slot(host, context, stack, gx + col * (slot + SLOT_GAP), rowsY + row * (slot + SLOT_GAP), slot, false, mouseX, mouseY)) {
+                        hovered = stack;
+                    }
+                }
+            }
+
+            float hotbarY = rowsY + 3f * (slot + SLOT_GAP) + sectionGap;
+            int selectedSlot = player != null ? player.getInventory().getSelectedSlot() : -1;
             for (int col = 0; col < 9; col++) {
-                ItemStack stack = player != null ? player.getInventory().getItem(9 + row * 9 + col) : ItemStack.EMPTY;
-                if (slot(host, context, stack, gx + col * (slot + SLOT_GAP), rowsY + row * (slot + SLOT_GAP), slot, false, mouseX, mouseY)) {
+                ItemStack stack = player != null ? player.getInventory().getItem(col) : ItemStack.EMPTY;
+                if (slot(host, context, stack, gx + col * (slot + SLOT_GAP), hotbarY, slot, col == selectedSlot, mouseX, mouseY)) {
                     hovered = stack;
                 }
             }
-        }
-
-        float hotbarY = rowsY + 3f * (slot + SLOT_GAP) + sectionGap;
-        int selectedSlot = player != null ? player.getInventory().getSelectedSlot() : -1;
-        for (int col = 0; col < 9; col++) {
-            ItemStack stack = player != null ? player.getInventory().getItem(col) : ItemStack.EMPTY;
-            if (slot(host, context, stack, gx + col * (slot + SLOT_GAP), hotbarY, slot, col == selectedSlot, mouseX, mouseY)) {
-                hovered = stack;
-            }
+        } finally {
+            context.disableScissor();
         }
 
         String right = !hovered.isEmpty() ? hovered.getHoverName().getString() : player == null ? "нет данных" : null;
@@ -178,13 +184,16 @@ final class BotDetailsPanel {
     private boolean slot(ScreenBots host, GuiGraphicsExtractor context, ItemStack stack,
                          float x, float y, float size, boolean active, int mouseX, int mouseY) {
         boolean hov = ScreenBots.isHovered(mouseX, mouseY, x, y, size, size) && !stack.isEmpty();
-        int fill = active ? 0x22FFFFFF : (hov ? 0x16FFFFFF : SystemTheme.fade(SystemTheme.elevated(), 0.72f));
+        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int fill = active ? ColorUtils.withAlpha(accent, 42)
+                : (hov ? SystemTheme.elevated() : SystemTheme.fade(SystemTheme.elevated(), 0.72f));
         Render2DHelper.drawRoundedRectFloat(context, x, y, size, size, 3.5f, fill);
         if (active) {
-            Render2DHelper.drawRoundedOutlineFloat(context, x, y, size, size, 3.5f, 0.9f, 0x70FFFFFF);
+            Render2DHelper.drawRoundedOutlineFloat(context, x, y, size, size, 3.5f, 0.9f, ColorUtils.withAlpha(accent, 190));
         }
         if (!stack.isEmpty()) {
-            host.queueItemDraw(stack, Math.round(x + (size - 16f) / 2f), Math.round(y + (size - 16f) / 2f));
+            float itemDraw = Math.min(16f, size - 2f);
+            host.queueItemDraw(stack, Math.round(x + (size - itemDraw) / 2f), Math.round(y + (size - itemDraw) / 2f), itemDraw);
         }
         return hov;
     }
@@ -200,7 +209,7 @@ final class BotDetailsPanel {
         float lineY = y + h - 5f - chat.size() * 10f;
         for (String line : chat) {
             Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(line, 0.72f, w - 12f),
-                    x + 6f, lineY, 0xFFE1E1E6, 0.72f, false);
+                    x + 6f, lineY, SystemTheme.foreground(), 0.72f, false);
             lineY += 10f;
         }
     }
@@ -209,10 +218,11 @@ final class BotDetailsPanel {
                                   ClientLevel level, float x, float y, float w, float h, int mouseX, int mouseY) {
         BotSessionManager manager = BotSessionManager.getInstance();
         Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4f, 0xFF08080A);
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4f, 0.8f, SystemTheme.fade(SystemTheme.border(), 0.75f));
 
         if (level == null || player == null) {
             String title;
-            int color = SystemTheme.mutedFg();
+            int color = 0xFFA1A1AA;
             switch (session.getState()) {
                 case CONNECTING -> title = "Подключение…";
                 case CONNECTED -> title = session == manager.getMainSession() ? "Не в игре" : "Загрузка мира…";

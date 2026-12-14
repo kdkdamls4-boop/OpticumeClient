@@ -146,7 +146,7 @@ public final class SkyPipelines {
 
         WorldRenderBridge.writeUniforms(uniformBuffer, UBO_SIZE, builder -> {
             builder.putMat4f(invViewProj);
-            builder.putVec4(renderW, renderH, 0.0f, 0.0f);
+            builder.putVec4(renderW, renderH, module.getSkyResolutionScale(), 0.0f);
             builder.putVec4(time, yawRad, pitchRad, module.getSkyScale());
             builder.putVec4(
                     WorldRenderBridge.red(c1),

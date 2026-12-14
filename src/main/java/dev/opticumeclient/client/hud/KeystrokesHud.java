@@ -191,13 +191,13 @@ public class KeystrokesHud extends Module {
             float subScale = 0.58f;
             float mw = Render2DHelper.getTextWidth(label, mainScale);
             float sw = Render2DHelper.getTextWidth(subLabel, subScale);
-            Render2DHelper.drawScaledText(context, label, kx + (kw - mw) * 0.5f, ky + 3.0f, 0xFFFFFFFF, mainScale, true);
+            Render2DHelper.drawScaledText(context, label, kx + (kw - mw) * 0.5f, ky + 3.0f, HudPanelRenderer.hudTextColor(1.0f), mainScale, false);
             int subCol = ColorUtils.interpolateColor(theme.getMutedTextColor(), 0xFFFFFFFF, progress);
             Render2DHelper.drawScaledText(context, subLabel, kx + (kw - sw) * 0.5f, ky + 11.5f, subCol, subScale, false);
         } else {
             float scale = 0.82f;
             float tw = Render2DHelper.getTextWidth(label, scale);
-            Render2DHelper.drawScaledText(context, label, kx + (kw - tw) * 0.5f, ky + (kh - 7.0f) * 0.5f, 0xFFFFFFFF, scale, true);
+            Render2DHelper.drawScaledText(context, label, kx + (kw - tw) * 0.5f, ky + (kh - 7.0f) * 0.5f, HudPanelRenderer.hudTextColor(1.0f), scale, false);
         }
     }
 }

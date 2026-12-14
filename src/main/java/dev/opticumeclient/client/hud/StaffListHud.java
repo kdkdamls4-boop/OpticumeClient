@@ -6,6 +6,7 @@ import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -28,13 +29,15 @@ public class StaffListHud extends Module {
 
     private record StaffEntry(String name, String statusTag, int statusColor) {}
 
-    private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 380.0, 0.0, 1920.0, 1.0);
+    private final BooleanSetting hideEmpty = new BooleanSetting("Hide Empty", "Скрывать виджет, если стафф не обнаружен", true);
+    private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 156.0, 0.0, 1920.0, 1.0);
     private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 36.0, 0.0, 1080.0, 1.0);
     private final HudManager.DraggableWidget dragWidget;
     private final List<StaffEntry> cachedStaffList = new ArrayList<>();
 
     public StaffListHud() {
         super("StaffList", "Детект модераторов и спектаторов на сервере", Category.HUD);
+        addSetting(hideEmpty);
         addSetting(posX);
         addSetting(posY);
         setEnabled(false);
@@ -98,6 +101,9 @@ public class StaffListHud extends Module {
     @Override
     public void onRender2D(GuiGraphicsExtractor context, float tickDelta) {
         if (!isEnabled() || mc.player == null) return;
+        if (cachedStaffList.isEmpty() && hideEmpty.isEnabled() && !HudManager.getInstance().isEditMode()) {
+            return;
+        }
         TextureAssets.ensureInitialized();
 
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
@@ -128,7 +134,7 @@ public class StaffListHud extends Module {
                 String sName = staff.name();
                 if (sName.length() > 12) sName = sName.substring(0, 11) + "..";
                 Render2DHelper.drawCircle(context, x + 10.0f, curY + 6.0f, 2.5f, staff.statusColor());
-                Render2DHelper.drawScaledText(context, sName, x + 16.0f, curY + 2.5f, 0xFFFFFFFF, 0.74f, false);
+                Render2DHelper.drawScaledText(context, sName, x + 16.0f, curY + 2.5f, HudPanelRenderer.hudTextColor(1.0f), 0.74f, false);
 
                 float tagW = Render2DHelper.getTextWidth(staff.statusTag(), 0.66f);
                 Render2DHelper.drawScaledText(context, staff.statusTag(), x + w - tagW - 6.0f, curY + 2.5f, staff.statusColor(), 0.66f, true);

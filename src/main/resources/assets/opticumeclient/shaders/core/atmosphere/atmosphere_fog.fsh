@@ -173,7 +173,8 @@ float fogNoise(vec3 p) {
 
 float fogNoiseQ(vec3 p, float quality) {
     if (quality < 0.5) {
-        return valueNoise(p);
+        vec3 rp = vec3(p.x * 0.80 - p.z * 0.60, p.y, p.x * 0.60 + p.z * 0.80);
+        return valueNoise(p) * 0.68 + valueNoise(rp * 1.97 + vec3(3.1, -2.4, 4.7)) * 0.32;
     }
     if (quality < 1.5) {
         return valueNoise(p) * 0.65 + valueNoise(p * 2.13) * 0.35;

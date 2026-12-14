@@ -116,9 +116,22 @@ public class TracersModule extends Module {
             double lx = net.minecraft.util.Mth.lerp(tickDelta, entity.xOld, entity.getX());
             double ly = net.minecraft.util.Mth.lerp(tickDelta, entity.yOld, entity.getY()) + entity.getBbHeight() * 0.5;
             double lz = net.minecraft.util.Mth.lerp(tickDelta, entity.zOld, entity.getZ());
+            int color = getTracerColor(entity);
             if (Render3DHelper.worldToScreen(lx, ly, lz, projPoint)) {
-                int color = getTracerColor(entity);
                 Render3DHelper.drawSmoothLine(context, ox, oy, projPoint[0], projPoint[1], thick, color, doGlow);
+            } else {
+                // Behind camera: project direction onto viewport edge so rear/flanking targets remain visible
+                net.minecraft.client.Camera cam = mc.gameRenderer.mainCamera();
+                net.minecraft.world.phys.Vec3 rel = new net.minecraft.world.phys.Vec3(lx, ly, lz).subtract(cam.position());
+                double yawRad = Math.toRadians(cam.yRot());
+                double rightX = -(rel.x * Math.cos(yawRad) + rel.z * Math.sin(yawRad));
+                double forwardZ = -(rel.z * Math.cos(yawRad) - rel.x * Math.sin(yawRad));
+                double angle = Math.atan2(-forwardZ, rightX);
+                float edgeX = ox + (float) Math.cos(angle) * (sw * 0.5f - 8.0f);
+                float edgeY = oy + (float) Math.sin(angle) * (sh * 0.5f - 8.0f);
+                edgeX = net.minecraft.util.Mth.clamp(edgeX, 4.0f, sw - 4.0f);
+                edgeY = net.minecraft.util.Mth.clamp(edgeY, 4.0f, sh - 4.0f);
+                Render3DHelper.drawSmoothLine(context, ox, oy, edgeX, edgeY, thick, ColorUtils.withAlphaFactor(color, 0.72f), doGlow);
             }
         }
     }

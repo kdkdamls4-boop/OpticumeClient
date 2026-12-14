@@ -196,7 +196,9 @@ public class BlockOverlayModule extends Module {
     }
 
     private int fillColor(double x, double y, double z, Color accent, Color hot, float time) {
-        float alpha = opacity.getFloatValue();
+        double dist = Math.sqrt(x * x + y * y + z * z);
+        float distFade = dist > 4.5 ? Mth.clamp(1.0f - (float) ((dist - 4.5) / 6.0) * 0.55f, 0.35f, 1.0f) : 1.0f;
+        float alpha = opacity.getFloatValue() * distFade;
         switch (mode.getMode()) {
             case "Plasma" -> {
                 float t = time * plasmaSpeed.getFloatValue();
