@@ -9,6 +9,7 @@ import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
@@ -54,8 +55,10 @@ public final class HudPanelRenderer {
         radius = Math.min(radius, Math.min(w, h) * 0.48f);
 
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int accent1 = theme.getPrimaryColor();
-        int accent2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int accent1 = pair[0];
+        int accent2 = pair[1];
         float alphaFrac = Math.max(0.0f, Math.min(1.0f, baseAlpha / 235.0f));
         if (alphaFrac <= 0.01f) return;
 
@@ -143,9 +146,10 @@ public final class HudPanelRenderer {
         }
 
         // Hairline separator below header
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
         if (relic) {
             int sepCol = dark ? ColorUtils.rgba(255, 255, 255, Math.round(24.0f * alpha))
                     : SystemTheme.fade(SystemTheme.border(), alpha);
@@ -172,15 +176,25 @@ public final class HudPanelRenderer {
     }
 
     public static int hudTextColor(float alpha) {
-        return SystemTheme.isDark()
-                ? ColorUtils.rgba(232, 235, 244, Math.round(245.0f * Math.max(0.0f, Math.min(1.0f, alpha))))
-                : SystemTheme.fade(SystemTheme.foreground(), alpha);
+        float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
+        if (!SystemTheme.isOpticumeStyle()) {
+            return SystemTheme.fade(SystemTheme.foreground(), clamped);
+        }
+        if (SystemTheme.isDark()) {
+            return ColorUtils.withAlphaFactor(ThemeManager.getInstance().getCurrentTheme().getTextColor(), clamped);
+        }
+        return SystemTheme.fade(SystemTheme.foreground(), clamped);
     }
 
     public static int hudMutedColor(float alpha) {
-        return SystemTheme.isDark()
-                ? ColorUtils.rgba(156, 163, 175, Math.round(215.0f * Math.max(0.0f, Math.min(1.0f, alpha))))
-                : SystemTheme.fade(SystemTheme.mutedFg(), alpha);
+        float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
+        if (!SystemTheme.isOpticumeStyle()) {
+            return SystemTheme.fade(SystemTheme.mutedFg(), clamped);
+        }
+        if (SystemTheme.isDark()) {
+            return ColorUtils.withAlphaFactor(ThemeManager.getInstance().getCurrentTheme().getMutedTextColor(), clamped);
+        }
+        return SystemTheme.fade(SystemTheme.mutedFg(), clamped);
     }
 
     public static void drawGlowIcon(GuiGraphicsExtractor context, Identifier tex, float x, float centerY, float size,

@@ -7,6 +7,7 @@ import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.render.UiSpring;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -143,9 +144,10 @@ final class ClickGuiSidebar {
                 int mouseX, int mouseY, float alpha) {
         float expandRatio = Mth.clamp((sw - SIDEBAR_COLLAPSED_W) / (SIDEBAR_EXPANDED_W - SIDEBAR_COLLAPSED_W), 0.0f, 1.0f);
         boolean opticume = SystemTheme.isOpticumeStyle();
-        Theme currentTheme = ThemeManager.getInstance().getCurrentTheme();
-        int accent = ThemeManager.getInstance().getAccentColor(0);
-        int secondary = currentTheme != null ? currentTheme.getSecondaryColor() : ThemeManager.getInstance().getAccentColor(24);
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.GUI_BORDERS, 0, 24, pair);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
+        int secondary = pair[1];
 
         context.enableScissor(Math.round(sx), Math.round(sy), Math.round(sx + sw), Math.round(sy + sh));
         try {

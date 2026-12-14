@@ -9,6 +9,7 @@ import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.setting.GroupSetting;
 import dev.opticumeclient.client.setting.Setting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -132,7 +133,7 @@ public final class SystemSearchModal {
         double localMx = toModalX(mouseX, screenW);
         double localMy = toModalY(mouseY, screenH);
         boolean opticume = SystemTheme.isOpticumeStyle();
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
 
         Matrix3x2fStack pose = context.pose();
         pose.pushMatrix();

@@ -21,8 +21,9 @@ void main() {
     vec2 localPos = (fragCoord - 0.5) * size;
     vec2 q = abs(localPos) - halfSize + vec2(radius);
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-    float aa = max(fwidth(dist), 0.75);
-    float mask = clamp(0.5 - dist / aa, 0.0, 1.0);
+    float px = max(length(vec2(dFdx(dist), dFdy(dist))), 0.001);
+    float aa = px * 1.05;
+    float mask = smoothstep(0.5 * aa, -0.5 * aa, dist);
     float outAlpha = mask * overallAlpha;
     if (outAlpha <= 0.003) {
         discard;

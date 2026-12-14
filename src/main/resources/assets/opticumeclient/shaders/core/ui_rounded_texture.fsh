@@ -42,12 +42,16 @@ void main() {
     }
 
     float mask = 1.0;
+    vec2 paddedSize = size + vec2(2.0);
+    vec2 localPos = (fragCoord - 0.5) * paddedSize;
+    vec2 q = abs(localPos) - halfSize + vec2(radius);
+    float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
     if (radius > 0.001) {
-        vec2 localPos = (fragCoord - 0.5) * size;
-        vec2 q = abs(localPos) - halfSize + vec2(radius);
-        float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-        float aa = max(fwidth(dist), 0.75);
-        mask = clamp(0.5 - dist / aa, 0.0, 1.0);
+        float px = max(length(vec2(dFdx(dist), dFdy(dist))), 0.001);
+        float aa = px * 1.05;
+        mask = smoothstep(0.5 * aa, -0.5 * aa, dist);
+    } else if (abs(localPos.x) > halfSize.x || abs(localPos.y) > halfSize.y) {
+        discard;
     }
 
     float outA = texSample.a * mask;

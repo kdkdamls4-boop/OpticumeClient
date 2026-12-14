@@ -11,6 +11,7 @@ import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
@@ -97,7 +98,7 @@ public final class NeuroPage {
 
     private void renderLeftColumn(GuiGraphicsExtractor context, NeuroDatasetRecorder recorder, GruRotationModel model,
                                   float x, float y, float w, float h, int mouseX, int mouseY, float alpha) {
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
 
         // Compact sub-tabs in left column so Mini (545x335) stays unclipped
         float tabH = 18.0f;
@@ -170,7 +171,7 @@ public final class NeuroPage {
                 : ColorUtils.interpolateColor(accent, 0xFFFFFFFF, tHov ? 0.18f : 0.0f);
         Render2DHelper.drawRoundedRectFloat(context, x + 9.0f, btnY, toggleW, btnH, 5.5f,
                 ColorUtils.withAlphaFactor(toggleBg, alpha));
-        int recTextCol = rec ? 0xFFFFFFFF : SystemTheme.contrastOn(toggleBg);
+        int recTextCol = SystemTheme.contrastOn(toggleBg);
         Render2DHelper.drawCenteredText(context, rec ? "Stop Recording" : "Start Recording",
                 x + 9.0f + toggleW * 0.5f, btnY + 6.0f,
                 SystemTheme.fade(recTextCol, alpha), false);
@@ -445,7 +446,7 @@ public final class NeuroPage {
             Render2DHelper.drawRoundedRectFloat(context, ix, actY, botW, actH, 5.5f, ColorUtils.withAlphaFactor(bBg, alpha));
             Render2DHelper.drawCenteredText(context, botOn ? "Stop Bot" : "Spawn Bot",
                     ix + botW * 0.5f, actY + 7.5f,
-                    ColorUtils.withAlphaFactor(botOn ? 0xFFFFFFFF : SystemTheme.contrastOn(bBg), alpha), false);
+                    ColorUtils.withAlphaFactor(SystemTheme.contrastOn(bBg), alpha), false);
 
             float rx = ix + botW + 6.0f;
             boolean rHov = isInside(mouseX, mouseY, rx, actY, resetW, actH);
@@ -487,7 +488,7 @@ public final class NeuroPage {
 
     private void renderDatasetsColumn(GuiGraphicsExtractor context, float dt, NeuroDatasetRecorder recorder,
                                       float x, float y, float w, float h, int mouseX, int mouseY, float alpha) {
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
         long now = System.currentTimeMillis();
         if (confirmDeleteName != null && now > confirmDeleteExpireMs) {
             confirmDeleteName = null;
@@ -542,10 +543,11 @@ public final class NeuroPage {
 
         float createX = ix + iw - createW;
         boolean crHov = isInside(mouseX, mouseY, createX, barY, createW, barH);
+        int createFill = ColorUtils.interpolateColor(accent, 0xFFFFFFFF, crHov ? 0.2f : 0.0f);
         Render2DHelper.drawRoundedRectFloat(context, createX, barY, createW, barH, 5.0f,
-                ColorUtils.withAlphaFactor(ColorUtils.interpolateColor(accent, 0xFFFFFFFF, crHov ? 0.2f : 0.0f), alpha));
+                ColorUtils.withAlphaFactor(createFill, alpha));
         Render2DHelper.drawCenteredText(context, "Create", createX + createW * 0.5f, barY + 6.0f,
-                ColorUtils.rgba(14, 16, 22, Math.round(255 * alpha)), false);
+                ColorUtils.withAlphaFactor(SystemTheme.contrastOn(createFill), alpha), false);
 
         // Bulk actions bar at bottom
         float bulkH = 20.0f;
@@ -582,7 +584,8 @@ public final class NeuroPage {
                     SystemTheme.fade(dbHov ? SystemTheme.DANGER : SystemTheme.border(), alpha));
         }
         String dbLabel = bulkConfirming ? "Sure?" : ("Del (" + selCount + ")");
-        int dbCol = bulkConfirming ? 0xFFFFFFFF : (canDelBulk ? (dbHov ? SystemTheme.DANGER : SystemTheme.foreground()) : SystemTheme.mutedFg());
+        int dbCol = bulkConfirming ? SystemTheme.contrastOn(dbBg)
+                : (canDelBulk ? (dbHov ? SystemTheme.DANGER : SystemTheme.foreground()) : SystemTheme.mutedFg());
         Render2DHelper.drawCenteredText(context, dbLabel, delBulkX + delBulkW * 0.5f, bulkY + 6.5f,
                 ColorUtils.withAlphaFactor(dbCol, alpha), false);
 
@@ -649,7 +652,7 @@ public final class NeuroPage {
                         Render2DHelper.drawRoundedRectFloat(context, delX, delY, delW, delH, 3.5f,
                                 ColorUtils.withAlphaFactor(SystemTheme.DANGER, alpha));
                         Render2DHelper.drawCenteredText(context, "Del?", delX + delW * 0.5f, delY + 3.5f,
-                                ColorUtils.withAlphaFactor(0xFFFFFFFF, alpha), false);
+                                ColorUtils.withAlphaFactor(SystemTheme.contrastOn(SystemTheme.DANGER), alpha), false);
                     } else {
                         Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_TRASH, delX + 3.0f, delY + 2.0f, 10.0f, 10.0f,
                                 SystemTheme.fade(delHov ? SystemTheme.DANGER : SystemTheme.mutedFg(), alpha));

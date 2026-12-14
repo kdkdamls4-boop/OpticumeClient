@@ -7,8 +7,8 @@ import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
-import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -89,9 +89,7 @@ public class BindsHud extends Module {
         float x = dragWidget.getX();
         float y = dragWidget.getY();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int c1 = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_WIDGETS, 0);
 
         HudPanelRenderer.beginWidget("BindsHUD");
         try {
@@ -108,7 +106,8 @@ public class BindsHud extends Module {
                 float pillW = kw + 6.0f;
                 float bx = x + w - pillW - 6.0f;
                 Render2DHelper.drawRoundedRectFloat(context, bx, curY + 1.5f, pillW, 11.5f, 3.0f, ColorUtils.withAlpha(c1, r.active() ? 48 : 22));
-                Render2DHelper.drawScaledText(context, k, bx + 3.0f, curY + 3.5f, r.active() ? c1 : 0xFF9CA3AF, 0.68f, false);
+                Render2DHelper.drawScaledText(context, k, bx + 3.0f, curY + 3.5f,
+                        r.active() ? c1 : HudPanelRenderer.hudMutedColor(1.0f), 0.68f, false);
                 curY += rowH;
             }
         } finally {

@@ -54,6 +54,7 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
     private final float u1;
     private final float v1;
     private final int color;
+    private final FilterMode filterMode;
     private final Matrix3x2f pose;
     private final ScreenRectangle scissorArea;
     private ScreenRectangle cachedBounds;
@@ -71,6 +72,7 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
             float u1,
             float v1,
             int color,
+            FilterMode filterMode,
             Matrix3x2f pose,
             ScreenRectangle scissorArea
     ) {
@@ -85,6 +87,7 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
         this.u1 = u1;
         this.v1 = v1;
         this.color = color;
+        this.filterMode = filterMode != null ? filterMode : FilterMode.LINEAR;
         this.pose = pose;
         this.scissorArea = scissorArea;
     }
@@ -102,6 +105,24 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
             float uWidth,
             float vHeight,
             int color
+    ) {
+        return submit(context, textureId, x, y, w, h, radius, u, v, uWidth, vHeight, color, FilterMode.LINEAR);
+    }
+
+    public static boolean submit(
+            GuiGraphicsExtractor context,
+            Identifier textureId,
+            float x,
+            float y,
+            float w,
+            float h,
+            float radius,
+            float u,
+            float v,
+            float uWidth,
+            float vHeight,
+            int color,
+            FilterMode filterMode
     ) {
         if (context == null || textureId == null || w <= 0.25f || h <= 0.25f) {
             return false;
@@ -146,6 +167,7 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
                 radius,
                 u, v, u + uWidth, v + vHeight,
                 color,
+                filterMode,
                 new Matrix3x2f(context.pose()),
                 guiCtx.opticume$peekScissor()
         );
@@ -180,14 +202,21 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
 
     @Override
     public void buildVertices(VertexConsumer vc) {
-        float x0 = x;
-        float y0 = y;
-        float x1 = x + w;
-        float y1 = y + h;
-        vc.addVertexWith2DPose(pose, x0, y0).setUv(u0, v0).setColor(color).setUv3(w, h).setNormal(0.0f, 0.0f, 0.0f).setLineWidth(radius);
-        vc.addVertexWith2DPose(pose, x0, y1).setUv(u0, v1).setColor(color).setUv3(w, h).setNormal(0.0f, 1.0f, 0.0f).setLineWidth(radius);
-        vc.addVertexWith2DPose(pose, x1, y1).setUv(u1, v1).setColor(color).setUv3(w, h).setNormal(1.0f, 1.0f, 0.0f).setLineWidth(radius);
-        vc.addVertexWith2DPose(pose, x1, y0).setUv(u1, v0).setColor(color).setUv3(w, h).setNormal(1.0f, 0.0f, 0.0f).setLineWidth(radius);
+        float pad = 1.0f;
+        float x0 = x - pad;
+        float y0 = y - pad;
+        float x1 = x + w + pad;
+        float y1 = y + h + pad;
+        float du = (u1 - u0) * (pad / w);
+        float dv = (v1 - v0) * (pad / h);
+        float pu0 = u0 - du;
+        float pv0 = v0 - dv;
+        float pu1 = u1 + du;
+        float pv1 = v1 + dv;
+        vc.addVertexWith2DPose(pose, x0, y0).setUv(pu0, pv0).setColor(color).setUv3(w, h).setNormal(0.0f, 0.0f, 0.0f).setLineWidth(radius);
+        vc.addVertexWith2DPose(pose, x0, y1).setUv(pu0, pv1).setColor(color).setUv3(w, h).setNormal(0.0f, 1.0f, 0.0f).setLineWidth(radius);
+        vc.addVertexWith2DPose(pose, x1, y1).setUv(pu1, pv1).setColor(color).setUv3(w, h).setNormal(1.0f, 1.0f, 0.0f).setLineWidth(radius);
+        vc.addVertexWith2DPose(pose, x1, y0).setUv(pu1, pv0).setColor(color).setUv3(w, h).setNormal(1.0f, 0.0f, 0.0f).setLineWidth(radius);
     }
 
     @Override
@@ -197,7 +226,7 @@ public final class RoundedTextureRenderState implements GuiElementRenderState {
 
     @Override
     public TextureSetup textureSetup() {
-        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        GpuSampler sampler = RenderSystem.getSamplerCache().getClampToEdge(filterMode);
         return TextureSetup.singleTexture(textureView, sampler);
     }
 

@@ -1,12 +1,13 @@
 package dev.opticumeclient.client.hud;
 
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
-import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
 import dev.opticumeclient.client.services.media.CoverArtManager;
 import dev.opticumeclient.client.services.media.LyricsService;
@@ -74,9 +75,10 @@ public class MediaPlayerHud extends Module {
         boolean inEdit = HudManager.getInstance().isEditMode();
         if (!track.active() && !inEdit) return;
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         String title = track.active() ? track.title() : "No active media";
         String artist = track.active() ? (track.artist().isBlank() ? "Windows SMTC" : track.artist()) : "Play music in Spotify / Browser";
@@ -102,7 +104,7 @@ public class MediaPlayerHud extends Module {
             float artY = y + 7.0f;
             Identifier coverTex = CoverArtManager.getInstance().getTextureId();
             float coverAlpha = CoverArtManager.getInstance().updateFade();
-            Render2DHelper.drawRoundedRectFloat(context, artX, artY, artSize, artSize, 5.0f, 0x99161925);
+            Render2DHelper.drawRoundedRectFloat(context, artX, artY, artSize, artSize, 5.0f, SystemTheme.subtleContainer());
             if (coverTex != null && coverAlpha > 0.02f) {
                 Render2DHelper.drawTextureFloat(context, coverTex, artX, artY, artSize, artSize,
                         ColorUtils.rgba(255, 255, 255, Math.round(255 * coverAlpha)));
@@ -127,7 +129,7 @@ public class MediaPlayerHud extends Module {
             float barY = artY + artSize - 3.0f;
             float barW = textMaxW - 2.0f;
             float pct = durSec > 0.1 ? Mth.clamp((float) (posSec / durSec), 0.0f, 1.0f) : 0.0f;
-            Render2DHelper.drawRoundedRectFloat(context, tx, barY, barW, 2.0f, 1.0f, 0x33FFFFFF);
+            Render2DHelper.drawRoundedRectFloat(context, tx, barY, barW, 2.0f, 1.0f, SystemTheme.subtleContainer());
             if (pct > 0.01f) {
                 Render2DHelper.drawGradientRoundedRectFloat(context, tx, barY, Math.max(2.0f, barW * pct), 2.0f, 1.0f,
                         c1, c1, c2, c2);
@@ -139,7 +141,8 @@ public class MediaPlayerHud extends Module {
                 float lx = x + 8.0f;
                 float ly = y + 44.5f;
                 float lw = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_MEDIUM, line, 6.6f);
-                HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, line, lx, ly, 6.6f, 0xAA8E97AB);
+                HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, line, lx, ly, 6.6f,
+                        HudPanelRenderer.hudMutedColor(0.85f));
                 int clipW = Math.max(1, Math.round(lw * lyric.progress()));
                 context.enableScissor(Math.round(lx), Math.round(ly - 1.0f), Math.round(lx + clipW), Math.round(ly + 11.0f));
                 try {
@@ -168,10 +171,10 @@ public class MediaPlayerHud extends Module {
         for (int i = 0; i < 3; i++) {
             float bx = x + i * 13.0f;
             boolean hov = interactive && lmx >= bx && lmx <= bx + 11.0f && lmy >= y && lmy <= y + 11.0f;
-            int bg = hov ? ColorUtils.withAlpha(accent, 90) : 0x26FFFFFF;
+            int bg = hov ? ColorUtils.withAlpha(accent, 90) : SystemTheme.subtleContainer();
             Render2DHelper.drawRoundedRectFloat(context, bx, y, 11.0f, 11.0f, 3.0f, bg);
             Render2DHelper.drawCenteredText(context, glyphs[i], bx + 5.5f, y + 2.2f,
-                    hov ? 0xFFFFFFFF : 0xFFCBD5E1, false);
+                    hov ? SystemTheme.contrastOn(accent) : HudPanelRenderer.hudMutedColor(1.0f), false);
             if (hov && clickEdge) {
                 if (i == 0) SmtcBridge.getInstance().prevTrack();
                 else if (i == 1) SmtcBridge.getInstance().togglePlayPause();

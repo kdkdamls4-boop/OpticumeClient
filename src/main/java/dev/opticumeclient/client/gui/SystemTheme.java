@@ -82,6 +82,7 @@ public final class SystemTheme {
     private static ClickGuiStyle lastStyle = null;
     private static Theme lastThemeRef = null;
     private static int lastThemeRevision = -1;
+    private static Theme.ThemeTone lastThemeTone = null;
     private static int lastThemePrim = 0;
     private static int lastThemeSec = 0;
     private static int lastThemeBg = 0;
@@ -117,6 +118,7 @@ public final class SystemTheme {
         cacheValid = false;
         lastStyle = null;
         lastThemeRef = null;
+        lastThemeTone = null;
         lastThemeRevision = -1;
         cachedBg = D_BG;
         cachedSurface = D_SURFACE;
@@ -134,9 +136,14 @@ public final class SystemTheme {
     }
 
     public static void toggleDark() {
+        setDark(!isDark());
+    }
+
+    public static void setDark(boolean dark) {
         ensureLoaded();
-        darkMode = !darkMode;
+        darkMode = dark;
         MenuConfigStore.save(obj -> obj.addProperty(CONFIG_KEY_DARK, darkMode));
+        ThemeManager.getInstance().onDarkModeChanged(darkMode);
         refreshPaletteCache();
     }
 
@@ -288,7 +295,9 @@ public final class SystemTheme {
         }
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
         int rev = theme != null ? theme.getRevision() : 0;
+        Theme.ThemeTone tone = theme != null ? theme.getTone() : Theme.ThemeTone.DARK;
         if (cacheValid && style == lastStyle && theme == lastThemeRef
+                && tone == lastThemeTone
                 && rev == lastThemeRevision && Float.floatToIntBits(darkMix) == lastDarkMixBits) {
             return;
         }
@@ -298,6 +307,8 @@ public final class SystemTheme {
     private static void refreshPaletteCache() {
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
         int rev = theme != null ? theme.getRevision() : 0;
+        Theme.ThemeTone tone = theme != null ? theme.getTone() : Theme.ThemeTone.DARK;
+        boolean userModText = theme != null && theme.hasUserModifiedText();
         int tPrim = theme != null ? theme.getPrimaryColor() : 0xFF2DD4BF;
         int tSec = theme != null ? theme.getSecondaryColor() : 0xFF0EA5E9;
         int tBg = theme != null ? theme.getBackgroundColor() : 0xEC0B0C12;
@@ -310,6 +321,7 @@ public final class SystemTheme {
                 && mixBits == lastDarkMixBits
                 && style == lastStyle
                 && theme == lastThemeRef
+                && tone == lastThemeTone
                 && rev == lastThemeRevision
                 && tPrim == lastThemePrim
                 && tSec == lastThemeSec
@@ -320,7 +332,7 @@ public final class SystemTheme {
             return;
         }
 
-        PaletteSnapshot snap = computePalette(style, darkMix, tPrim, tSec, tBg, tCard, tText, tMuted);
+        PaletteSnapshot snap = computePalette(style, darkMix, tPrim, tSec, tBg, tCard, tText, tMuted, tone, userModText);
         cachedBg = snap.bg();
         cachedSurface = snap.surface();
         cachedElevated = snap.elevated();
@@ -333,6 +345,7 @@ public final class SystemTheme {
         lastDarkMixBits = mixBits;
         lastStyle = style;
         lastThemeRef = theme;
+        lastThemeTone = tone;
         lastThemeRevision = rev;
         lastThemePrim = tPrim;
         lastThemeSec = tSec;
@@ -356,8 +369,28 @@ public final class SystemTheme {
             int themeText,
             int themeMuted
     ) {
+        return computePalette(clickGuiStyle, mix, themePrimary, themeSecondary, themeBg, themeCard, themeText, themeMuted,
+                Theme.inferToneFromBackground(themeBg), false);
+    }
+
+    /**
+     * Pure-Java palette calculation respecting native Light/Dark theme tone and user-edited text colors.
+     */
+    public static PaletteSnapshot computePalette(
+            ClickGuiStyle clickGuiStyle,
+            float mix,
+            int themePrimary,
+            int themeSecondary,
+            int themeBg,
+            int themeCard,
+            int themeText,
+            int themeMuted,
+            Theme.ThemeTone tone,
+            boolean userModifiedText
+    ) {
         ClickGuiStyle resolvedStyle = clickGuiStyle != null ? clickGuiStyle : ClickGuiStyle.OPTICUME;
         float clampedMix = Float.isFinite(mix) ? clampFloat(mix, 0.0f, 1.0f) : 1.0f;
+        Theme.ThemeTone resolvedTone = tone != null ? tone : Theme.inferToneFromBackground(themeBg);
 
         if (resolvedStyle == ClickGuiStyle.SYSTEM) {
             int bg = lerpArgb(L_BG, D_BG, clampedMix);
@@ -387,14 +420,30 @@ public final class SystemTheme {
         int dOptPrimary = opPrim;
         int dOptFg = opText;
 
-        // Opticume Light Palette: clean frosted daylight glass subtly tinted with primary/secondary
-        int lOptBg = lerpArgb(0xFFF6F8FC, opPrim, 0.05f);
-        int lOptSurface = lerpArgb(0xFFEDF1F8, opSec, 0.07f);
-        int lOptElevated = lerpArgb(0xFFE3E8F2, opPrim, 0.10f);
-        int lOptBorder = lerpArgb(0xFFD0D7E5, opPrim, 0.22f);
-        int lOptMuted = 0xFF5E6576;
+        // Opticume Light Palette: native Light theme respects user/preset colors with WCAG >= 4.5 guard;
+        // Dark theme viewed in Light mode preserves frosted daylight backdrop while respecting dark user text.
+        int lOptBg;
+        int lOptSurface;
+        int lOptElevated;
+        int lOptBorder;
         int lOptPrimary = darkenForLightSurface(opPrim, 0.18f);
-        int lOptFg = L_FG;
+        int lOptFg;
+        int lOptMuted;
+        if (resolvedTone == Theme.ThemeTone.LIGHT) {
+            lOptBg = lerpArgb(0xFFF6F8FC, opBg, 0.86f);
+            lOptSurface = lerpArgb(0xFFEDF1F8, opCard, 0.84f);
+            lOptElevated = darkenArgb(lOptSurface, 0.05f);
+            lOptBorder = lerpArgb(0xFFD0D7E5, opPrim, 0.24f);
+            lOptFg = wcagContrast(opText, lOptBg) >= 4.5f ? opText : L_FG;
+            lOptMuted = wcagContrast(opMuted, lOptSurface) >= 3.0f ? opMuted : 0xFF5E6576;
+        } else {
+            lOptBg = lerpArgb(0xFFF6F8FC, opPrim, 0.05f);
+            lOptSurface = lerpArgb(0xFFEDF1F8, opSec, 0.07f);
+            lOptElevated = lerpArgb(0xFFE3E8F2, opPrim, 0.10f);
+            lOptBorder = lerpArgb(0xFFD0D7E5, opPrim, 0.22f);
+            lOptFg = wcagContrast(opText, lOptBg) >= 4.5f ? opText : L_FG;
+            lOptMuted = (userModifiedText && wcagContrast(opMuted, lOptSurface) >= 3.0f) ? opMuted : 0xFF5E6576;
+        }
 
         int bg = lerpArgb(lOptBg, dOptBg, clampedMix);
         int surface = lerpArgb(lOptSurface, dOptSurface, clampedMix);
@@ -446,6 +495,15 @@ public final class SystemTheme {
     public static int onPrimary() {
         ensurePaletteFresh();
         return cachedOnPrimary;
+    }
+
+    /** Returns WCAG contrast ratio in [1.0, 21.0] between foreground and background colors. */
+    public static float wcagContrast(int fgArgb, int bgArgb) {
+        float l1 = relativeLuminance(fgArgb);
+        float l2 = relativeLuminance(bgArgb);
+        float hi = Math.max(l1, l2);
+        float lo = Math.min(l1, l2);
+        return (hi + 0.05f) / (lo + 0.05f);
     }
 
     /** Returns crisp dark or light foreground with guaranteed WCAG contrast against any fill color. */
@@ -532,6 +590,18 @@ public final class SystemTheme {
         int nr = clampInt(Math.round(r + (255 - r) * factor), 0, 255);
         int ng = clampInt(Math.round(g + (255 - g) * factor), 0, 255);
         int nb = clampInt(Math.round(b + (255 - b) * factor), 0, 255);
+        return (a << 24) | (nr << 16) | (ng << 8) | nb;
+    }
+
+    private static int darkenArgb(int argb, float factor) {
+        int a = (argb >>> 24) & 0xFF;
+        int r = (argb >>> 16) & 0xFF;
+        int g = (argb >>> 8) & 0xFF;
+        int b = argb & 0xFF;
+        float k = 1.0f - clampFloat(factor, 0.0f, 1.0f);
+        int nr = clampInt(Math.round(r * k), 0, 255);
+        int ng = clampInt(Math.round(g * k), 0, 255);
+        int nb = clampInt(Math.round(b * k), 0, 255);
         return (a << 24) | (nr << 16) | (ng << 8) | nb;
     }
 

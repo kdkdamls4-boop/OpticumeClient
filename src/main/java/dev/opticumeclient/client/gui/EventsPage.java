@@ -6,6 +6,7 @@ import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.services.AnarchyReconnectService;
 import dev.opticumeclient.client.services.AnarchyReconnectService.Target;
 import dev.opticumeclient.client.services.ServerEventsService;
@@ -103,7 +104,7 @@ public final class EventsPage {
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, switchW, h, 5.5f, 1.0f,
                 SystemTheme.fade(SystemTheme.border(), alpha));
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
         Render2DHelper.drawRoundedRectFloat(context, x + 2.0f + segW * sourceAnim, y + 2.0f, segW, h - 4.0f, 4.0f,
                 ColorUtils.withAlphaFactor(accent, alpha));
 
@@ -357,7 +358,7 @@ public final class EventsPage {
             hint = "Список обновляется автоматически";
         }
 
-        int col = st == Status.ERROR ? 0xFFF87171 : ThemeManager.getInstance().getAccentColor(0);
+        int col = st == Status.ERROR ? 0xFFF87171 : ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
         Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_EVENT_SPARKLE, cx - 10.0f, cy - 24.0f, 20.0f, 20.0f,
                 ColorUtils.withAlphaFactor(col, alpha));
         Render2DHelper.drawCenteredText(context, title, cx, cy + 4.0f,

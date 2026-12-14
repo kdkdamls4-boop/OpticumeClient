@@ -20,15 +20,18 @@ void main() {
     vec2 localPos = (fragCoord - 0.5) * size;
     vec2 q = abs(localPos) - halfSize + vec2(radius);
     float dist = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
-    float aa = clamp(fwidth(dist) * 1.15, 0.25, 0.90);
+    float px = max(length(vec2(dFdx(dist), dFdy(dist))), 0.001);
+    float aa = px * 1.05;
 
     float mask;
     if (isOutline) {
-        float outer = clamp(0.5 - dist / aa, 0.0, 1.0);
-        float inner = clamp(0.5 - (dist + thickness) / aa, 0.0, 1.0);
-        mask = clamp(outer - inner, 0.0, 1.0);
+        float effThick = max(thickness, px);
+        float alphaBoost = clamp(thickness / effThick, 0.0, 1.0);
+        float outer = smoothstep(0.5 * aa, -0.5 * aa, dist);
+        float inner = smoothstep(0.5 * aa, -0.5 * aa, dist + effThick);
+        mask = clamp(outer - inner, 0.0, 1.0) * alphaBoost;
     } else {
-        mask = clamp(0.5 - dist / aa, 0.0, 1.0);
+        mask = smoothstep(0.5 * aa, -0.5 * aa, dist);
     }
 
     float outA = vertColor.a * mask;

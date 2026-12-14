@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.hud;
 
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
@@ -124,17 +125,18 @@ public class PotionHud extends Module {
             Render2DHelper.drawGlowingDot(context, x + 10.0f, curY + 5.0f, 1.9f, 5.2f, line.color());
 
             // Effect Name + Roman Numeral
-            Render2DHelper.drawScaledText(context, line.label(), x + 17.0f, curY + 1.5f, line.color(), 0.74f, true);
+            Render2DHelper.drawScaledText(context, line.label(), x + 17.0f, curY + 1.5f, line.color(), 0.74f, SystemTheme.isDark());
 
             // Duration pill on right
             float durW = Render2DHelper.getTextWidth(line.durationText(), 0.70f);
-            Render2DHelper.drawScaledText(context, line.durationText(), x + w - durW - 7.0f, curY + 2.0f, 0xFFE5E7EB, 0.70f, false);
+            Render2DHelper.drawScaledText(context, line.durationText(), x + w - durW - 7.0f, curY + 2.0f,
+                    HudPanelRenderer.hudTextColor(1.0f), 0.70f, false);
 
             // Subtle progress bar under each potion row
             float barX = x + 17.0f;
             float barY = curY + 11.0f;
             float barW = w - 24.0f;
-            Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.2f, 1.1f, 0x28FFFFFF);
+            Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.2f, 1.1f, SystemTheme.subtleContainer());
             Render2DHelper.drawRoundedRectFloat(context, barX, barY, Math.max(2.5f, barW * line.progress()), 2.2f, 1.1f, line.color());
 
             curY += rowH;

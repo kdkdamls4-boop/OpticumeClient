@@ -17,6 +17,7 @@ import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
 import dev.opticumeclient.client.setting.ModeSetting;
@@ -302,9 +303,10 @@ public class TargetHudModule extends Module {
 
     private void renderRelicStyle(GuiGraphicsExtractor context, LivingEntity target, float x, float y, float w, float h,
                                   float curHp, float maxHp, float absorption, float alpha, float tickDelta) {
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = barColor.isThemeSync() ? theme.getSecondaryColor() : barColor.getColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = barColor.isThemeSync() ? pair[1] : barColor.getColor();
 
         Render2DHelper.drawLiquidGlass(context, x, y, w, h, 7.5f, Math.round(230.0f * alpha), Math.round(42.0f * alpha));
         float sideW = h;
@@ -312,7 +314,7 @@ public class TargetHudModule extends Module {
         if (iface != null && !iface.isEffectiveLiquidGlass("TargetHUD")) {
             float rad = iface.getEffectiveRadius(7.5f);
             Render2DHelper.drawRoundedRectFloat(context, x + sideW, y + 1.0f, w - sideW - 1.0f, h - 2.0f, rad * 0.8f,
-                    ColorUtils.rgba(255, 255, 255, Math.round(7.0f * alpha)));
+                    SystemTheme.fade(SystemTheme.subtleContainer(), alpha));
         }
 
         float headSize = h - 14.0f;
@@ -329,7 +331,7 @@ public class TargetHudModule extends Module {
         dev.opticumeclient.client.hud.HudPanelRenderer.drawHudText(
                 context, dev.opticumeclient.client.render.font.OpticumeFonts.KEY_HUD_MEDIUM,
                 displayName, contentX, y + 8.0f, 8.2f,
-                ColorUtils.rgba(235, 238, 245, Math.round(255.0f * alpha)));
+                HudPanelRenderer.hudTextColor(alpha));
 
         String hpText = String.valueOf((int) Math.ceil(curHp))
                 + (absorption > 0.5f ? "+" + (int) Math.ceil(absorption) : "");
@@ -350,9 +352,10 @@ public class TargetHudModule extends Module {
 
     private void renderNursultanStyle(GuiGraphicsExtractor context, LivingEntity target, float x, float y, float w, float h,
                                       float curHp, float maxHp, float absorption, float alpha, float tickDelta) {
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = barColor.isThemeSync() ? theme.getSecondaryColor() : barColor.getColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = barColor.isThemeSync() ? pair[1] : barColor.getColor();
 
         // 1. 4-Layer Liquid Glass Card
         Render2DHelper.drawLiquidGlass(context, x, y, w, h, 7.0f, (int) (222 * alpha), (int) (46 * alpha));
@@ -371,7 +374,7 @@ public class TargetHudModule extends Module {
         String rawName = safeTargetName(target, 13);
         String displayName = isFriend ? "§a[F] §f" + rawName : rawName;
         Render2DHelper.drawScaledText(context, displayName, contentX, y + 6.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, (int) (255 * alpha)), 0.85f, true);
+                HudPanelRenderer.hudTextColor(alpha), 0.85f, SystemTheme.isDark());
 
         renderWinLoseBadge(context, target, curHp, absorption, x + w - 6.0f, y + 5.5f, alpha);
 
@@ -384,7 +387,7 @@ public class TargetHudModule extends Module {
             String distStr = String.format(Locale.US, "%.1fm", mc.player.distanceTo(target));
             float distW = Render2DHelper.getTextWidth(distStr, 0.68f);
             Render2DHelper.drawScaledText(context, distStr, x + w - distW - 7.0f, y + (showEquipment.isEnabled() ? 20.5f : 18.0f),
-                    ColorUtils.withAlpha(theme.getMutedTextColor(), (int) (230 * alpha)), 0.68f, false);
+                    HudPanelRenderer.hudMutedColor(alpha * 0.9f), 0.68f, false);
         }
 
         // 5. Dual-Layer Health & Trail Bar + Absorption + HP Counter
@@ -395,18 +398,20 @@ public class TargetHudModule extends Module {
 
     private void renderCatlavanStyle(GuiGraphicsExtractor context, LivingEntity target, float x, float y, float w, float h,
                                      float curHp, float maxHp, float absorption, float alpha, float tickDelta) {
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = barColor.isThemeSync() ? theme.getSecondaryColor() : barColor.getColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = barColor.isThemeSync() ? pair[1] : barColor.getColor();
 
         // Deep cyber-graphite card with neon left indicator bar
         Render2DHelper.drawLiquidGlass(context, x, y, w, h, 6.0f, (int) (235 * alpha), (int) (55 * alpha));
         Render2DHelper.drawActiveCardIndicator(context, x + 1.5f, y + 3.0f, h - 6.0f, alpha, c1, c2);
 
         // Top cyber gradient accent strip
-        Render2DHelper.drawGradientRoundedRect(context, x + 8.0f, y + 1.0f, w - 16.0f, 1.5f, 0.8f,
-                ColorUtils.withAlpha(c1, (int) (210 * alpha)),
-                ColorUtils.withAlpha(c2, (int) (210 * alpha)));
+        int stripL = ColorUtils.withAlpha(c1, (int) (210 * alpha));
+        int stripR = ColorUtils.withAlpha(c2, (int) (210 * alpha));
+        Render2DHelper.drawGradientRoundedRectFloat(context, x + 8.0f, y + 1.0f, w - 16.0f, 1.5f, 0.8f,
+                stripL, stripL, stripR, stripR);
 
         float headSize = 38.0f;
         float headX = x + 8.0f;
@@ -418,11 +423,11 @@ public class TargetHudModule extends Module {
 
         String rawName = safeTargetName(target, 13);
         Render2DHelper.drawScaledText(context, rawName, contentX, y + 6.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, (int) (255 * alpha)), 0.86f, true);
+                HudPanelRenderer.hudTextColor(alpha), 0.86f, SystemTheme.isDark());
 
         renderWinLoseBadge(context, target, curHp, absorption, x + w - 6.0f, y + 5.5f, alpha);
 
-        // Equipment slots with subtle dark backplates
+        // Equipment slots with subtle theme-aware backplates
         if (showEquipment.isEnabled()) {
             renderEquipmentSlotsCatlavan(context, target, contentX, y + 17.5f, alpha);
         }
@@ -431,7 +436,7 @@ public class TargetHudModule extends Module {
         String hpLabel = String.format(Locale.US, "%.1f HP", curHp) + (absorption > 0.1f ? String.format(Locale.US, " §6+%.0f", absorption) : "");
         float hpW = Render2DHelper.getTextWidth(hpLabel, 0.68f);
         Render2DHelper.drawScaledText(context, hpLabel, x + w - hpW - 7.0f, y + (showEquipment.isEnabled() ? 20.5f : 18.0f),
-                ColorUtils.withAlpha(c2, (int) (245 * alpha)), 0.68f, true);
+                ColorUtils.withAlpha(c2, (int) (245 * alpha)), 0.68f, SystemTheme.isDark());
 
         float barY = y + h - 13.0f;
         float barH = 7.0f;
@@ -440,9 +445,10 @@ public class TargetHudModule extends Module {
 
     private void renderThunderHackStyle(GuiGraphicsExtractor context, LivingEntity target, float x, float y, float w, float h,
                                         float curHp, float maxHp, float absorption, float alpha, float tickDelta) {
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = barColor.isThemeSync() ? theme.getSecondaryColor() : barColor.getColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = barColor.isThemeSync() ? pair[1] : barColor.getColor();
 
         // Dual-tone obsidian / Liquid Glass card inspired by ThunderHack Recode
         HudPanelRenderer.beginWidget("TargetHUD");
@@ -458,9 +464,6 @@ public class TargetHudModule extends Module {
         // Subtle THUD / glow watermark texture on right side
         Render2DHelper.drawTextureFloat(context, TextureAssets.THUD, x + w - 46.0f, y + 4.0f, 40.0f, h - 8.0f,
                 ColorUtils.withAlpha(c1, (int) (28 * alpha)));
-
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 7.0f, 0.9f,
-                ColorUtils.withAlpha(ColorUtils.interpolateColor(c1, c2, 0.5f), (int) (130 * alpha)));
 
         float headSize = 40.0f;
         float headX = x + 5.0f;
@@ -487,7 +490,7 @@ public class TargetHudModule extends Module {
                 String distStr = String.format(Locale.US, "%.1fm", mc.player.distanceTo(target));
                 float distW = Render2DHelper.getTextWidth(distStr, 0.68f);
                 Render2DHelper.drawScaledText(context, distStr, x + w - distW - 7.0f, y + 37.0f,
-                        ColorUtils.withAlpha(theme.getMutedTextColor(), (int) (220 * alpha)), 0.68f, false);
+                        HudPanelRenderer.hudMutedColor(alpha * 0.9f), 0.68f, false);
             }
         }
     }
@@ -511,8 +514,8 @@ public class TargetHudModule extends Module {
 
         Render2DHelper.drawGlow(context, headX, headY, headSize, headSize, 5.0f,
                 ColorUtils.withAlpha(frameColor, (int) ((55 + 95 * hurtProgress) * alpha)));
-        Render2DHelper.drawRoundedRect(context, headX - 1.0f, headY - 1.0f, headSize + 2.0f, headSize + 2.0f, 5.5f,
-                ColorUtils.withAlpha(0xFF0B0D14, (int) (220 * alpha)));
+        Render2DHelper.drawRoundedRectFloat(context, headX - 1.0f, headY - 1.0f, headSize + 2.0f, headSize + 2.0f, 6.0f,
+                SystemTheme.fade(SystemTheme.subtleContainer(), alpha));
 
         Matrix3x2fStack matrices = context.pose();
         matrices.pushMatrix();
@@ -521,22 +524,23 @@ public class TargetHudModule extends Module {
         matrices.translate(-centerX, -centerY);
 
         if (target instanceof AbstractClientPlayer clientPlayer) {
-            Render2DHelper.drawPlayerHead(context, clientPlayer, Math.round(headX), Math.round(headY), Math.round(headSize), hurtProgress);
+            Render2DHelper.drawRoundedPlayerHeadFloat(context, clientPlayer, headX, headY, headSize, 5.0f, hurtProgress, alpha);
             if (hurtProgress > 0.02f) {
-                Render2DHelper.drawRoundedRect(context, headX, headY, headSize, headSize, 4.0f,
+                Render2DHelper.drawRoundedRectFloat(context, headX, headY, headSize, headSize, 5.0f,
                         ColorUtils.withAlpha(0xFFFF1744, (int) (hurtProgress * 115 * alpha)));
             }
         } else {
             // Stylized fallback avatar for mobs/non-player entities
-            int bg = ColorUtils.interpolateColor(0xFF1A1E2E, 0xFF881B2B, hurtProgress);
-            Render2DHelper.drawRoundedRect(context, headX, headY, headSize, headSize, 4.5f, ColorUtils.withAlpha(bg, (int) (240 * alpha)));
+            int bg = ColorUtils.interpolateColor(SystemTheme.elevated(), 0xFF881B2B, hurtProgress);
+            Render2DHelper.drawRoundedRectFloat(context, headX, headY, headSize, headSize, 5.0f,
+                    SystemTheme.fade(bg, 0.94f * alpha));
             String initial = target.getName().getString().isEmpty() ? "?" : target.getName().getString().substring(0, 1).toUpperCase();
             Render2DHelper.drawCenteredText(context, initial, centerX, centerY - 4.0f,
-                    ColorUtils.withAlpha(0xFFFFFFFF, (int) (255 * alpha)), true);
+                    HudPanelRenderer.hudTextColor(alpha), SystemTheme.isDark());
         }
 
-        // Rounded mask bevel border around head
-        Render2DHelper.drawRoundedOutline(context, headX - 0.5f, headY - 0.5f, headSize + 1.0f, headSize + 1.0f, 5.0f, 1.2f,
+        // Smooth float SDF border around rounded head
+        Render2DHelper.drawRoundedOutlineFloat(context, headX - 0.5f, headY - 0.5f, headSize + 1.0f, headSize + 1.0f, 5.5f, 1.15f,
                 ColorUtils.withAlpha(frameColor, (int) (190 * alpha)));
 
         matrices.popMatrix();
@@ -544,9 +548,9 @@ public class TargetHudModule extends Module {
 
     private void renderDualHealthBar(GuiGraphicsExtractor context, float barX, float barY, float barW, float barH, float radius,
                                      float curHp, float maxHp, float absorption, int c1, int c2, float alpha, boolean drawTextInside) {
-        // 1. Dark glass track
+        // 1. Subtle theme-aware glass track
         Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, barH, radius,
-                ColorUtils.withAlpha(0xFF090B11, (int) (210 * alpha)));
+                SystemTheme.fade(SystemTheme.subtleContainer(), alpha));
 
         float hpPct = Math.max(0.0f, Math.min(1.0f, healthLerp / maxHp));
         float trailPct = Math.max(hpPct, Math.min(1.0f, trailLerp / maxHp));
@@ -583,7 +587,7 @@ public class TargetHudModule extends Module {
 
         // 5. Subtle outline
         Render2DHelper.drawRoundedOutlineFloat(context, barX, barY, barW, barH, radius, 1.0f,
-                ColorUtils.withAlpha(0xFFFFFFFF, (int) (32 * alpha)));
+                SystemTheme.fade(SystemTheme.border(), 0.7f * alpha));
 
         // 6. Exact HP + Absorption text inside/over bar
         if (drawTextInside) {
@@ -593,8 +597,11 @@ public class TargetHudModule extends Module {
             float tw = Render2DHelper.getTextWidth(hpStr, scale);
             float tx = barX + (barW - tw) * 0.5f;
             float ty = barY + (barH - 5.5f) * 0.5f;
-            Render2DHelper.drawScaledText(context, hpStr, tx, ty,
-                    ColorUtils.withAlpha(0xFFFFFFFF, (int) (250 * alpha)), scale, true);
+            int barMid = hpPct > 0.52f ? ColorUtils.interpolateColor(c1, c2, 0.5f) : SystemTheme.surface();
+            int hpTxtCol = SystemTheme.isDark()
+                    ? ColorUtils.withAlpha(0xFFFFFFFF, (int) (250 * alpha))
+                    : SystemTheme.fade(SystemTheme.contrastOn(barMid), alpha);
+            Render2DHelper.drawScaledText(context, hpStr, tx, ty, hpTxtCol, scale, SystemTheme.isDark());
         }
     }
 
@@ -611,12 +618,16 @@ public class TargetHudModule extends Module {
         float pillH = 10.0f;
         float pillX = rightEdgeX - pillW;
 
-        int bg = win ? ColorUtils.withAlpha(0xFF16A34A, (int) (65 * alpha)) : ColorUtils.withAlpha(0xFFDC2626, (int) (65 * alpha));
-        int border = win ? ColorUtils.withAlpha(0xFF4ADE80, (int) (185 * alpha)) : ColorUtils.withAlpha(0xFFF87171, (int) (185 * alpha));
-        int textCol = win ? ColorUtils.withAlpha(0xFF4ADE80, (int) (255 * alpha)) : ColorUtils.withAlpha(0xFFF87171, (int) (255 * alpha));
+        boolean dark = SystemTheme.isDark();
+        int bg = win ? ColorUtils.withAlpha(0xFF16A34A, (int) ((dark ? 65 : 42) * alpha))
+                : ColorUtils.withAlpha(0xFFDC2626, (int) ((dark ? 65 : 42) * alpha));
+        int border = win ? ColorUtils.withAlpha(dark ? 0xFF4ADE80 : 0xFF16A34A, (int) (185 * alpha))
+                : ColorUtils.withAlpha(dark ? 0xFFF87171 : 0xFFDC2626, (int) (185 * alpha));
+        int textCol = win ? ColorUtils.withAlpha(dark ? 0xFF4ADE80 : 0xFF15803D, (int) (255 * alpha))
+                : ColorUtils.withAlpha(dark ? 0xFFF87171 : 0xFFB91C1C, (int) (255 * alpha));
 
-        Render2DHelper.drawRoundedRect(context, pillX, topY, pillW, pillH, 3.0f, bg);
-        Render2DHelper.drawRoundedOutline(context, pillX, topY, pillW, pillH, 3.0f, 1.0f, border);
+        Render2DHelper.drawRoundedRectFloat(context, pillX, topY, pillW, pillH, 3.0f, bg);
+        Render2DHelper.drawRoundedOutlineFloat(context, pillX, topY, pillW, pillH, 3.0f, 1.0f, border);
         Render2DHelper.drawScaledText(context, label, pillX + 3.5f, topY + 2.2f, textCol, scale, false);
     }
 
@@ -659,8 +670,8 @@ public class TargetHudModule extends Module {
         float itemX = startX;
         Matrix3x2fStack matrices = context.pose();
         for (ItemStack stack : stacks) {
-            Render2DHelper.drawRoundedRect(context, itemX - 1.0f, startY - 1.0f, 13.0f, 13.0f, 2.5f,
-                    ColorUtils.withAlpha(0xFF0A0C12, (int) (145 * alpha)));
+            Render2DHelper.drawRoundedRectFloat(context, itemX - 1.0f, startY - 1.0f, 13.0f, 13.0f, 2.5f,
+                    SystemTheme.fade(SystemTheme.subtleContainer(), alpha));
             if (stack != null && !stack.isEmpty()) {
                 matrices.pushMatrix();
                 matrices.translate(itemX - 0.5f, startY - 0.5f);
@@ -713,7 +724,7 @@ public class TargetHudModule extends Module {
             float vx = (float) Math.cos(angle) * speed;
             float vy = (float) Math.sin(angle) * speed;
             float size = (float) rng.nextDouble(6.5, 11.5);
-            int color = ThemeManager.getInstance().getAccentColor(i * 30);
+            int color = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_WIDGETS, i * 30);
             boolean useStar = (i % 2 == 0);
             headParticles.add(new HeadParticle(centerX, centerY, vx, vy, size, color, useStar));
         }
@@ -736,9 +747,9 @@ public class TargetHudModule extends Module {
             Identifier tex = p.useStar ? TextureAssets.STAR : TextureAssets.FIREFLY;
 
             float glowSize = p.size * 2.1f;
-            Render2DHelper.drawTexture(context, TextureAssets.GLOW_RADIAL,
+            Render2DHelper.drawTextureFloat(context, TextureAssets.GLOW_RADIAL,
                     p.x - glowSize * 0.5f, p.y - glowSize * 0.5f, glowSize, glowSize, glowCol);
-            Render2DHelper.drawTexture(context, tex,
+            Render2DHelper.drawTextureFloat(context, tex,
                     p.x - p.size * 0.5f, p.y - p.size * 0.5f, p.size, p.size, coreCol);
         }
     }

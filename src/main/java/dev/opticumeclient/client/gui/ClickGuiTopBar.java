@@ -5,6 +5,7 @@ import dev.opticumeclient.client.render.Easing;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -208,10 +209,10 @@ final class ClickGuiTopBar {
                 }
             }
 
-            int pillBg = SystemTheme.fade(opticume ? (SystemTheme.isDark() ? 0xCC1B1E28 : SystemTheme.bg()) : SystemTheme.bg(), alpha * (opticume ? 0.82f : 0.94f));
+            int pillBg = SystemTheme.fade(SystemTheme.bg(), alpha * (opticume ? 0.82f : 0.94f));
             int pillHover = SystemTheme.fade(SystemTheme.elevated(), alpha * 0.94f);
             int pillBorder = SystemTheme.fade(SystemTheme.border(), alpha * 0.88f);
-            int accent = ThemeManager.getInstance().getAccentColor(0);
+            int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
 
             // 1. Dark/Light Theme Button
             Identifier themeIcon = SystemTheme.isDark() ? TextureAssets.ICON_SUN : TextureAssets.ICON_MOON;
@@ -383,8 +384,8 @@ final class ClickGuiTopBar {
                                            Identifier icon, int mouseX, int mouseY, boolean active,
                                            boolean opticume, float alpha) {
         boolean hov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, x, y, size, size);
-        int accent = opticume ? ThemeManager.getInstance().getAccentColor(0) : SystemTheme.primary();
-        int baseBg = opticume ? (SystemTheme.isDark() ? 0xCC1B1E28 : SystemTheme.bg()) : SystemTheme.bg();
+        int accent = opticume ? ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0) : SystemTheme.primary();
+        int baseBg = SystemTheme.bg();
         int bg = active ? ColorUtils.withAlpha(accent, 42)
                 : (hov ? SystemTheme.fade(SystemTheme.elevated(), alpha * 0.94f)
                 : SystemTheme.fade(baseBg, alpha * (opticume ? 0.82f : 0.94f)));

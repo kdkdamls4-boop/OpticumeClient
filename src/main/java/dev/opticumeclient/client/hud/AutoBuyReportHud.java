@@ -2,6 +2,7 @@ package dev.opticumeclient.client.hud;
 
 import dev.opticumeclient.client.autobuy.AutoBuyConfig;
 import dev.opticumeclient.client.autobuy.AutoBuyReport;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -83,10 +84,14 @@ public class AutoBuyReportHud extends Module {
                     TextureAssets.DESIRE_GUI_AUTOBUY, "AutoBuy", 1.0f);
 
             float curY = y + headerH + 3.5f;
-            int profitColor = profit > 0L ? 0xFF64FF78 : (profit < 0L ? 0xFFFF6464 : 0xFFEAEFF8);
+            boolean dark = SystemTheme.isDark();
+            int textCol = HudPanelRenderer.hudTextColor(1.0f);
+            int mutedCol = HudPanelRenderer.hudMutedColor(1.0f);
+            int profitColor = profit > 0L ? (dark ? 0xFF64FF78 : 0xFF15803D)
+                    : (profit < 0L ? (dark ? 0xFFFF6464 : 0xFFB91C1C) : textCol);
             for (int i = 0; i < labels.length; i++) {
-                int valCol = i == 2 ? profitColor : 0xFFF2F5FF;
-                HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, labels[i], x + pad, curY + 1.0f, 7.2f, 0xFFC8CDD7);
+                int valCol = i == 2 ? profitColor : textCol;
+                HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, labels[i], x + pad, curY + 1.0f, 7.2f, mutedCol);
                 float vw = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_MEDIUM, values[i], 7.2f);
                 HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_MEDIUM, values[i], x + w - pad - vw, curY + 1.0f, 7.2f, valCol);
                 curY += rowH;

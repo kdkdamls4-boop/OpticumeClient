@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.hud;
 
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
@@ -8,8 +9,8 @@ import dev.opticumeclient.client.modules.visuals.NoRenderModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
-import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
@@ -220,9 +221,13 @@ public class WatermarkHud extends Module {
     }
 
     private void renderModern(GuiGraphicsExtractor context) {
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
+        int brandCol = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_TEXT, 0);
+        int textCol = HudPanelRenderer.hudTextColor(1.0f);
+        int mutedCol = HudPanelRenderer.hudMutedColor(1.0f);
 
         float scale = 0.78f;
         float h = 22.0f;
@@ -237,40 +242,41 @@ public class WatermarkHud extends Module {
         Render2DHelper.drawTextureFloat(context, TextureAssets.MINI_LOGO, curX, y + 4.5f, 13.0f, 13.0f, c1);
         curX += 16.0f;
 
-        Render2DHelper.drawScaledText(context, "OpticumeClient", curX, y + 6.5f, ColorUtils.interpolateColor(c1, c2, 0.35f), 0.82f, true);
+        Render2DHelper.drawScaledText(context, "OpticumeClient", curX, y + 6.5f,
+                ColorUtils.interpolateColor(brandCol, c2, 0.25f), 0.82f, SystemTheme.isDark());
         curX += cachedTitleW + 6.0f;
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;
 
-        Render2DHelper.drawScaledText(context, cachedUser, curX, y + 7.0f, theme.getTextColor(), scale, false);
+        Render2DHelper.drawScaledText(context, cachedUser, curX, y + 7.0f, textCol, scale, false);
         curX += cachedUserW + 6.0f;
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;
 
         Render2DHelper.drawTextureFloat(context, TextureAssets.FPS_ICON, curX, y + 5.5f, 10.0f, 10.0f, c2);
         curX += 13.0f;
-        Render2DHelper.drawScaledText(context, cachedFpsStr, curX, y + 7.0f, theme.getTextColor(), scale, false);
+        Render2DHelper.drawScaledText(context, cachedFpsStr, curX, y + 7.0f, textCol, scale, false);
         curX += cachedFpsW + 6.0f;
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;
 
         Render2DHelper.drawTextureFloat(context, TextureAssets.PING_ICON, curX, y + 5.5f, 10.0f, 10.0f, c1);
         curX += 13.0f;
-        Render2DHelper.drawScaledText(context, cachedPingStr, curX, y + 7.0f, theme.getTextColor(), scale, false);
+        Render2DHelper.drawScaledText(context, cachedPingStr, curX, y + 7.0f, textCol, scale, false);
         curX += cachedPingW + 6.0f;
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;
 
         Render2DHelper.drawTextureFloat(context, TextureAssets.SPEED_ICON, curX, y + 5.5f, 10.0f, 10.0f, c2);
         curX += 13.0f;
-        Render2DHelper.drawScaledText(context, cachedBpsStr, curX, y + 7.0f, theme.getTextColor(), scale, false);
+        Render2DHelper.drawScaledText(context, cachedBpsStr, curX, y + 7.0f, textCol, scale, false);
         curX += cachedBpsW + 6.0f;
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;
 
         Render2DHelper.drawTextureFloat(context, TextureAssets.COORDS_ICON, curX, y + 5.5f, 10.0f, 10.0f, c1);
         curX += 13.0f;
-        Render2DHelper.drawScaledText(context, cachedXyzStr, curX, y + 7.0f, theme.getMutedTextColor(), scale, false);
+        Render2DHelper.drawScaledText(context, cachedXyzStr, curX, y + 7.0f, mutedCol, scale, false);
     }
 
     private void ensureRelicDataInitialized() {
@@ -290,9 +296,14 @@ public class WatermarkHud extends Module {
     }
 
     private void renderRelic(GuiGraphicsExtractor context) {
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
+        int textCol = HudPanelRenderer.hudTextColor(1.0f);
+        int mutedCol = HudPanelRenderer.hudMutedColor(1.0f);
+        int sepCol = SystemTheme.isDark() ? SystemTheme.fade(SystemTheme.border(), 0.90f)
+                : SystemTheme.fade(SystemTheme.border(), 0.90f);
 
         String fontKey = OpticumeFonts.KEY_HUD_MEDIUM;
         float textSize = 7.6f;
@@ -399,27 +410,27 @@ public class WatermarkHud extends Module {
         float cx = x + h + logoGap + 8.0f;
         HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_USER, cx, cy1, iconS, c1, 1.0f);
         cx += iconS + 4.5f;
-        HudPanelRenderer.drawHudText(context, fontKey, username, cx, cy1 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        HudPanelRenderer.drawHudText(context, fontKey, username, cx, cy1 - textSize * 0.5f, textSize, textCol);
         cx += nameW + sepGap;
-        Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, 0xFF282A30);
+        Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
         cx += 1.5f + sepGap;
 
         HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_GAUGE, cx, cy1, iconS, c1, 1.0f);
         cx += iconS + 4.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, fpsVal, cx, cy1 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        HudPanelRenderer.drawHudText(context, fontKey, fpsVal, cx, cy1 - textSize * 0.5f, textSize, textCol);
         cx += fpsValW + 2.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, "FPS", cx, cy1 - subSize * 0.35f, subSize, 0xFF6B7080);
+        HudPanelRenderer.drawHudText(context, fontKey, "FPS", cx, cy1 - subSize * 0.35f, subSize, mutedCol);
         cx += fpsSubW + sepGap;
-        Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, 0xFF282A30);
+        Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
         cx += 1.5f + sepGap;
 
         HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_CLOCK, cx, cy1, iconS, c1, 1.0f);
         cx += iconS + 4.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, hourStr, cx, cy1 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        HudPanelRenderer.drawHudText(context, fontKey, hourStr, cx, cy1 - textSize * 0.5f, textSize, textCol);
         cx += hourW;
         HudPanelRenderer.drawHudText(context, fontKey, ":", cx, cy1 - textSize * 0.5f, textSize, c1);
         cx += colonW;
-        HudPanelRenderer.drawHudText(context, fontKey, minStr, cx, cy1 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        HudPanelRenderer.drawHudText(context, fontKey, minStr, cx, cy1 - textSize * 0.5f, textSize, textCol);
 
         float cy2 = y2 + h * 0.5f;
         cx = x2 + 7.5f;
@@ -429,20 +440,20 @@ public class WatermarkHud extends Module {
             HudPanelRenderer.drawHudText(context, fontKey, domPart0, cx, cy2 - textSize * 0.5f, textSize, c1);
             cx += relicDomW0;
         }
-        HudPanelRenderer.drawHudText(context, fontKey, domPart1, cx, cy2 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        HudPanelRenderer.drawHudText(context, fontKey, domPart1, cx, cy2 - textSize * 0.5f, textSize, textCol);
         cx += relicDomW1;
         if (!domPart2.isEmpty()) {
             HudPanelRenderer.drawHudText(context, fontKey, domPart2, cx, cy2 - textSize * 0.5f, textSize, c2);
         }
         cx = x2 + 7.5f + iconS + 4.0f + domW + sepGap;
-        Render2DHelper.drawRoundedRectFloat(context, cx, cy2 - 2.5f, 1.5f, 5.0f, 0.75f, 0xFF282A30);
+        Render2DHelper.drawRoundedRectFloat(context, cx, cy2 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
         cx += 1.5f + sepGap;
 
         HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_GLOBE, cx, cy2, iconS, c1, 1.0f);
         cx += iconS + 4.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, pingVal, cx, cy2 - textSize * 0.5f, textSize, 0xFFD0D4DC);
+        HudPanelRenderer.drawHudText(context, fontKey, pingVal, cx, cy2 - textSize * 0.5f, textSize, textCol);
         cx += pingValW + 2.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, "MS", cx, cy2 - subSize * 0.35f, subSize, 0xFF6B7080);
+        HudPanelRenderer.drawHudText(context, fontKey, "MS", cx, cy2 - subSize * 0.35f, subSize, mutedCol);
     }
 
     private float computeBossBarShift(float x, float width, float y) {

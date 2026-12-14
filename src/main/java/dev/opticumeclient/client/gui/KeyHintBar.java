@@ -3,6 +3,7 @@ package dev.opticumeclient.client.gui;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -44,7 +45,7 @@ final class KeyHintBar {
             return;
         }
         boolean opticume = SystemTheme.isOpticumeStyle();
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
 
         if (opticume) {
             Render2DHelper.drawRoundedRectFloat(context, x, y, w, BAR_HEIGHT, 0.0f,

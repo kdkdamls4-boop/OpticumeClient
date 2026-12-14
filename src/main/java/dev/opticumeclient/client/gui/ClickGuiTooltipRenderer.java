@@ -4,6 +4,7 @@ import dev.opticumeclient.client.modules.visuals.CustomFontModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 import org.joml.Matrix3x2fStack;
@@ -103,7 +104,7 @@ public final class ClickGuiTooltipRenderer {
         float dx = rightX + 5.0f + (1.0f - dockAnim) * -4.0f;
         float dy = Mth.clamp(smoothedDockY - th * 0.5f, winY + 4.0f, winY + winH - th - 4.0f);
         boolean opticume = SystemTheme.isOpticumeStyle();
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_BORDERS, 0);
 
         if (opticume) {
             Render2DHelper.drawGlow(context, dx, dy + 1.0f, tw, th, 6.0f, SystemTheme.fade(0xFF000000, a * 0.55f));
@@ -161,7 +162,7 @@ public final class ClickGuiTooltipRenderer {
         float cy = ty + th * 0.5f;
 
         boolean opticume = SystemTheme.isOpticumeStyle();
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_BORDERS, 0);
 
         Matrix3x2fStack pose = context.pose();
         pose.pushMatrix();

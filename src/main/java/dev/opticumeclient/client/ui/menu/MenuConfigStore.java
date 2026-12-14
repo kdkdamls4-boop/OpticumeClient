@@ -22,6 +22,13 @@ import java.util.function.Consumer;
  * {@code <gameDir>/opticumeclient/menu.json}.
  */
 public final class MenuConfigStore {
+    public static final String KEY_THEME_AUTO_SWITCH = "themeAutoSwitchMode";
+    public static final String KEY_AUTO_DARK_THEME = "autoDarkTheme";
+    public static final String KEY_AUTO_LIGHT_THEME = "autoLightTheme";
+    public static final String KEY_GLOBAL_MC_THEME = "globalMcTheme";
+    public static final String KEY_BUTTON_MODE = "buttonMode";
+    public static final String KEY_BUTTON_HOVER_FX = "buttonHoverFx";
+
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Object LOCK = new Object();
     private static JsonObject cache;

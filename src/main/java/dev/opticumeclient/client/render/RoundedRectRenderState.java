@@ -169,14 +169,19 @@ public final class RoundedRectRenderState implements GuiElementRenderState {
 
     @Override
     public void buildVertices(VertexConsumer vc) {
-        float x0 = x;
-        float y0 = y;
-        float x1 = x + w;
-        float y1 = y + h;
-        vc.addVertexWith2DPose(pose, x0, y0).setUv(0.0f, 0.0f).setColor(colTL).setUv3(w, h).setLineWidth(encodedParam);
-        vc.addVertexWith2DPose(pose, x0, y1).setUv(0.0f, 1.0f).setColor(colBL).setUv3(w, h).setLineWidth(encodedParam);
-        vc.addVertexWith2DPose(pose, x1, y1).setUv(1.0f, 1.0f).setColor(colBR).setUv3(w, h).setLineWidth(encodedParam);
-        vc.addVertexWith2DPose(pose, x1, y0).setUv(1.0f, 0.0f).setColor(colTR).setUv3(w, h).setLineWidth(encodedParam);
+        float pad = 1.0f;
+        float x0 = x - pad;
+        float y0 = y - pad;
+        float x1 = x + w + pad;
+        float y1 = y + h + pad;
+        float u0 = -pad / w;
+        float v0 = -pad / h;
+        float u1 = 1.0f + pad / w;
+        float v1 = 1.0f + pad / h;
+        vc.addVertexWith2DPose(pose, x0, y0).setUv(u0, v0).setColor(colTL).setUv3(w, h).setLineWidth(encodedParam);
+        vc.addVertexWith2DPose(pose, x0, y1).setUv(u0, v1).setColor(colBL).setUv3(w, h).setLineWidth(encodedParam);
+        vc.addVertexWith2DPose(pose, x1, y1).setUv(u1, v1).setColor(colBR).setUv3(w, h).setLineWidth(encodedParam);
+        vc.addVertexWith2DPose(pose, x1, y0).setUv(u1, v0).setColor(colTR).setUv3(w, h).setLineWidth(encodedParam);
     }
 
     @Override

@@ -21,6 +21,8 @@ public final class TestRunner {
         TestSupport.runSuite("UiAnimationAndEasingTest", UiAnimationAndEasingTest::runAll);
         TestSupport.runSuite("MsdfFontFaceCacheTest", MsdfFontFaceCacheTest::runAll);
         TestSupport.runSuite("ClickGuiStyleAndThemeTest", ClickGuiStyleAndThemeTest::runAll);
+        TestSupport.runSuite("ThemeEditorAndModesTest", ThemeEditorAndModesTest::runAll);
+        TestSupport.runSuite("TargetHudAndSdfRegressionTest", TargetHudAndSdfRegressionTest::runAll);
         TestSupport.runSuite("GuiScrollAndSnapTest", GuiScrollAndSnapTest::runAll);
         TestSupport.runSuite("ClickGuiWidgetsAndTooltipTest", ClickGuiWidgetsAndTooltipTest::runAll);
 

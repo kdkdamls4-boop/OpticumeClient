@@ -5,6 +5,7 @@ import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.ColorSetting;
 import dev.opticumeclient.client.setting.GroupSetting;
@@ -215,7 +216,7 @@ public final class SystemModuleCard {
     ) {
         float h = computeHeight();
         float radius = 9.0f;
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
         boolean opticume = SystemTheme.isOpticumeStyle();
         boolean scaled = opticume && pressAnim > 0.005f;
         Matrix3x2fStack pose = context.pose();
@@ -247,12 +248,14 @@ public final class SystemModuleCard {
                             SystemTheme.fade(SystemTheme.primary(), alpha * pressAnim * 0.22f));
                 }
             } else {
-                dev.opticumeclient.client.render.Theme currentTheme = ThemeManager.getInstance().getCurrentTheme();
-                int secondary = currentTheme != null ? currentTheme.getSecondaryColor() : ThemeManager.getInstance().getAccentColor(24);
+                int[] pair = new int[2];
+                ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.GUI_BORDERS, 0, 24, pair);
+                int borderAccent = pair[0];
+                int secondary = pair[1];
                 if (toggleAnim > 0.02f || cardHoverAnim > 0.02f || pressAnim > 0.02f) {
                     int glowAlpha = Math.round((26.0f * toggleAnim + 16.0f * cardHoverAnim + 22.0f * pressAnim) * alpha);
                     Render2DHelper.drawGlow(context, x, y, width, h, 5.5f + 1.5f * cardHoverAnim,
-                            ColorUtils.withAlpha(accent, glowAlpha));
+                            ColorUtils.withAlpha(borderAccent, glowAlpha));
                 }
 
                 int glassBase = ColorUtils.interpolateColor(SystemTheme.bg(), SystemTheme.surface(),
@@ -264,8 +267,8 @@ public final class SystemModuleCard {
 
                 float borderMix = Math.min(1.0f, Math.max(toggleAnim * 0.72f, cardHoverAnim * 0.45f) + pressAnim * 0.35f);
                 int baseBorder = SystemTheme.border();
-                int colTL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, accent, borderMix), alpha);
-                int colBL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, accent, borderMix * 0.85f), alpha);
+                int colTL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, borderAccent, borderMix), alpha);
+                int colBL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, borderAccent, borderMix * 0.85f), alpha);
                 int colBR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix), alpha);
                 int colTR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix * 0.85f), alpha);
                 Render2DHelper.drawGradientRoundedOutlineFloat(context, x, y, width, h, radius, 1.0f, colTL, colBL, colBR, colTR);
@@ -351,8 +354,9 @@ public final class SystemModuleCard {
         float catW = Render2DHelper.getTextWidth(catPrefix, 0.72f);
         Render2DHelper.drawScaledText(context, catPrefix, tx, sy + 0.5f,
                 SystemTheme.fade(SystemTheme.foreground(), alpha), 0.72f, false);
+        int guiTextAcc = ColorUtils.withAlphaFactor(ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_TEXT, 0), alpha);
         Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(module.getName(), 0.72f, Math.max(20.0f, sx + sw - (tx + catW))),
-                tx + catW, sy + 0.5f, acc, 0.72f, false);
+                tx + catW, sy + 0.5f, guiTextAcc, 0.72f, false);
 
         float iy = sy + 10.5f;
         Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GUI_INFO, sx, iy, 6.5f, 6.5f,

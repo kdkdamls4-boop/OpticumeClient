@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.render;
 
+import com.mojang.renderpearl.api.textures.FilterMode;
 import dev.opticumeclient.client.modules.visuals.CustomFontModule;
 import dev.opticumeclient.client.render.font.MsdfFontFace;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
@@ -410,39 +411,57 @@ public class Render2DHelper {
     }
 
     /**
-     * Draws four L-shaped corner brackets around a rectangle using RenderPearl SDF rounded rects (zero legacy GL).
+     * Draws concentric analytical SDF circular corner arcs with round caps (zero legacy GL).
+     */
+    public static void drawRoundedCornerArcs(
+            GuiGraphicsExtractor context,
+            float x, float y, float w, float h,
+            float windowRadius, float inset, float thickness, float apertureRad,
+            int cornerMask, int color
+    ) {
+        if (context == null || w <= 1.0f || h <= 1.0f || (cornerMask & CornerArcRenderState.CORNER_ALL) == 0) return;
+        int alpha = (color >>> 24) & 0xFF;
+        if (alpha == 0) return;
+        if (CornerArcRenderState.submit(context, x, y, w, h, windowRadius, inset, thickness, apertureRad, cornerMask, color)) {
+            return;
+        }
+        // Fallback when pipeline is unavailable
+        float ix = x + inset;
+        float iy = y + inset;
+        float iw = w - inset * 2.0f;
+        float ih = h - inset * 2.0f;
+        if (iw <= 2.0f || ih <= 2.0f) return;
+        float arm = Math.max(1.5f, Math.min(windowRadius, Math.min(iw, ih) * 0.35f));
+        float t = Math.max(0.5f, thickness);
+        float r = Math.min(t * 0.5f, 1.0f);
+        if ((cornerMask & CornerArcRenderState.CORNER_TL) != 0) {
+            drawRoundedRectFloat(context, ix, iy, arm, t, r, color);
+            drawRoundedRectFloat(context, ix, iy, t, arm, r, color);
+        }
+        if ((cornerMask & CornerArcRenderState.CORNER_TR) != 0) {
+            drawRoundedRectFloat(context, ix + iw - arm, iy, arm, t, r, color);
+            drawRoundedRectFloat(context, ix + iw - t, iy, t, arm, r, color);
+        }
+        if ((cornerMask & CornerArcRenderState.CORNER_BL) != 0) {
+            drawRoundedRectFloat(context, ix, iy + ih - t, arm, t, r, color);
+            drawRoundedRectFloat(context, ix, iy + ih - arm, t, arm, r, color);
+        }
+        if ((cornerMask & CornerArcRenderState.CORNER_BR) != 0) {
+            drawRoundedRectFloat(context, ix + iw - arm, iy + ih - t, arm, t, r, color);
+            drawRoundedRectFloat(context, ix + iw - t, iy + ih - arm, t, arm, r, color);
+        }
+    }
+
+    /**
+     * Draws four concentric corner arcs around a rounded rectangle using {@link CornerArcRenderState}.
      */
     public static void drawCornerBrackets(
             GuiGraphicsExtractor context,
             float x, float y, float w, float h,
             float armLength, float thickness, float inset, int color
     ) {
-        if (context == null || w <= 0.0f || h <= 0.0f) return;
-        int alpha = (color >>> 24) & 0xFF;
-        if (alpha == 0) return;
-
-        float ix = x + inset;
-        float iy = y + inset;
-        float iw = w - inset * 2.0f;
-        float ih = h - inset * 2.0f;
-        if (iw <= 2.0f || ih <= 2.0f) return;
-
-        float arm = Math.max(1.0f, Math.min(armLength, Math.min(iw, ih) * 0.35f));
-        float t = Math.max(0.5f, thickness);
-        float r = Math.min(t * 0.5f, 1.0f);
-
-        // Top-Left
-        drawRoundedRectFloat(context, ix, iy, arm, t, r, color);
-        drawRoundedRectFloat(context, ix, iy, t, arm, r, color);
-        // Top-Right
-        drawRoundedRectFloat(context, ix + iw - arm, iy, arm, t, r, color);
-        drawRoundedRectFloat(context, ix + iw - t, iy, t, arm, r, color);
-        // Bottom-Left
-        drawRoundedRectFloat(context, ix, iy + ih - t, arm, t, r, color);
-        drawRoundedRectFloat(context, ix, iy + ih - arm, t, arm, r, color);
-        // Bottom-Right
-        drawRoundedRectFloat(context, ix + iw - arm, iy + ih - t, arm, t, r, color);
-        drawRoundedRectFloat(context, ix + iw - t, iy + ih - arm, t, arm, r, color);
+        drawRoundedCornerArcs(context, x, y, w, h, armLength, inset, thickness, 0.68f,
+                CornerArcRenderState.CORNER_ALL, color);
     }
 
     /**
@@ -635,6 +654,36 @@ public class Render2DHelper {
             context.blit(RenderPipelines.GUI_TEXTURED, TextureAssets.ROUNDED_INVERSE_CORNER_MASK, ix + iw - ir, iy + ih - ir, (float) (u0 + cr), (float) cr, ir, ir, cr, cr, aw, ah, maskBgColor);
         } catch (Throwable ignored) {
         }
+    }
+
+    public static void drawRoundedPlayerHeadFloat(
+            GuiGraphicsExtractor context,
+            AbstractClientPlayer player,
+            float x, float y, float size, float radius,
+            float hurtProgress, float alpha
+    ) {
+        if (context == null || player == null || size <= 0.5f) return;
+        int a = Math.max(0, Math.min(255, Math.round(Math.max(0.0f, Math.min(1.0f, alpha)) * 255.0f)));
+        if (a <= 0) return;
+        int g = Math.max(70, Math.min(255, Math.round(255.0f * (1.0f - Math.max(0.0f, Math.min(1.0f, hurtProgress)) * 0.65f))));
+        int tint = ColorUtils.rgba(255, g, g, a);
+        try {
+            Identifier skinTex = player.getSkin().body().texturePath();
+            if (skinTex != null) {
+                float uBase = 8.15f / 64.0f;
+                float vBase = 8.15f / 64.0f;
+                float uHat = 40.15f / 64.0f;
+                float span = 7.70f / 64.0f;
+                if (RoundedTextureRenderState.submit(context, skinTex, x, y, size, size, radius,
+                        uBase, vBase, span, span, tint, FilterMode.NEAREST)) {
+                    RoundedTextureRenderState.submit(context, skinTex, x, y, size, size, radius,
+                            uHat, vBase, span, span, tint, FilterMode.NEAREST);
+                    return;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        drawPlayerHead(context, player, Math.round(x), Math.round(y), Math.round(size), hurtProgress);
     }
 
     public static void drawPlayerHead(GuiGraphicsExtractor context, AbstractClientPlayer player, int x, int y, int size, float hurtProgress) {

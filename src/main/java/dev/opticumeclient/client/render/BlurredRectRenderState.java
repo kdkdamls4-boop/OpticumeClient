@@ -204,14 +204,19 @@ public final class BlurredRectRenderState implements GuiElementRenderState {
 
     @Override
     public void buildVertices(VertexConsumer vc) {
-        float x0 = x;
-        float y0 = y;
-        float x1 = x + w;
-        float y1 = y + h;
-        vc.addVertexWith2DPose(pose, x0, y0).setUv(0.0f, 0.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
-        vc.addVertexWith2DPose(pose, x0, y1).setUv(0.0f, 1.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
-        vc.addVertexWith2DPose(pose, x1, y1).setUv(1.0f, 1.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
-        vc.addVertexWith2DPose(pose, x1, y0).setUv(1.0f, 0.0f).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        float pad = 1.0f;
+        float x0 = x - pad;
+        float y0 = y - pad;
+        float x1 = x + w + pad;
+        float y1 = y + h + pad;
+        float u0 = -pad / w;
+        float v0 = -pad / h;
+        float u1 = 1.0f + pad / w;
+        float v1 = 1.0f + pad / h;
+        vc.addVertexWith2DPose(pose, x0, y0).setUv(u0, v0).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x0, y1).setUv(u0, v1).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x1, y1).setUv(u1, v1).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
+        vc.addVertexWith2DPose(pose, x1, y0).setUv(u1, v0).setColor(tintArgb).setUv3(w, h).setNormal(normDistort, normFresnelPower, normFresnelIntensity).setLineWidth(packedAlphaRadius);
     }
 
     @Override

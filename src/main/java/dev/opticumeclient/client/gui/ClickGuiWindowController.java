@@ -3,10 +3,12 @@ package dev.opticumeclient.client.gui;
 import dev.opticumeclient.client.hud.HudManager;
 import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.CornerArcRenderState;
 import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -150,8 +152,7 @@ public final class ClickGuiWindowController {
         }
 
         // OPTICUME style: Liquid Glass + conditional KawaseBlurRenderer + theme glow + top specular bevel
-        Theme current = ThemeManager.getInstance().getCurrentTheme();
-        int primary = current != null ? current.getPrimaryColor() : ThemeManager.getInstance().getAccentColor(0);
+        int primary = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_BORDERS, 0);
 
         Render2DHelper.drawGlow(context, winX, winY + 3.0f, winW, winH, 11.0f,
                 SystemTheme.fade(0xFF000000, alpha * 0.48f));
@@ -193,24 +194,28 @@ public final class ClickGuiWindowController {
             Render2DHelper.drawRoundedOutlineFloat(context, winX, winY, winW, winH, 10.0f, 1.0f,
                     SystemTheme.fade(SystemTheme.border(), alpha));
         } else {
-            Theme current = ThemeManager.getInstance().getCurrentTheme();
-            int primary = current != null ? current.getPrimaryColor() : ThemeManager.getInstance().getAccentColor(0);
-            int secondary = current != null ? current.getSecondaryColor() : ThemeManager.getInstance().getAccentColor(30);
+            int[] pair = new int[2];
+            ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.GUI_BORDERS, 0, 30, pair);
+            int primary = pair[0];
+            int secondary = pair[1];
             int borderBase = SystemTheme.border();
             int cTL = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, primary, 0.58f), alpha);
             int cBL = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, secondary, 0.42f), alpha);
             int cBR = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, secondary, 0.62f), alpha);
             int cTR = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, primary, 0.42f), alpha);
             Render2DHelper.drawGradientRoundedOutlineFloat(context, winX, winY, winW, winH, 10.0f, 1.0f, cTL, cBL, cBR, cTR);
-            Render2DHelper.drawCornerBrackets(context, winX, winY, winW, winH, 10.0f, 1.35f, 2.5f,
-                    ColorUtils.withAlphaFactor(primary, alpha * 0.85f));
+            Render2DHelper.drawRoundedCornerArcs(context, winX, winY, winW, winH, 10.0f, 2.2f, 1.3f, 0.68f,
+                    CornerArcRenderState.CORNER_ALL, ColorUtils.withAlphaFactor(primary, alpha * 0.85f));
         }
 
         boolean gripHov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, winX + winW - 14.0f, winY + winH - 14.0f, 14.0f, 14.0f);
-        int gripCol = SystemTheme.fade(gripHov || resizingWindow ? SystemTheme.primary() : SystemTheme.mutedFg(),
-                alpha * (gripHov || resizingWindow ? 0.95f : 0.48f));
-        Render2DHelper.drawRoundedRectFloat(context, winX + winW - 9.0f, winY + winH - 5.0f, 4.5f, 1.1f, 0.5f, gripCol);
-        Render2DHelper.drawRoundedRectFloat(context, winX + winW - 5.0f, winY + winH - 9.0f, 1.1f, 5.0f, 0.5f, gripCol);
+        int gripAccent = SystemTheme.isOpticumeStyle()
+                ? ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_BORDERS, 0)
+                : SystemTheme.primary();
+        int gripCol = SystemTheme.fade(gripHov || resizingWindow ? gripAccent : SystemTheme.mutedFg(),
+                alpha * (gripHov || resizingWindow ? 0.95f : 0.52f));
+        Render2DHelper.drawRoundedCornerArcs(context, winX, winY, winW, winH, 10.0f, 3.0f,
+                gripHov || resizingWindow ? 1.75f : 1.35f, 0.62f, CornerArcRenderState.CORNER_BR, gripCol);
         if (gripHov) {
             hoverTarget.title = "Resize Window";
             hoverTarget.description = "Drag corner to resize ClickGUI window";

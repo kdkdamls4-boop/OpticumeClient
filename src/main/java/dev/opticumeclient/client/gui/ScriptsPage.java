@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.script.ScriptManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -52,7 +53,7 @@ public final class ScriptsPage {
         float gap = 5.0f;
         float boxW = Math.max(70.0f, iw - createW - reloadW - folderW - gap * 3.0f);
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
         Render2DHelper.drawRoundedRectFloat(context, ix, iy, boxW, barH, 6.5f, SystemTheme.fade(SystemTheme.bg(), alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, ix, iy, boxW, barH, 6.5f, 1.0f,
                 SystemTheme.fade(inputFocused ? accent : SystemTheme.border(), alpha));

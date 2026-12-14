@@ -172,6 +172,8 @@ public class ClickGuiScreen extends Screen {
             @Override
             public void toggleDarkTheme() {
                 SystemTheme.toggleDark();
+                themesPage.syncToneTabToSystem();
+                showToast((SystemTheme.isDark() ? "Dark" : "Light") + " · " + ThemeManager.getInstance().getCurrentTheme().getName());
             }
 
             @Override
@@ -452,12 +454,17 @@ public class ClickGuiScreen extends Screen {
             KeyHintBar.render(context, rightX, hintBarY, rightW, bindingActive, searchModal.isOpen(), isModulePage(), alpha);
 
             windowController.renderShellChrome(context, winX, winY, winW, winH, localMouseX, localMouseY, alpha, hoverTarget);
+
+            if (activePage == NavPage.THEMES && themesPage.hasVisibleOverlay()) {
+                themesPage.renderOverlay(context, winX, winY, winW, winH, localMouseX, localMouseY, alpha);
+            }
         } finally {
             pose.popMatrix();
         }
 
         boolean blockingOverlay = searchModal.isOpen()
-                || (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal());
+                || (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal())
+                || (activePage == NavPage.THEMES && themesPage.hasOpenOverlay());
         String dockLabel = sidebar.getDockTooltipLabel();
         if (!blockingOverlay && dockLabel != null && sidebar.getSidebarWidth() < 68.0f && !closing) {
             float screenDockRightX = centerX + (rightX - centerX) * scale;
@@ -546,6 +553,10 @@ public class ClickGuiScreen extends Screen {
 
         double mx = toLocalMouseX(screenMx);
         double my = toLocalMouseY(screenMy);
+
+        if (activePage == NavPage.THEMES && themesPage.hasOpenOverlay()) {
+            return themesPage.mouseClickedOverlay(mx, my, button, this);
+        }
 
         float winW = windowController.getLastWinW();
         float winH = windowController.getLastWinH();
@@ -722,7 +733,7 @@ public class ClickGuiScreen extends Screen {
         if (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal()) {
             return autoBuyPage.keyPressed(input, this);
         }
-        if (activePage == NavPage.THEMES && themesPage.keyPressed(key, this)) return true;
+        if (activePage == NavPage.THEMES && themesPage.keyPressed(input, this)) return true;
         if (activePage == NavPage.EVENTS && eventsPage.keyPressed(key)) return true;
         if (activePage == NavPage.AUTOBUY && autoBuyPage.keyPressed(input, this)) return true;
         if (activePage == NavPage.NEURO && neuroPage.keyPressed(key, this)) return true;
@@ -956,7 +967,7 @@ public class ClickGuiScreen extends Screen {
         };
     }
 
-    private void playClick() {
+    void playClick() {
         if (minecraft != null && minecraft.getSoundManager() != null) {
             minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
         }

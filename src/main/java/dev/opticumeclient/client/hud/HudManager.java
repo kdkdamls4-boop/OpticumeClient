@@ -4,6 +4,7 @@ import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.config.ConfigManager;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
 import dev.opticumeclient.client.gui.ClickGuiWindowController;
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
@@ -14,6 +15,7 @@ import dev.opticumeclient.client.render.Easing;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -146,9 +148,10 @@ public class HudManager {
             hoverAnim.animateTo((hovered || dragging) ? 1.0f : 0.0f, 150L, Easing.EASE_OUT_QUAD);
             float anim = hoverAnim.getValue();
 
-            Theme theme = ThemeManager.getInstance().getCurrentTheme();
-            int accent = theme.getPrimaryColor();
-            int accent2 = theme.getSecondaryColor();
+            int[] pair = new int[2];
+            ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+            int accent = pair[0];
+            int accent2 = pair[1];
 
             float sw = getScaledWidth();
             float sh = getScaledHeight();
@@ -186,11 +189,11 @@ public class HudManager {
                 float pillX = x - 2.0f;
                 float pillY = (y > 16.0f) ? (y - pillH - 3.5f) : (y + sh + 3.5f);
 
-                int badgeBg = ColorUtils.withAlpha(theme.getBackgroundColor(), (int) (225 * Math.max(0.6f, anim)));
+                int badgeBg = SystemTheme.fade(SystemTheme.surface(), Math.max(0.75f, anim));
                 Render2DHelper.drawRoundedRectFloat(context, pillX, pillY, pillW, pillH, 3.0f, badgeBg);
                 Render2DHelper.drawRoundedOutlineFloat(context, pillX, pillY, pillW, pillH, 3.0f, 1.0f, outlineColor);
                 Render2DHelper.drawScaledText(context, badge, pillX + 4.0f, pillY + 2.5f,
-                        ColorUtils.withAlpha(0xFFFFFFFF, (int) (255 * Math.max(0.65f, anim))), badgeScale, false);
+                        SystemTheme.fade(SystemTheme.foreground(), Math.max(0.65f, anim)), badgeScale, false);
             }
         }
 
@@ -540,10 +543,9 @@ public class HudManager {
     private void renderSnapGuides(GuiGraphicsExtractor context) {
         if (guideStates.isEmpty()) return;
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int primary = theme.getPrimaryColor();
-        int secondary = theme.getSecondaryColor();
-        int baseCore = ColorUtils.interpolateColor(primary, secondary, 0.5f);
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int baseCore = ColorUtils.interpolateColor(pair[0], pair[1], 0.5f);
 
         for (int i = 0, n = guideStates.size(); i < n; i++) {
             HudSnapEngine.GuideState state = guideStates.get(i);
@@ -553,7 +555,7 @@ public class HudManager {
             HudSnapEngine.SnapGuide line = state.getGuide();
             int coreColor = ColorUtils.withAlpha(baseCore, Math.round(255.0f * a));
             int glowColor = ColorUtils.withAlpha(baseCore, Math.round(85.0f * a));
-            int dotColor = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(255.0f * a));
+            int dotColor = SystemTheme.fade(SystemTheme.foreground(), a);
 
             if (line.vertical()) {
                 float h = Math.max(1.0f, line.y2() - line.y1());
@@ -578,12 +580,12 @@ public class HudManager {
         float boxX = (screenW - boxW) * 0.5f;
         float boxY = screenH - 36.0f;
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_WIDGETS, 0);
         Render2DHelper.drawRoundedRectFloat(context, boxX, boxY, boxW, boxH, 4.0f,
-                ColorUtils.withAlpha(theme.getBackgroundColor(), 200));
+                SystemTheme.fade(SystemTheme.surface(), 0.90f));
         Render2DHelper.drawRoundedOutlineFloat(context, boxX, boxY, boxW, boxH, 4.0f, 1.0f,
-                ColorUtils.withAlpha(theme.getPrimaryColor(), 110));
-        Render2DHelper.drawScaledText(context, hint, boxX + 8.0f, boxY + 3.5f, theme.getTextColor(), scale, false);
+                ColorUtils.withAlpha(accent, 140));
+        Render2DHelper.drawScaledText(context, hint, boxX + 8.0f, boxY + 3.5f, SystemTheme.foreground(), scale, false);
     }
 
     public void onMousePress(int button) {
