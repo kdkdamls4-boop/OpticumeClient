@@ -456,8 +456,10 @@ public class ClickGuiScreen extends Screen {
             pose.popMatrix();
         }
 
+        boolean blockingOverlay = searchModal.isOpen()
+                || (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal());
         String dockLabel = sidebar.getDockTooltipLabel();
-        if (!searchModal.isOpen() && dockLabel != null && sidebar.getSidebarWidth() < 68.0f && !closing) {
+        if (!blockingOverlay && dockLabel != null && sidebar.getSidebarWidth() < 68.0f && !closing) {
             float screenDockRightX = centerX + (rightX - centerX) * scale;
             float screenDockY = centerY + shiftY + (sidebar.getDockTooltipY() - centerY) * scale;
             float screenWinY = centerY + shiftY + (winY - centerY) * scale;
@@ -467,9 +469,13 @@ public class ClickGuiScreen extends Screen {
             ClickGuiTooltipRenderer.renderDockTooltip(context, null, 0.0f, rightX, winY, winH, dt, alpha);
         }
 
+        if (activePage == NavPage.AUTOBUY && (autoBuyPage.hasOpenModal() || autoBuyPage.hasVisibleModal())) {
+            autoBuyPage.renderOverlay(context, dt, winX, winY, winW, winH, this.width, this.height, mouseX, mouseY);
+        }
+
         searchModal.render(context, winX, winY, winW, winH, this.width, this.height, mouseX, mouseY);
 
-        if (!searchModal.isOpen() && dockLabel == null && !closing) {
+        if (!blockingOverlay && dockLabel == null && !closing) {
             ClickGuiTooltipRenderer.renderTooltip(context, hoverTarget.title, hoverTarget.description,
                     mouseX, mouseY, this.width, this.height, dt, alpha);
         } else {
@@ -534,6 +540,9 @@ public class ClickGuiScreen extends Screen {
         if (searchModal.isOpen()) {
             return searchModal.mouseClicked(screenMx, screenMy, this.width, this.height, this);
         }
+        if (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal()) {
+            return autoBuyPage.mouseClickedOverlay(screenMx, screenMy, button, this.width, this.height, this);
+        }
 
         double mx = toLocalMouseX(screenMx);
         double my = toLocalMouseY(screenMy);
@@ -581,7 +590,7 @@ public class ClickGuiScreen extends Screen {
 
         if (activePage == NavPage.THEMES) return themesPage.mouseClicked(mx, my, button, rightX, contentY, rightW, contentH, this);
         if (activePage == NavPage.EVENTS) return eventsPage.mouseClicked(mx, my, button, rightX, contentY, rightW, contentH, this);
-        if (activePage == NavPage.AUTOBUY) return autoBuyPage.mouseClicked(mx, my, button);
+        if (activePage == NavPage.AUTOBUY) return autoBuyPage.mouseClicked(mx, my, button, this);
         if (activePage == NavPage.NEURO) return neuroPage.mouseClicked(mx, my, button, rightX, contentY, rightW, contentH, this);
         if (activePage == NavPage.CONFIGS) return pages.clickConfigs(mx, my, rightX, contentY, rightW, contentH, this);
         if (activePage == NavPage.FRIENDS) return pages.clickFriends(mx, my, rightX, contentY, rightW, contentH, this);
@@ -644,6 +653,9 @@ public class ClickGuiScreen extends Screen {
         if (closing) return true;
         if (hudEditorMode) return true;
         if (searchModal.isOpen()) return searchModal.mouseScrolled(verticalAmount);
+        if (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal()) {
+            return autoBuyPage.mouseScrolledOverlay(verticalAmount);
+        }
         double mx = toLocalMouseX(mouseX);
         double my = toLocalMouseY(mouseY);
         float winW = windowController.getLastWinW();
@@ -707,9 +719,12 @@ public class ClickGuiScreen extends Screen {
         }
 
         if (searchModal.isOpen()) return searchModal.keyPressed(key, this);
+        if (activePage == NavPage.AUTOBUY && autoBuyPage.hasOpenModal()) {
+            return autoBuyPage.keyPressed(input, this);
+        }
         if (activePage == NavPage.THEMES && themesPage.keyPressed(key, this)) return true;
         if (activePage == NavPage.EVENTS && eventsPage.keyPressed(key)) return true;
-        if (activePage == NavPage.AUTOBUY && autoBuyPage.keyPressed(key)) return true;
+        if (activePage == NavPage.AUTOBUY && autoBuyPage.keyPressed(input, this)) return true;
         if (activePage == NavPage.NEURO && neuroPage.keyPressed(key, this)) return true;
         if (activePage == NavPage.SCRIPTS && scriptsPage.keyPressed(input, this)) return true;
 

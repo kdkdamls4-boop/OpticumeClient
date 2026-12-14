@@ -39,6 +39,12 @@ public final class ConfigSerializer {
         JsonObject modulesObj = new JsonObject();
         for (Module m : ModuleManager.getInstance().getModules()) {
             JsonObject mObj = new JsonObject();
+            if (m instanceof dev.opticumeclient.client.modules.other.AutoBuyModule) {
+                // 5A: AutoBuy has independent profiles; keep only module keyBind in general configs
+                mObj.addProperty("keyBind", m.getKeyBind());
+                modulesObj.add(m.getName(), mObj);
+                continue;
+            }
             mObj.addProperty("enabled", m.isEnabled());
             mObj.addProperty("keyBind", m.getKeyBind());
 
@@ -235,6 +241,14 @@ public final class ConfigSerializer {
     }
 
     private static void applyModuleFromObject(Module m, JsonObject primary, JsonObject fallback) {
+        if (m instanceof dev.opticumeclient.client.modules.other.AutoBuyModule) {
+            if (primary.has("keyBind") && primary.get("keyBind").isJsonPrimitive()) {
+                m.setKeyBind(primary.get("keyBind").getAsInt());
+            } else if (fallback != null && fallback.has("keyBind") && fallback.get("keyBind").isJsonPrimitive()) {
+                m.setKeyBind(fallback.get("keyBind").getAsInt());
+            }
+            return;
+        }
         if (primary.has("keyBind") && primary.get("keyBind").isJsonPrimitive()) {
             m.setKeyBind(primary.get("keyBind").getAsInt());
         } else if (fallback != null && fallback.has("keyBind") && fallback.get("keyBind").isJsonPrimitive()) {

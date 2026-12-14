@@ -1,5 +1,8 @@
 package dev.opticumeclient.client.modules.other;
 
+import dev.opticumeclient.client.autobuy.AutoBuyEngine;
+import dev.opticumeclient.client.combat.neuro.NeuroDatasetRecorder;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaConfig;
 import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.config.WindowLifecycleController;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
@@ -49,6 +52,12 @@ public class PanicModule extends Module {
         super.onEnable();
         savedEnabledModules.clear();
         WindowLifecycleController.getInstance().clearPendingPrompt();
+        AutoBuyEngine.INSTANCE.resetRuntimeState();
+        try {
+            NeuroDatasetRecorder.getInstance().stopRecording();
+        } catch (Throwable ignored) {
+        }
+        NeuroArenaConfig.requestStopBot();
 
         if (mc != null && mc.gui != null
                 && (mc.gui.screen() instanceof ClickGuiScreen || mc.gui.screen() instanceof ConfigSaveConfirmScreen)) {

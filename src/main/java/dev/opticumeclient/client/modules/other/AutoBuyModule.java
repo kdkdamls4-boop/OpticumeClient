@@ -2,6 +2,7 @@ package dev.opticumeclient.client.modules.other;
 
 import dev.opticumeclient.client.autobuy.AutoBuyConfig;
 import dev.opticumeclient.client.autobuy.AutoBuyEngine;
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
@@ -99,21 +100,23 @@ public class AutoBuyModule extends Module {
         if (cfg == null) {
             return;
         }
-        autoRefresh.setValue(cfg.autoRefresh);
-        autoSell.setValue(cfg.autoSell);
-        autoRelist.setValue(cfg.autoRelist);
-        autoParse.setValue(cfg.autoParse);
-        safeMode.setValue(cfg.safeMode);
-        armorDurability.setValue((double) Math.max(0, Math.min(100, cfg.armorDurabilityPercent)));
-        autoPay.setValue(cfg.autoPay);
-        autoPayNick.setText(cfg.autoPayNick != null ? cfg.autoPayNick : "");
-        autoPayAmount.setValue(Math.max(1_000_000L, Math.min(100_000_000L, cfg.autoPayAmount)) / 1_000_000.0);
-        autoPayKeep.setValue(Math.max(0L, Math.min(100_000_000L, cfg.autoPayKeepBalance)) / 1_000_000.0);
-        sellDiscount.setValue((double) Math.max(1, Math.min(50, cfg.sellDiscountPercent)));
-        minPrice.setValue((double) Math.max(1000L, Math.min(500000L, cfg.minPrice)));
-        compactChat.setValue(cfg.compactChat);
-        if (cfg.enabled != isEnabled()) {
-            setEnabled(cfg.enabled);
+        try (var ignored = ConfigDirtyTracker.suppressScope()) {
+            autoRefresh.setValue(cfg.autoRefresh);
+            autoSell.setValue(cfg.autoSell);
+            autoRelist.setValue(cfg.autoRelist);
+            autoParse.setValue(cfg.autoParse);
+            safeMode.setValue(cfg.safeMode);
+            armorDurability.setValue((double) Math.max(0, Math.min(100, cfg.armorDurabilityPercent)));
+            autoPay.setValue(cfg.autoPay);
+            autoPayNick.setText(cfg.autoPayNick != null ? cfg.autoPayNick : "");
+            autoPayAmount.setValue(Math.max(1_000_000L, Math.min(100_000_000L, cfg.autoPayAmount)) / 1_000_000.0);
+            autoPayKeep.setValue(Math.max(0L, Math.min(100_000_000L, cfg.autoPayKeepBalance)) / 1_000_000.0);
+            sellDiscount.setValue((double) Math.max(1, Math.min(50, cfg.sellDiscountPercent)));
+            minPrice.setValue((double) Math.max(1000L, Math.min(500000L, cfg.minPrice)));
+            compactChat.setValue(cfg.compactChat);
+            if (cfg.enabled != isEnabled()) {
+                setEnabled(cfg.enabled);
+            }
         }
     }
 

@@ -7,6 +7,8 @@ import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.bots.BotSessionManager;
 import dev.opticumeclient.client.bots.IBotListener;
 import dev.opticumeclient.client.combat.RotationManager;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaLauncher;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaServerController;
 import dev.opticumeclient.client.command.CommandManager;
 import dev.opticumeclient.client.config.ConfigAutoSaveService;
 import dev.opticumeclient.client.config.ConfigManager;
@@ -64,6 +66,8 @@ public class OpticumeClient implements ClientModInitializer {
         System.out.println("[OpticumeClient] Initializing OpticumeClient v" + CLIENT_VERSION + " (Minecraft 26.3)...");
         SoundUtil.register();
         CommandManager.getInstance().load();
+        NeuroArenaLauncher.registerEvents();
+        NeuroArenaServerController.registerEvents();
 
         // Register ClickGUI keybind on Right Shift
         clickGuiKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(

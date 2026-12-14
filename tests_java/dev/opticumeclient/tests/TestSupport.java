@@ -236,6 +236,14 @@ public final class TestSupport {
         } catch (Throwable ignored) {
         }
         try {
+            dev.opticumeclient.client.combat.neuro.NeuroQuickEvaluator.resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            dev.opticumeclient.client.combat.neuro.arena.NeuroArenaConfig.resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
             CommandDataStore.getInstance().resetForTests();
         } catch (Throwable ignored) {
         }
