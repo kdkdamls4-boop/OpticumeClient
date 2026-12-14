@@ -3,6 +3,8 @@ package dev.opticumeclient.client.modules.combat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.opticumeclient.client.combat.CombatRotationEngine;
 import dev.opticumeclient.client.combat.RotationManager;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaConfig;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaGuard;
 import dev.opticumeclient.client.friend.FriendManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
@@ -233,7 +235,8 @@ public class LegitAuraModule extends Module {
 
         for (Entity e : mc.level.entitiesForRendering()) {
             if (!(e instanceof LivingEntity living) || e == mc.player || !living.isAlive()) continue;
-            if (onlyPlayers.isEnabled() && !(living instanceof Player)) continue;
+            boolean isArenaBot = NeuroArenaGuard.isSingleplayerWorld(mc) && NeuroArenaConfig.isActiveArenaBot(living);
+            if (onlyPlayers.isEnabled() && !(living instanceof Player) && !isArenaBot) continue;
             if (FriendManager.getInstance().isFriend(living) || AntiBotModule.isBot(living)) continue;
             if (!mc.player.hasLineOfSight(living)) continue;
 

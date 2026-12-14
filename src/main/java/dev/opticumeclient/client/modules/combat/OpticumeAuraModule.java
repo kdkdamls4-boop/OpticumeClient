@@ -3,6 +3,8 @@ package dev.opticumeclient.client.modules.combat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import dev.opticumeclient.client.combat.CombatRotationEngine;
 import dev.opticumeclient.client.combat.RotationManager;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaConfig;
+import dev.opticumeclient.client.combat.neuro.arena.NeuroArenaGuard;
 import dev.opticumeclient.client.friend.FriendManager;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
@@ -436,11 +438,12 @@ public class OpticumeAuraModule extends Module {
             if (!(e instanceof LivingEntity living) || e == mc.player || !living.isAlive()) continue;
             if (FriendManager.getInstance().isFriend(e) || AntiBotModule.isBot(e)) continue;
 
-            boolean isPlayer = living instanceof Player;
+            boolean isArenaBot = NeuroArenaGuard.isSingleplayerWorld(mc) && NeuroArenaConfig.isActiveArenaBot(living);
+            boolean isPlayer = living instanceof Player || isArenaBot;
             if (isPlayer && !targetPlayers.isEnabled()) continue;
             if (!isPlayer && !targetMobs.isEnabled()) continue;
 
-            if (isPlayer && ignoreNaked.isEnabled() && living.getArmorValue() == 0) continue;
+            if (isPlayer && !isArenaBot && ignoreNaked.isEnabled() && living.getArmorValue() == 0) continue;
 
             if (!throughWalls.isEnabled() && !mc.player.hasLineOfSight(living)) continue;
 

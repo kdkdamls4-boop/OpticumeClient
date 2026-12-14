@@ -16,6 +16,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -65,6 +66,7 @@ public final class GruRotationModel {
     private boolean initialized = false;
 
     private final AtomicBoolean trainingActive = new AtomicBoolean(false);
+    private final AtomicBoolean evaluatingActive = new AtomicBoolean(false);
     private volatile int currentEpoch = 0;
     private volatile int totalEpochs = 0;
     private volatile float lastLoss = 0.0f;
@@ -72,10 +74,10 @@ public final class GruRotationModel {
     private volatile long lastTrainDurationMs = 0L;
     private volatile String lastTrainError = "";
 
-    private static final class WeightSnapshot {
-        final float[][] wz, uz, wr, ur, wn, un, wOut;
-        final float[] bz, br, bn, bOut;
-        final float yawGain, pitchGain;
+    public static final class WeightSnapshot {
+        public final float[][] wz, uz, wr, ur, wn, un, wOut;
+        public final float[] bz, br, bn, bOut;
+        public final float yawGain, pitchGain;
 
         WeightSnapshot(GruRotationModel m) {
             this.wz = clone2D(m.wz);
@@ -91,6 +93,26 @@ public final class GruRotationModel {
             this.bOut = m.bOut.clone();
             this.yawGain = m.yawGain;
             this.pitchGain = m.pitchGain;
+        }
+
+        private WeightSnapshot(WeightSnapshot src) {
+            this.wz = clone2D(src.wz);
+            this.uz = clone2D(src.uz);
+            this.bz = src.bz.clone();
+            this.wr = clone2D(src.wr);
+            this.ur = clone2D(src.ur);
+            this.br = src.br.clone();
+            this.wn = clone2D(src.wn);
+            this.un = clone2D(src.un);
+            this.bn = src.bn.clone();
+            this.wOut = clone2D(src.wOut);
+            this.bOut = src.bOut.clone();
+            this.yawGain = src.yawGain;
+            this.pitchGain = src.pitchGain;
+        }
+
+        public WeightSnapshot copy() {
+            return new WeightSnapshot(this);
         }
 
         private static float[][] clone2D(float[][] src) {
@@ -133,6 +155,77 @@ public final class GruRotationModel {
         lastTrainedSamples = 0;
         lastTrainDurationMs = 0L;
         lastTrainError = "";
+        evaluatingActive.set(false);
+        NeuroQuickEvaluator.resetForTests();
+    }
+
+    public synchronized WeightSnapshot captureSnapshot() {
+        ensureInitialized();
+        return new WeightSnapshot(this);
+    }
+
+    public static WeightSnapshot createDefaultSnapshot() {
+        GruRotationModel temp = new GruRotationModel();
+        temp.initPretrainedWeights();
+        return new WeightSnapshot(temp);
+    }
+
+    public boolean isEvaluating() {
+        return evaluatingActive.get();
+    }
+
+    public CompletableFuture<NeuroQuickEvaluator.QuickCheckReport> evaluateAsync(String datasetName, boolean holdoutOnly) {
+        if (!evaluatingActive.compareAndSet(false, true)) {
+            return CompletableFuture.completedFuture(NeuroQuickEvaluator.getLastReport());
+        }
+        final WeightSnapshot snap = captureSnapshot();
+        final WeightSnapshot defSnap = createDefaultSnapshot();
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                NeuroDatasetRecorder.DatasetReadReport readReport = NeuroDatasetRecorder.getInstance().readDatasetReport(datasetName);
+                String resolvedName = (datasetName == null || datasetName.isBlank())
+                        ? NeuroDatasetRecorder.getInstance().getActiveDatasetName()
+                        : datasetName;
+                return NeuroQuickEvaluator.evaluateAndStore(resolvedName, readReport, snap, defSnap, holdoutOnly);
+            } finally {
+                evaluatingActive.set(false);
+            }
+        }, TRAIN_EXECUTOR);
+    }
+
+    static float[] predictRawStep(WeightSnapshot w,
+                                float[] localH,
+                                float prevStepYaw,
+                                float prevStepPitch,
+                                float errYawDeg,
+                                float errPitchDeg,
+                                float distance,
+                                float targetVelHoriz,
+                                float targetHurtFrac) {
+        float[] x = buildInputVector(errYawDeg, errPitchDeg, distance, targetVelHoriz,
+                prevStepYaw, prevStepPitch, targetHurtFrac);
+        float[] hNext = forwardCell(x, localH, w);
+        System.arraycopy(hNext, 0, localH, 0, HIDDEN_DIM);
+
+        float out0 = w.bOut[0];
+        float out1 = w.bOut[1];
+        for (int j = 0; j < HIDDEN_DIM; j++) {
+            out0 += w.wOut[0][j] * localH[j];
+            out1 += w.wOut[1][j] * localH[j];
+        }
+
+        float yawNorm = Mth.clamp(errYawDeg / 45.0f, -1.0f, 1.0f);
+        float pitchNorm = Mth.clamp(errPitchDeg / 35.0f, -1.0f, 1.0f);
+        float modYaw = 0.65f + 0.35f * (float) Math.tanh(out0);
+        float modPitch = 0.65f + 0.35f * (float) Math.tanh(out1);
+
+        float rawStepYaw = yawNorm * 45.0f * w.yawGain * modYaw + prevStepYaw * 0.14f;
+        float rawStepPitch = pitchNorm * 35.0f * w.pitchGain * modPitch + prevStepPitch * 0.12f;
+
+        if (Math.abs(errYawDeg) < 1.2f) rawStepYaw *= 0.45f;
+        if (Math.abs(errPitchDeg) < 1.0f) rawStepPitch *= 0.45f;
+
+        return new float[]{rawStepYaw, rawStepPitch};
     }
 
     public synchronized void resetState() {
@@ -292,14 +385,18 @@ public final class GruRotationModel {
             int lossCount = 0;
 
             for (NeuroDatasetRecorder.Sample s : samples) {
-                if (!Float.isNaN(prevErrYaw)) {
+                boolean resetBoundary = s.sessionStart();
+                if (!resetBoundary && !Float.isNaN(prevErrYaw)) {
                     float errJump = Math.abs(Mth.wrapDegrees(s.errYaw() - prevErrYaw));
                     float distJump = Math.abs(s.dist() - prevDist);
                     if (errJump > 40.0f || distJump > 1.8f) {
-                        for (int i = 0; i < HIDDEN_DIM; i++) localH[i] = 0.0f;
-                        trainPrevYaw = 0.0f;
-                        trainPrevPitch = 0.0f;
+                        resetBoundary = true;
                     }
+                }
+                if (resetBoundary) {
+                    for (int i = 0; i < HIDDEN_DIM; i++) localH[i] = 0.0f;
+                    trainPrevYaw = 0.0f;
+                    trainPrevPitch = 0.0f;
                 }
                 float[] x = buildInputVector(s.errYaw(), s.errPitch(), s.dist(), s.velHoriz(),
                         trainPrevYaw, trainPrevPitch, s.hurtFrac());

@@ -15,6 +15,7 @@ public final class TestRunner {
         TestSupport.runSuite("CrystalDamageUtilTest", CrystalDamageUtilTest::runAll);
         TestSupport.runSuite("RotationManagerTest", RotationManagerTest::runAll);
         TestSupport.runSuite("CombatRotationEngineTest", CombatRotationEngineTest::runAll);
+        TestSupport.runSuite("NeuroSubsystemTest", NeuroSubsystemTest::runAll);
         TestSupport.runSuite("AdaptiveAndBanStoreTest", AdaptiveAndBanStoreTest::runAll);
         TestSupport.runSuite("ProxyManagerTest", ProxyManagerTest::runAll);
         TestSupport.runSuite("UiAnimationAndEasingTest", UiAnimationAndEasingTest::runAll);
