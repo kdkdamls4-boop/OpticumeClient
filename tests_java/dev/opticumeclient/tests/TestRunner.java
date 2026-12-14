@@ -31,6 +31,7 @@ public final class TestRunner {
 
         TestSupport.runSuite("ScriptManagerTest", ScriptManagerTest::runAll);
         TestSupport.runSuite("ConfigSubsystemTest", ConfigSubsystemTest::runAll);
+        TestSupport.runSuite("ConfigAutoSaveTest", ConfigAutoSaveTest::runAll);
         TestSupport.runSuite("InterfaceAndMenuCacheTest", InterfaceAndMenuCacheTest::runAll);
         TestSupport.runSuite("ModuleGridFilterCacheTest", ModuleGridFilterCacheTest::runAll);
         TestSupport.runSuite("ModuleBugfixRegressionTest", ModuleBugfixRegressionTest::runAll);

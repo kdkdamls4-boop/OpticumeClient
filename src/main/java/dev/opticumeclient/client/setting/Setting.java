@@ -1,5 +1,8 @@
 package dev.opticumeclient.client.setting;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
+
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 public abstract class Setting<T> {
@@ -33,11 +36,21 @@ public abstract class Setting<T> {
     }
 
     public void setValue(T value) {
+        if (!Objects.equals(this.value, value)) {
+            this.value = value;
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
+    }
+
+    protected final void initMutableValue(T value) {
         this.value = value;
     }
 
     public void reset() {
-        this.value = defaultValue;
+        if (!Objects.equals(this.value, defaultValue)) {
+            this.value = defaultValue;
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
     }
 
     public boolean isVisible() {

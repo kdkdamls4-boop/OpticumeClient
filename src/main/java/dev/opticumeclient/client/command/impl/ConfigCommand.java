@@ -3,7 +3,10 @@ package dev.opticumeclient.client.command.impl;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import dev.opticumeclient.client.command.ClientCommand;
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.config.ConfigPolicyStore;
+import dev.opticumeclient.client.config.ConfigRecoveryManager;
 import dev.opticumeclient.client.config.ServerAutoConfigManager;
 import dev.opticumeclient.client.util.ChatUtils;
 import net.minecraft.client.Minecraft;
@@ -192,6 +195,120 @@ public final class ConfigCommand extends ClientCommand {
                     ChatUtils.sendClientMessage("Встроенные правила Auto-Config обновлены (пользовательские сохранены).");
                     return SINGLE_SUCCESS;
                 })));
+
+        builder.then(literal("autosave")
+                .then(literal("status").executes(ctx -> {
+                    ConfigManager cm = ConfigManager.getInstance();
+                    ConfigPolicyStore ps = ConfigPolicyStore.getInstance();
+                    String active = cm.getActiveConfigName();
+                    boolean dirty = ConfigDirtyTracker.getInstance().isDirty();
+                    ChatUtils.sendClientMessage("Auto-Save: global=" + (ps.isGlobalAutoSaveEnabled() ? "§aON" : "§cOFF")
+                            + "§f (" + ps.getAutoSaveIntervalSec() + "s), active=§b" + active
+                            + (dirty ? " §e*" : "") + "§f [AS=" + (ps.isAutoSaveEnabled(active) ? "§aON" : "§cOFF")
+                            + "§f, Protected=" + (ps.isProtected(active) ? "§eYES" : "§7NO") + "§f]");
+                    return SINGLE_SUCCESS;
+                }))
+                .then(literal("on").executes(ctx -> {
+                    ConfigPolicyStore.getInstance().setGlobalAutoSaveEnabled(true);
+                    ChatUtils.sendClientMessage("Global Auto-Save: §aON");
+                    return SINGLE_SUCCESS;
+                }))
+                .then(literal("off").executes(ctx -> {
+                    ConfigPolicyStore.getInstance().setGlobalAutoSaveEnabled(false);
+                    ChatUtils.sendClientMessage("Global Auto-Save: §cOFF");
+                    return SINGLE_SUCCESS;
+                }))
+                .then(argument("name", StringArgumentType.word())
+                        .then(literal("on").executes(ctx -> setConfigAutoSave(StringArgumentType.getString(ctx, "name"), true)))
+                        .then(literal("off").executes(ctx -> setConfigAutoSave(StringArgumentType.getString(ctx, "name"), false)))));
+
+        builder.then(literal("protect")
+                .then(literal("on").executes(ctx -> setConfigProtect(ConfigManager.getInstance().getActiveConfigName(), true)))
+                .then(literal("off").executes(ctx -> setConfigProtect(ConfigManager.getInstance().getActiveConfigName(), false)))
+                .then(argument("name", StringArgumentType.word())
+                        .then(literal("on").executes(ctx -> setConfigProtect(StringArgumentType.getString(ctx, "name"), true)))
+                        .then(literal("off").executes(ctx -> setConfigProtect(StringArgumentType.getString(ctx, "name"), false)))));
+
+        builder.then(literal("recovery")
+                .then(literal("status").executes(ctx -> {
+                    ConfigPolicyStore ps = ConfigPolicyStore.getInstance();
+                    ConfigRecoveryManager rm = ConfigRecoveryManager.getInstance();
+                    ChatUtils.sendClientMessage("Recovery: " + (ps.isRecoveryEnabled() ? "§aON" : "§cOFF")
+                            + "§f (" + ps.getRecoveryIntervalSec() + "s), pending="
+                            + (rm.hasPendingRecovery() ? ("§eYES §7(" + rm.getPendingSourceConfig() + " @ " + rm.formatPendingTimestamp() + ")") : "§7NO"));
+                    return SINGLE_SUCCESS;
+                }))
+                .then(literal("restore").executes(ctx -> {
+                    if (ConfigRecoveryManager.getInstance().restoreRecovery()) {
+                        ChatUtils.sendClientMessage("§a[Recovery] §fСнимок восстановлен в память для §b"
+                                + ConfigManager.getInstance().getActiveConfigName() + " §e(*)§f.");
+                    } else {
+                        ChatUtils.sendError("Активный снимок Recovery не найден.");
+                    }
+                    return SINGLE_SUCCESS;
+                }))
+                .then(literal("saveas").then(argument("name", StringArgumentType.greedyString()).executes(ctx -> {
+                    String target = StringArgumentType.getString(ctx, "name").trim();
+                    String saved = ConfigRecoveryManager.getInstance().saveRecoveryAs(target);
+                    if (saved != null) {
+                        ChatUtils.sendClientMessage("§a[Recovery] §fСнимок сохранён как §b" + saved + "§f.");
+                    } else {
+                        ChatUtils.sendError("Не удалось сохранить Recovery.");
+                    }
+                    return SINGLE_SUCCESS;
+                })))
+                .then(literal("clear").executes(ctx -> {
+                    ConfigRecoveryManager.getInstance().dismissPendingRecovery();
+                    ChatUtils.sendClientMessage("Снимок Recovery очищен.");
+                    return SINGLE_SUCCESS;
+                }))
+                .then(literal("dismiss").executes(ctx -> {
+                    ConfigRecoveryManager.getInstance().dismissPendingRecovery();
+                    ChatUtils.sendClientMessage("Снимок Recovery отклонён.");
+                    return SINGLE_SUCCESS;
+                })));
+
+        builder.then(literal("minimize")
+                .then(literal("off").executes(ctx -> setMinimizeMode(ConfigPolicyStore.MinimizePromptMode.OFF)))
+                .then(literal("restore").executes(ctx -> setMinimizeMode(ConfigPolicyStore.MinimizePromptMode.ON_RESTORE)))
+                .then(literal("native").executes(ctx -> setMinimizeMode(ConfigPolicyStore.MinimizePromptMode.NATIVE_WIN32)))
+                .then(literal("focus")
+                        .then(literal("on").executes(ctx -> {
+                            ConfigPolicyStore.getInstance().setPromptOnFocusLoss(true);
+                            ChatUtils.sendClientMessage("Prompt on Focus Loss: §aON");
+                            return SINGLE_SUCCESS;
+                        }))
+                        .then(literal("off").executes(ctx -> {
+                            ConfigPolicyStore.getInstance().setPromptOnFocusLoss(false);
+                            ChatUtils.sendClientMessage("Prompt on Focus Loss: §cOFF");
+                            return SINGLE_SUCCESS;
+                        }))));
+    }
+
+    private static int setConfigAutoSave(String rawName, boolean enabled) {
+        String clean = ConfigManager.getInstance().sanitizeConfigName(rawName);
+        if (!ConfigPolicyStore.getInstance().setAutoSave(clean, enabled)) {
+            ChatUtils.sendError("Нельзя включить Auto-Save для защищённого/встроенного конфига \"" + clean + "\".");
+        } else {
+            ChatUtils.sendClientMessage("Auto-Save для §b" + clean + "§f: " + (enabled ? "§aON" : "§cOFF"));
+        }
+        return SINGLE_SUCCESS;
+    }
+
+    private static int setConfigProtect(String rawName, boolean enabled) {
+        String clean = ConfigManager.getInstance().sanitizeConfigName(rawName);
+        if (!ConfigPolicyStore.getInstance().setProtected(clean, enabled)) {
+            ChatUtils.sendError("Встроенный пресет \"" + clean + "\" всегда защищён.");
+        } else {
+            ChatUtils.sendClientMessage("Защита (Protected) для §b" + clean + "§f: " + (enabled ? "§eON" : "§7OFF"));
+        }
+        return SINGLE_SUCCESS;
+    }
+
+    private static int setMinimizeMode(ConfigPolicyStore.MinimizePromptMode mode) {
+        ConfigPolicyStore.getInstance().setMinimizePromptMode(mode);
+        ChatUtils.sendClientMessage("Minimize Prompt: §b" + mode.getDisplayName());
+        return SINGLE_SUCCESS;
     }
 
     private static int importFromClipboard(String preferredName) {

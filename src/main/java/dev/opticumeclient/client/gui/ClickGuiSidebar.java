@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.gui;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -34,6 +35,9 @@ final class ClickGuiSidebar {
         boolean isSearchOpen();
         String getPlayerName();
         String getActiveConfigName();
+        default boolean isActiveConfigDirty() {
+            return ConfigDirtyTracker.getInstance().isDirty();
+        }
     }
 
     private static boolean sidebarCollapsed = false;
@@ -205,8 +209,11 @@ final class ClickGuiSidebar {
                         chipBg, SystemTheme.fade(SystemTheme.border(), listAlpha * 0.85f), listAlpha);
                 Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(uname, 0.78f, Math.max(8.0f, navW - 30.0f)),
                         navX + 24.5f, footY + 5.0f, SystemTheme.fade(SystemTheme.foreground(), listAlpha), 0.78f, false);
-                Render2DHelper.drawScaledText(context, host.getActiveConfigName(),
-                        navX + 24.5f, footY + 14.5f, SystemTheme.fade(SystemTheme.mutedFg(), listAlpha), 0.64f, false);
+                boolean dirty = host.isActiveConfigDirty();
+                String cfgName = host.getActiveConfigName() + (dirty ? " *" : "");
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(cfgName, 0.64f, Math.max(8.0f, navW - 30.0f)),
+                        navX + 24.5f, footY + 14.5f,
+                        SystemTheme.fade(dirty ? SystemTheme.WARNING : SystemTheme.mutedFg(), listAlpha), 0.64f, false);
             }
         } finally {
             context.disableScissor();

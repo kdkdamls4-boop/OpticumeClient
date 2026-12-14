@@ -8,6 +8,7 @@ import dev.opticumeclient.client.bots.BotSessionManager;
 import dev.opticumeclient.client.bots.IBotListener;
 import dev.opticumeclient.client.combat.RotationManager;
 import dev.opticumeclient.client.command.CommandManager;
+import dev.opticumeclient.client.config.ConfigAutoSaveService;
 import dev.opticumeclient.client.config.ConfigManager;
 import dev.opticumeclient.client.config.ServerAutoConfigManager;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
@@ -149,7 +150,7 @@ public class OpticumeClient implements ClientModInitializer {
             } catch (Throwable ignored) {
             }
             try {
-                ConfigManager.getInstance().saveActiveConfigQuietly();
+                ConfigManager.getInstance().onClientStopping();
                 AutoBuyConfig.save();
             } catch (Throwable ignored) {
             }
@@ -195,6 +196,7 @@ public class OpticumeClient implements ClientModInitializer {
                 } catch (Throwable ignored) {
                 }
             }
+            ConfigAutoSaveService.getInstance().onClientTick();
             if (client.player == null || client.level == null) {
                 dev.opticumeclient.client.command.FakePlayerManager.getInstance().onTick();
                 if (lastTickPlayer != null) {

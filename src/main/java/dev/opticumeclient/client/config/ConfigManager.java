@@ -5,9 +5,9 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import dev.opticumeclient.client.hud.HudAlertBus;
+import dev.opticumeclient.client.modules.other.PanicModule;
 import dev.opticumeclient.client.modules.visuals.ToggleSoundsModule;
 import dev.opticumeclient.client.util.AtomicFileWriter;
-import dev.opticumeclient.client.util.ChatUtils;
 import net.minecraft.client.Minecraft;
 
 import java.io.File;
@@ -81,6 +81,40 @@ public class ConfigManager {
         activeConfigName = "Default";
         autoLoadConfigName = "Default";
         activeConfigWritable = false;
+        ConfigDirtyTracker.getInstance().resetForTests();
+        ConfigPolicyStore.getInstance().resetForTests();
+        ConfigRecoveryManager.getInstance().resetForTests();
+        WindowLifecycleController.getInstance().resetForTests();
+        ConfigAutoSaveService.getInstance().resetForTests();
+    }
+
+    public boolean isInitialized() {
+        return initialized;
+    }
+
+    public boolean isReadOnlyBuiltIn(String name) {
+        return isBuiltInPreset(name) && !"Default".equalsIgnoreCase(name);
+    }
+
+    public boolean isProtectedConfig(String name) {
+        return ConfigPolicyStore.getInstance().isProtected(sanitizeName(name));
+    }
+
+    public boolean canAutoSaveConfig(String name) {
+        if (ServerAutoConfigManager.getInstance().isAutoSwitchedActive()) {
+            return false;
+        }
+        if (PanicModule.isPanicActive()) {
+            return false;
+        }
+        return ConfigPolicyStore.getInstance().canAutoSave(sanitizeName(name));
+    }
+
+    public boolean canAutoSaveActive() {
+        if (!initialized || activeConfigName == null || activeConfigName.isBlank()) {
+            return false;
+        }
+        return canAutoSaveConfig(activeConfigName);
     }
 
     public void init() {
@@ -88,6 +122,7 @@ public class ConfigManager {
         initialized = true;
         try {
             ensureDirectories();
+            ConfigPolicyStore.getInstance().ensureLoaded();
 
             JsonObject baseline = ConfigSerializer.serializeCurrentState(CONFIG_FORMAT_VERSION);
             this.baselineSnapshot = baseline.deepCopy();
@@ -97,9 +132,10 @@ public class ConfigManager {
                 writeJsonFile(defaultFile, baseline);
             }
 
-            BuiltInPresetFactory.initAllPresets(this, baseline);
-
-            deserializeState(baseline);
+            try (var ignored = ConfigDirtyTracker.suppressScope()) {
+                BuiltInPresetFactory.initAllPresets(this, baseline);
+                deserializeState(baseline);
+            }
 
             if (autoLoadFile.exists()) {
                 String savedAuto = Files.readString(autoLoadFile.toPath(), StandardCharsets.UTF_8).trim();
@@ -119,7 +155,9 @@ public class ConfigManager {
             }
             if (!loaded) {
                 activeConfigWritable = false;
+                ConfigDirtyTracker.getInstance().markCleanCurrentState();
             }
+            ConfigRecoveryManager.getInstance().onStartupScan();
             System.out.println("[OpticumeClient] ConfigManager initialized. Auto-loaded config: " + activeConfigName);
         } catch (Throwable t) {
             System.err.println("[OpticumeClient] ConfigManager init warning: " + t.getMessage());
@@ -242,27 +280,47 @@ public class ConfigManager {
         }
         activeConfigName = uniqueName;
         activeConfigWritable = true;
+        ConfigPolicyStore.getInstance().ensureEntry(uniqueName);
+        ConfigDirtyTracker.getInstance().markCleanCurrentState();
+        ConfigRecoveryManager.getInstance().clearRecoveryFor(uniqueName);
+        WindowLifecycleController.getInstance().clearPendingPrompt();
         return uniqueName;
     }
 
     public boolean saveConfig(String name) {
         String clean = sanitizeName(name);
-        if (isBuiltInPreset(clean) && !"Default".equalsIgnoreCase(clean)) {
-            String base = clean + " Custom";
-            String candidate = base;
-            int idx = 2;
-            while (getConfigFile(candidate).exists()) {
-                candidate = base + " " + idx++;
-            }
-            clean = candidate;
+        if (isReadOnlyBuiltIn(clean) || ConfigPolicyStore.getInstance().isProtected(clean)) {
+            clean = allocateUniqueDerivedName(clean + " Custom");
         }
         File file = getConfigFile(clean);
         boolean ok = writeJsonFile(file, ConfigSerializer.serializeCurrentState(CONFIG_FORMAT_VERSION));
         if (ok) {
             activeConfigName = clean;
-            activeConfigWritable = !isBuiltInPreset(clean) || "Default".equalsIgnoreCase(clean);
+            activeConfigWritable = !isReadOnlyBuiltIn(clean);
+            ConfigPolicyStore.getInstance().ensureEntry(clean);
+            ConfigDirtyTracker.getInstance().markCleanCurrentState();
+            ConfigRecoveryManager.getInstance().clearRecoveryFor(clean);
+            WindowLifecycleController.getInstance().clearPendingPrompt();
+            ConfigAutoSaveService.getInstance().markAutoSavedNow(System.currentTimeMillis());
         }
         return ok;
+    }
+
+    public String saveAsCopy(String baseName) {
+        String clean = sanitizeName(baseName);
+        String suffix = (isReadOnlyBuiltIn(clean) || ConfigPolicyStore.getInstance().isProtected(clean))
+                ? " Custom" : " Copy";
+        String candidate = allocateUniqueDerivedName(clean + suffix);
+        return saveConfig(candidate) ? activeConfigName : null;
+    }
+
+    private String allocateUniqueDerivedName(String base) {
+        String candidate = base;
+        int idx = 2;
+        while (isBuiltInPreset(candidate) || getConfigFile(candidate).exists()) {
+            candidate = base + " " + idx++;
+        }
+        return candidate;
     }
 
     public boolean loadConfig(String name) {
@@ -281,13 +339,64 @@ public class ConfigManager {
                 return false;
             }
             activeConfigName = clean;
-            activeConfigWritable = !isBuiltInPreset(clean) || "Default".equalsIgnoreCase(clean);
+            activeConfigWritable = !isReadOnlyBuiltIn(clean);
+            ConfigPolicyStore.getInstance().ensureEntry(clean);
             if (wasLegacy && (activeConfigWritable || isBuiltInPreset(clean))) {
                 writeJsonFile(file, ConfigSerializer.serializeCurrentState(CONFIG_FORMAT_VERSION));
             }
+            ConfigDirtyTracker.getInstance().markCleanCurrentState();
+            WindowLifecycleController.getInstance().clearPendingPrompt();
             return true;
         } catch (Throwable t) {
             System.err.println("[OpticumeClient] Failed to load config '" + clean + "': " + t.getMessage());
+            return false;
+        }
+    }
+
+    public boolean discardUnsavedChanges() {
+        if (!initialized || activeConfigName == null || activeConfigName.isBlank()) {
+            return false;
+        }
+        String target = sanitizeName(activeConfigName);
+        boolean ok = loadConfig(target);
+        if (ok) {
+            ConfigRecoveryManager.getInstance().clearRecoveryFor(target);
+        }
+        return ok;
+    }
+
+    boolean restoreFromRecovery(String sourceConfig, JsonObject payload) {
+        if (!initialized || payload == null) {
+            return false;
+        }
+        String target = (sourceConfig != null && !sourceConfig.isBlank() && configExists(sourceConfig))
+                ? sanitizeName(sourceConfig)
+                : (configExists("Default") ? "Default" : sanitizeName(activeConfigName));
+        try (var ignored = ConfigDirtyTracker.suppressScope()) {
+            boolean baselineLoaded = false;
+            File diskFile = getConfigFile(target);
+            if (diskFile.isFile()) {
+                try (Reader reader = Files.newBufferedReader(diskFile.toPath(), StandardCharsets.UTF_8)) {
+                    JsonObject diskRoot = JsonParser.parseReader(reader).getAsJsonObject();
+                    baselineLoaded = deserializeState(diskRoot);
+                } catch (Throwable ignoredErr) {
+                }
+            }
+            if (!baselineLoaded && baselineSnapshot != null) {
+                deserializeState(baselineSnapshot);
+            }
+            ConfigDirtyTracker.getInstance().markCleanCurrentState();
+
+            if (!deserializeState(payload)) {
+                return false;
+            }
+            activeConfigName = target;
+            activeConfigWritable = !isReadOnlyBuiltIn(target);
+            ConfigPolicyStore.getInstance().ensureEntry(target);
+            ConfigDirtyTracker.getInstance().forceDirtyCheckBump();
+            return true;
+        } catch (Throwable t) {
+            System.err.println("[OpticumeClient] Failed to restore recovery: " + t.getMessage());
             return false;
         }
     }
@@ -354,11 +463,13 @@ public class ConfigManager {
 
     public boolean deleteConfig(String name) {
         String clean = sanitizeName(name);
-        if (isBuiltInPreset(clean)) {
+        if (isBuiltInPreset(clean) || ConfigPolicyStore.getInstance().isProtected(clean)) {
             return false;
         }
         File file = getConfigFile(clean);
         if (file.exists() && file.delete()) {
+            ConfigPolicyStore.getInstance().removeConfigPolicy(clean);
+            ConfigRecoveryManager.getInstance().clearRecoveryFor(clean);
             if (activeConfigName.equalsIgnoreCase(clean)) {
                 if (!loadConfig("Default")) {
                     activeConfigName = "Default";
@@ -391,42 +502,64 @@ public class ConfigManager {
         return activeConfigName;
     }
 
-    public void saveActiveConfigQuietly() {
-        if (!initialized || !activeConfigWritable || activeConfigName == null || activeConfigName.isBlank()) {
-            return;
+    public boolean performAutoSaveIfDirty() {
+        if (!initialized || activeConfigName == null || activeConfigName.isBlank()) {
+            return false;
+        }
+        if (PanicModule.isPanicActive() || !canAutoSaveActive()) {
+            return false;
+        }
+        if (!ConfigDirtyTracker.getInstance().isDirty()) {
+            return false;
         }
         String clean = sanitizeName(activeConfigName);
-        if (isBuiltInPreset(clean) && !"Default".equalsIgnoreCase(clean)) {
-            return;
+        if (isReadOnlyBuiltIn(clean)) {
+            return false;
         }
         try {
             String target = "Default".equalsIgnoreCase(clean) ? "Default" : clean;
-            writeJsonFile(getConfigFile(target), ConfigSerializer.serializeCurrentState(CONFIG_FORMAT_VERSION));
+            boolean ok = writeJsonFile(getConfigFile(target), ConfigSerializer.serializeCurrentState(CONFIG_FORMAT_VERSION));
+            if (ok) {
+                ConfigDirtyTracker.getInstance().markCleanCurrentState();
+                ConfigRecoveryManager.getInstance().clearRecoveryFor(target);
+                WindowLifecycleController.getInstance().clearPendingPrompt();
+            }
+            return ok;
         } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public void saveActiveConfigQuietly() {
+        if (!initialized || activeConfigName == null || activeConfigName.isBlank()) {
+            return;
+        }
+        if (PanicModule.isPanicActive()) {
+            return;
+        }
+        if (!ConfigDirtyTracker.getInstance().isDirty()) {
+            return;
+        }
+        if (canAutoSaveActive()) {
+            if (performAutoSaveIfDirty()) {
+                ConfigAutoSaveService.getInstance().markAutoSavedNow(System.currentTimeMillis());
+            }
+            return;
+        }
+        if (ConfigPolicyStore.getInstance().isRecoveryEnabled()) {
+            ConfigRecoveryManager.getInstance().captureIfDirty("quiet_save");
         }
     }
 
     public void saveHudChangeQuietly() {
-        if (!initialized) return;
-        if (activeConfigWritable) {
-            saveActiveConfigQuietly();
+        saveActiveConfigQuietly();
+    }
+
+    public void onClientStopping() {
+        if (!initialized || PanicModule.isPanicActive()) {
             return;
         }
-        String clean = sanitizeName(activeConfigName);
-        if (isBuiltInPreset(clean) && !"Default".equalsIgnoreCase(clean)) {
-            if (ServerAutoConfigManager.getInstance().isAutoSwitchedActive()) {
-                return;
-            }
-            String writableName = clean + " Custom";
-            if (saveConfig(writableName)) {
-                if (isBuiltInPreset(autoLoadConfigName)) {
-                    setAutoLoadConfig(writableName);
-                }
-                ChatUtils.sendClientMessage("§a[Config] §fПресет §e" + clean + " §fтолько для чтения — изменения HUD сохранены в §b" + writableName);
-            }
-        } else {
-            ChatUtils.sendError("[Config] Текущий конфиг не был загружен (неподдерживаемая версия) — сохраните профиль под новым именем в Configs.");
-        }
+        saveActiveConfigQuietly();
     }
 
     public boolean isBuiltInPreset(String name) {
@@ -461,7 +594,7 @@ public class ConfigManager {
 
         ToggleSoundsModule.setSuppressSounds(true);
         HudAlertBus.setSuppressAlerts(true);
-        try {
+        try (var ignored = ConfigDirtyTracker.suppressScope()) {
             boolean isPre120 = isSupportedLegacy && compareFormatVersion(cfgVersion, "1.2.0-26.3") < 0;
             boolean isPre121 = isSupportedLegacy && compareFormatVersion(cfgVersion, "1.2.1-26.3") < 0;
             boolean isPre153 = isSupportedLegacy && compareFormatVersion(cfgVersion, "1.5.3-26.3") < 0;

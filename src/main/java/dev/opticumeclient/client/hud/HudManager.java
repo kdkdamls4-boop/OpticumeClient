@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.hud;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.config.ConfigManager;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
 import dev.opticumeclient.client.gui.ClickGuiWindowController;
@@ -97,10 +98,14 @@ public class HudManager {
         }
 
         public void setPosition(float newX, float newY) {
+            boolean changed = Float.compare(this.x, newX) != 0 || Float.compare(this.y, newY) != 0;
             this.x = newX;
             this.y = newY;
             if (positionChangedCallback != null) {
                 positionChangedCallback.accept(this.x, this.y);
+            }
+            if (changed) {
+                ConfigDirtyTracker.getInstance().markMutated();
             }
         }
 
@@ -129,7 +134,10 @@ public class HudManager {
 
         public void resetPosition() {
             setPosition(defaultX, defaultY);
-            this.scale = 1.0f;
+            if (Float.compare(this.scale, 1.0f) != 0) {
+                this.scale = 1.0f;
+                ConfigDirtyTracker.getInstance().markMutated();
+            }
             this.dragging = false;
         }
 
@@ -192,7 +200,13 @@ public class HudManager {
         public float getWidth() { return width; }
         public float getHeight() { return height; }
         public float getScale() { return scale; }
-        public void setScale(float scale) { this.scale = net.minecraft.util.Mth.clamp(scale, 0.55f, 1.65f); }
+        public void setScale(float scale) {
+            float clamped = net.minecraft.util.Mth.clamp(scale, 0.55f, 1.65f);
+            if (Float.compare(this.scale, clamped) != 0) {
+                this.scale = clamped;
+                ConfigDirtyTracker.getInstance().markMutated();
+            }
+        }
         public float getScaledWidth() { return width * scale; }
         public float getScaledHeight() { return height * scale; }
         public boolean isDragging() { return dragging; }

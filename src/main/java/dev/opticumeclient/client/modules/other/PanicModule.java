@@ -1,6 +1,9 @@
 package dev.opticumeclient.client.modules.other;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
+import dev.opticumeclient.client.config.WindowLifecycleController;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
+import dev.opticumeclient.client.gui.ConfigSaveConfirmScreen;
 import dev.opticumeclient.client.hud.HudAlertBus;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
@@ -45,13 +48,15 @@ public class PanicModule extends Module {
     public void onEnable() {
         super.onEnable();
         savedEnabledModules.clear();
+        WindowLifecycleController.getInstance().clearPendingPrompt();
 
-        if (mc != null && mc.gui != null && mc.gui.screen() instanceof ClickGuiScreen) {
-            mc.setScreenAndShow(null);
+        if (mc != null && mc.gui != null
+                && (mc.gui.screen() instanceof ClickGuiScreen || mc.gui.screen() instanceof ConfigSaveConfirmScreen)) {
+            mc.gui.setScreen(null);
         }
 
         HudAlertBus.setSuppressAlerts(true);
-        try {
+        try (var ignored = ConfigDirtyTracker.suppressScope()) {
             for (Module module : ModuleManager.getInstance().getModules()) {
                 if (module == this || !module.isEnabled()) {
                     continue;
@@ -74,7 +79,7 @@ public class PanicModule extends Module {
         }
 
         HudAlertBus.setSuppressAlerts(true);
-        try {
+        try (var ignored = ConfigDirtyTracker.suppressScope()) {
             for (Module module : savedEnabledModules) {
                 if (module != this && !module.isEnabled()) {
                     module.setEnabled(true);

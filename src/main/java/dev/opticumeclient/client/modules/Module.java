@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.modules;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.modules.visuals.ToggleSoundsModule;
 import dev.opticumeclient.client.render.Animation;
 import dev.opticumeclient.client.render.Easing;
@@ -121,6 +122,7 @@ public abstract class Module {
         if (this.keyBind != keyBind) {
             this.keyBind = keyBind;
             KEY_BIND_VERSION.incrementAndGet();
+            ConfigDirtyTracker.getInstance().markMutated();
         }
     }
 
@@ -133,6 +135,9 @@ public abstract class Module {
             this.enabled = enabled;
             this.toggleAnimation.animateTo(enabled ? 1.0f : 0.0f, 220L, Easing.EASE_OUT_CUBIC);
             ToggleSoundsModule.playToggle(enabled);
+            if (!(this instanceof dev.opticumeclient.client.modules.other.PanicModule)) {
+                ConfigDirtyTracker.getInstance().markMutated();
+            }
             if (enabled) {
                 onEnable();
             } else {

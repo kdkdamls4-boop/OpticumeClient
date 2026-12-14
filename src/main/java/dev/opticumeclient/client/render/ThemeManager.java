@@ -6,6 +6,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.ui.menu.MenuConfigStore;
 import dev.opticumeclient.client.util.AtomicFileWriter;
 import net.minecraft.client.Minecraft;
@@ -242,7 +243,11 @@ public class ThemeManager {
         Theme imported = new Theme(unique, false, primary, secondary, bg, card, knob, text, muted);
         imported.setStorageFileName(allocateUniqueFileName(unique));
         themes.add(imported);
+        boolean themeChanged = this.currentTheme != imported;
         this.currentTheme = imported;
+        if (themeChanged) {
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
         saveCustomTheme(imported);
         persistSelectedTheme(imported);
         return imported;
@@ -316,7 +321,10 @@ public class ThemeManager {
     public synchronized void setCurrentTheme(Theme theme) {
         if (theme != null) {
             ensureCustomThemesLoaded();
-            this.currentTheme = theme;
+            if (this.currentTheme != theme) {
+                this.currentTheme = theme;
+                ConfigDirtyTracker.getInstance().markMutated();
+            }
             persistSelectedTheme(theme);
         }
     }
@@ -326,7 +334,10 @@ public class ThemeManager {
         ensureCustomThemesLoaded();
         Theme found = findTheme(name);
         if (found != null) {
-            this.currentTheme = found;
+            if (this.currentTheme != found) {
+                this.currentTheme = found;
+                ConfigDirtyTracker.getInstance().markMutated();
+            }
         } else {
             this.pendingThemeName = name;
         }
@@ -356,7 +367,11 @@ public class ThemeManager {
         Theme created = getCurrentTheme().copyAsCustom(unique);
         created.setStorageFileName(allocateUniqueFileName(unique));
         themes.add(created);
+        boolean themeChanged = this.currentTheme != created;
         this.currentTheme = created;
+        if (themeChanged) {
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
         saveCustomTheme(created);
         persistSelectedTheme(created);
         return created;
@@ -515,7 +530,11 @@ public class ThemeManager {
         ensureCustomThemesLoaded();
         int idx = themes.indexOf(currentTheme);
         if (idx < 0) idx = 0;
-        currentTheme = themes.get((idx + 1) % themes.size());
+        Theme next = themes.get((idx + 1) % themes.size());
+        if (this.currentTheme != next) {
+            this.currentTheme = next;
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
         persistSelectedTheme(currentTheme);
     }
 

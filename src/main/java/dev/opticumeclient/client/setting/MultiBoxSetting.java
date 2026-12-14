@@ -1,5 +1,7 @@
 package dev.opticumeclient.client.setting;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
+
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashSet;
@@ -11,7 +13,7 @@ public class MultiBoxSetting extends Setting<Set<String>> {
 
     public MultiBoxSetting(String name, String description, String[] allOptions, String... defaultEnabled) {
         super(name, description, Collections.unmodifiableSet(new LinkedHashSet<>(Arrays.asList(defaultEnabled))));
-        super.setValue(new LinkedHashSet<>(Arrays.asList(defaultEnabled)));
+        initMutableValue(new LinkedHashSet<>(Arrays.asList(defaultEnabled)));
         this.options = Collections.unmodifiableList(Arrays.asList(allOptions));
     }
 
@@ -52,11 +54,13 @@ public class MultiBoxSetting extends Setting<Set<String>> {
         } else {
             set.add(option);
         }
+        ConfigDirtyTracker.getInstance().markMutated();
     }
 
     public void set(String option, boolean state) {
         if (state && !isEnabled(option)) {
             getValue().add(option);
+            ConfigDirtyTracker.getInstance().markMutated();
         } else if (!state && isEnabled(option)) {
             toggle(option);
         }

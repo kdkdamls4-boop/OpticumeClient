@@ -4,8 +4,13 @@ import dev.opticumeclient.client.autobuy.AutoBuyConfig;
 import dev.opticumeclient.client.combat.neuro.GruRotationModel;
 import dev.opticumeclient.client.combat.neuro.NeuroDatasetRecorder;
 import dev.opticumeclient.client.command.CommandDataStore;
+import dev.opticumeclient.client.config.ConfigAutoSaveService;
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.config.ConfigPolicyStore;
+import dev.opticumeclient.client.config.ConfigRecoveryManager;
 import dev.opticumeclient.client.config.ServerAutoConfigManager;
+import dev.opticumeclient.client.config.WindowLifecycleController;
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.hud.HudAlertBus;
 import dev.opticumeclient.client.modules.other.PanicModule;
@@ -172,6 +177,26 @@ public final class TestSupport {
         }
         try {
             ConfigManager.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            ConfigDirtyTracker.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            ConfigPolicyStore.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            ConfigRecoveryManager.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            WindowLifecycleController.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
+        try {
+            ConfigAutoSaveService.getInstance().resetForTests();
         } catch (Throwable ignored) {
         }
         try {

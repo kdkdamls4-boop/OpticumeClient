@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.setting;
 
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.ThemeManager;
 
@@ -41,19 +42,29 @@ public class ColorSetting extends Setting<Integer> {
 
     @Override
     public void reset() {
+        boolean metaChanged = (this.themeSync != defaultThemeSync) || this.rainbow;
         super.reset();
         this.themeSync = defaultThemeSync;
         this.rainbow = false;
         syncHsbFromInt(getDefaultValue());
+        if (metaChanged) {
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
     }
 
     public void setFromHsb(float h, float s, float b, int alpha) {
         this.hue = Math.max(0.0f, Math.min(0.9999f, h));
         this.saturation = Math.max(0.0f, Math.min(1.0f, s));
         this.brightness = Math.max(0.0f, Math.min(1.0f, b));
+        boolean metaChanged = this.themeSync || this.rainbow;
         this.themeSync = false;
         this.rainbow = false;
-        super.setValue(ColorUtils.hsbToRgb(this.hue, this.saturation, this.brightness, alpha));
+        int next = ColorUtils.hsbToRgb(this.hue, this.saturation, this.brightness, alpha);
+        boolean valChanged = next != super.getValue();
+        super.setValue(next);
+        if (metaChanged && !valChanged) {
+            ConfigDirtyTracker.getInstance().markMutated();
+        }
     }
 
     public float getHue() {
@@ -73,9 +84,13 @@ public class ColorSetting extends Setting<Integer> {
     }
 
     public void setThemeSync(boolean themeSync) {
+        boolean changed = (this.themeSync != themeSync) || (themeSync && this.rainbow);
         this.themeSync = themeSync;
         if (themeSync) {
             this.rainbow = false;
+        }
+        if (changed) {
+            ConfigDirtyTracker.getInstance().markMutated();
         }
     }
 
@@ -84,9 +99,13 @@ public class ColorSetting extends Setting<Integer> {
     }
 
     public void setRainbow(boolean rainbow) {
+        boolean changed = (this.rainbow != rainbow) || (rainbow && this.themeSync);
         this.rainbow = rainbow;
         if (rainbow) {
             this.themeSync = false;
+        }
+        if (changed) {
+            ConfigDirtyTracker.getInstance().markMutated();
         }
     }
 

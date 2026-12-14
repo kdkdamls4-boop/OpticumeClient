@@ -2,9 +2,14 @@ package dev.opticumeclient.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.command.CommandFix;
+import dev.opticumeclient.client.config.ConfigAutoSaveService;
+import dev.opticumeclient.client.config.ConfigDirtyTracker;
 import dev.opticumeclient.client.config.ConfigManager;
+import dev.opticumeclient.client.config.ConfigPolicyStore;
+import dev.opticumeclient.client.config.ConfigRecoveryManager;
 import dev.opticumeclient.client.config.ServerAutoConfigManager;
 import dev.opticumeclient.client.friend.FriendManager;
+import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.util.ServerDetection;
 import net.minecraft.client.Minecraft;
@@ -29,6 +34,7 @@ public final class SystemPages {
     private float configTargetScroll = 0.0f;
     private float configMaxScroll = 0.0f;
     private boolean autoRulesExpanded = false;
+    private boolean autoSaveExpanded = false;
     private float autoRulesScroll = 0.0f;
     private float autoRulesTargetScroll = 0.0f;
     private float autoRulesMaxScroll = 0.0f;
@@ -106,61 +112,65 @@ public final class SystemPages {
         boolean pasteHov = isInside(mouseX, mouseY, pasteX, iy, pasteW, barH);
         drawTopActionBtn(context, pasteX, iy, pasteW, barH, "Paste", pasteHov, false, alpha);
 
-        // Compact Server Auto-Config Panel
+        // Compact Server Auto-Config Accordion (23px collapsed, mutually exclusive with Auto-Save & Recovery)
         ServerAutoConfigManager sac = ServerAutoConfigManager.getInstance();
         List<ServerAutoConfigManager.ServerMapping> rules = sac.getMappings();
-        float acY = iy + barH + 7.0f;
-        float rulesBoxH = autoRulesExpanded ? Math.min(82.0f, Math.max(24.0f, rules.size() * 20.0f + 4.0f)) : 0.0f;
-        float acH = autoRulesExpanded ? (42.0f + rulesBoxH + 5.0f) : 42.0f;
+        float acY = iy + barH + 5.0f;
+        float headerH = 23.0f;
+        float rulesBoxH = autoRulesExpanded ? Math.min(72.0f, Math.max(24.0f, rules.size() * 20.0f + 4.0f)) : 0.0f;
+        float acH = autoRulesExpanded ? (headerH + rulesBoxH + 5.0f) : headerH;
 
-        Render2DHelper.drawRoundedRectFloat(context, ix, acY, iw, acH, 7.0f, SystemTheme.fade(SystemTheme.bg(), alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, ix, acY, iw, acH, 7.0f, 1.0f,
+        Render2DHelper.drawRoundedRectFloat(context, ix, acY, iw, acH, 6.5f, SystemTheme.fade(SystemTheme.bg(), alpha));
+        Render2DHelper.drawRoundedOutlineFloat(context, ix, acY, iw, acH, 6.5f, 1.0f,
                 SystemTheme.fade(sac.isEnabled() ? SystemTheme.primary() : SystemTheme.border(), alpha * 0.75f));
 
         float acPad = 6.0f;
         float acX = ix + acPad;
         float acW = iw - acPad * 2.0f;
-        float btnGap = 5.0f;
-        float acBtnY = acY + 5.0f;
-        float acBtnH = 16.0f;
-        float toggleW = Math.round((acW - btnGap * 3.0f) * 0.28f);
-        float restoreW = Math.round((acW - btnGap * 3.0f) * 0.23f);
-        float bindW = Math.round((acW - btnGap * 3.0f) * 0.27f);
-        float rulesW = acW - toggleW - restoreW - bindW - btnGap * 3.0f;
-
-        boolean acOn = sac.isEnabled();
-        drawSmallBtn(context, acX, acBtnY, toggleW, acBtnH, "Auto-Switch: " + (acOn ? "ON" : "OFF"),
-                mouseX, mouseY, SystemTheme.primary(), acOn, alpha);
-        float restoreX = acX + toggleW + btnGap;
-        boolean restOn = sac.isRestoreOnDisconnect();
-        drawSmallBtn(context, restoreX, acBtnY, restoreW, acBtnH, "Restore: " + (restOn ? "ON" : "OFF"),
-                mouseX, mouseY, SystemTheme.SUCCESS, restOn, alpha);
-        float bindX = restoreX + restoreW + btnGap;
-        drawSmallBtn(context, bindX, acBtnY, bindW, acBtnH, "+ Bind Server",
-                mouseX, mouseY, SystemTheme.primary(), false, alpha);
-        float rulesX = bindX + bindW + btnGap;
-        drawSmallBtn(context, rulesX, acBtnY, rulesW, acBtnH, "Rules (" + rules.size() + ")",
-                mouseX, mouseY, SystemTheme.primary(), autoRulesExpanded, alpha);
+        float btnGap = 3.0f;
+        float acBtnY = acY + 4.0f;
+        float acBtnH = 15.0f;
+        float rulesW = 64.0f;
+        float bindW = 40.0f;
+        float restoreW = 34.0f;
+        float toggleW = 34.0f;
+        float acBtnsTotal = rulesW + bindW + restoreW + toggleW + btnGap * 3.0f;
+        float acLeftW = Math.max(48.0f, acW - acBtnsTotal - 6.0f);
 
         String host = ServerAutoConfigManager.normalizeHost(ServerDetection.serverAddress());
         String statusTxt;
         int statusCol;
         if (host.isEmpty()) {
-            statusTxt = "Auto-Config: connect to a server to bind or auto-switch";
+            statusTxt = "Server Auto-Config • Idle";
             statusCol = SystemTheme.mutedFg();
         } else if (sac.isAutoSwitchedActive()) {
-            statusTxt = "Server: " + host + " -> " + sac.getLastMatchedConfig() + " (auto)";
+            statusTxt = host + " -> " + sac.getLastMatchedConfig();
             statusCol = SystemTheme.SUCCESS;
         } else {
             ServerAutoConfigManager.ServerMapping match = sac.findMatchingRule(host);
-            statusTxt = "Server: " + host + " -> " + (match != null ? match.configName() : "no rule");
+            statusTxt = host + " -> " + (match != null ? match.configName() : "none");
             statusCol = match != null ? SystemTheme.primary() : SystemTheme.mutedFg();
         }
-        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(statusTxt, 0.72f, acW),
-                acX + 2.0f, acY + 26.0f, SystemTheme.fade(statusCol, alpha), 0.72f, false);
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(statusTxt, 0.70f, acLeftW),
+                acX + 2.0f, acY + 8.0f, SystemTheme.fade(statusCol, alpha), 0.70f, false);
+
+        float curAcX = acX + acW;
+        curAcX -= rulesW;
+        drawSmallBtn(context, curAcX, acBtnY, rulesW, acBtnH,
+                "Rules(" + rules.size() + ")" + (autoRulesExpanded ? " ▲" : " ▾"),
+                mouseX, mouseY, SystemTheme.primary(), autoRulesExpanded, alpha);
+        curAcX -= (btnGap + bindW);
+        drawSmallBtn(context, curAcX, acBtnY, bindW, acBtnH, "+Bind",
+                mouseX, mouseY, SystemTheme.primary(), false, alpha);
+        curAcX -= (btnGap + restoreW);
+        drawSmallBtn(context, curAcX, acBtnY, restoreW, acBtnH, "Rest",
+                mouseX, mouseY, SystemTheme.SUCCESS, sac.isRestoreOnDisconnect(), alpha);
+        curAcX -= (btnGap + toggleW);
+        drawSmallBtn(context, curAcX, acBtnY, toggleW, acBtnH, sac.isEnabled() ? "ON" : "OFF",
+                mouseX, mouseY, SystemTheme.primary(), sac.isEnabled(), alpha);
 
         if (autoRulesExpanded) {
-            float rY = acY + 41.0f;
+            float rY = acY + headerH + 1.0f;
             lastAcRulesX = acX;
             lastAcRulesW = acW;
             lastAcRulesY = rY;
@@ -204,13 +214,118 @@ public final class SystemPages {
             autoRulesTargetScroll = 0.0f;
         }
 
-        // Config cards list
+        // Compact Auto-Save & Recovery Accordion (23px collapsed)
         ConfigManager cm = ConfigManager.getInstance();
+        ConfigPolicyStore policy = ConfigPolicyStore.getInstance();
+        ConfigRecoveryManager recovery = ConfigRecoveryManager.getInstance();
+        boolean activeDirty = ConfigDirtyTracker.getInstance().isDirty();
+        float asY = acY + acH + 5.0f;
+        float asH = autoSaveExpanded ? (headerH + 45.0f) : headerH;
+
+        Render2DHelper.drawRoundedRectFloat(context, ix, asY, iw, asH, 6.5f, SystemTheme.fade(SystemTheme.bg(), alpha));
+        Render2DHelper.drawRoundedOutlineFloat(context, ix, asY, iw, asH, 6.5f, 1.0f,
+                SystemTheme.fade(activeDirty ? SystemTheme.WARNING : (policy.isGlobalAutoSaveEnabled() ? SystemTheme.primary() : SystemTheme.border()), alpha * 0.78f));
+
+        float asX = ix + acPad;
+        float asW = iw - acPad * 2.0f;
+        float asBtnY = asY + 4.0f;
+        float optsW = 46.0f;
+        float minW = 72.0f;
+        float recBtnW = 30.0f;
+        float asBtnW = 28.0f;
+        float asBtnsTotal = optsW + minW + recBtnW + asBtnW + btnGap * 3.0f;
+        float asLeftW = Math.max(48.0f, asW - asBtnsTotal - 6.0f);
+
+        String asHeaderTxt = "Auto-Save & Recovery" + (activeDirty ? "  •  Unsaved *" : "");
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(asHeaderTxt, 0.70f, asLeftW),
+                asX + 2.0f, asY + 8.0f,
+                SystemTheme.fade(activeDirty ? SystemTheme.WARNING : SystemTheme.foreground(), alpha), 0.70f, false);
+
+        float curAsX = asX + asW;
+        curAsX -= optsW;
+        drawSmallBtn(context, curAsX, asBtnY, optsW, acBtnH, autoSaveExpanded ? "Opts ▲" : "Opts ▾",
+                mouseX, mouseY, SystemTheme.primary(), autoSaveExpanded, alpha);
+        curAsX -= (btnGap + minW);
+        drawSmallBtn(context, curAsX, asBtnY, minW, acBtnH, policy.getMinimizePromptMode().getDisplayName(),
+                mouseX, mouseY, SystemTheme.primary(), policy.getMinimizePromptMode() != ConfigPolicyStore.MinimizePromptMode.OFF, alpha);
+        curAsX -= (btnGap + recBtnW);
+        drawSmallBtn(context, curAsX, asBtnY, recBtnW, acBtnH, "Rec",
+                mouseX, mouseY, SystemTheme.SUCCESS, policy.isRecoveryEnabled(), alpha);
+        curAsX -= (btnGap + asBtnW);
+        drawSmallBtn(context, curAsX, asBtnY, asBtnW, acBtnH, "AS",
+                mouseX, mouseY, SystemTheme.primary(), policy.isGlobalAutoSaveEnabled(), alpha);
+
+        if (autoSaveExpanded) {
+            float r1Y = asY + 24.0f;
+            float r2Y = asY + 45.0f;
+            float rBtnH = 16.0f;
+            float cGap = 4.0f;
+            float c1W = Math.round((asW - cGap * 2.0f) * 0.34f);
+            float c2W = Math.round((asW - cGap * 2.0f) * 0.33f);
+            float c3W = asW - c1W - c2W - cGap * 2.0f;
+
+            drawSmallBtn(context, asX, r1Y, c1W, rBtnH,
+                    "Global AS: " + (policy.isGlobalAutoSaveEnabled() ? "ON" : "OFF"),
+                    mouseX, mouseY, SystemTheme.primary(), policy.isGlobalAutoSaveEnabled(), alpha);
+            drawSmallBtn(context, asX + c1W + cGap, r1Y, c2W, rBtnH,
+                    "Recovery: " + (policy.isRecoveryEnabled() ? "ON" : "OFF"),
+                    mouseX, mouseY, SystemTheme.SUCCESS, policy.isRecoveryEnabled(), alpha);
+            drawSmallBtn(context, asX + c1W + c2W + cGap * 2.0f, r1Y, c3W, rBtnH,
+                    "Focus Ask: " + (policy.isPromptOnFocusLoss() ? "ON" : "OFF"),
+                    mouseX, mouseY, SystemTheme.WARNING, policy.isPromptOnFocusLoss(), alpha);
+
+            float i1W = 86.0f;
+            float i2W = 86.0f;
+            drawSmallBtn(context, asX, r2Y, i1W, rBtnH, "AS Int: " + policy.getAutoSaveIntervalSec() + "s",
+                    mouseX, mouseY, SystemTheme.primary(), false, alpha);
+            drawSmallBtn(context, asX + i1W + cGap, r2Y, i2W, rBtnH, "Rec Int: " + policy.getRecoveryIntervalSec() + "s",
+                    mouseX, mouseY, SystemTheme.SUCCESS, false, alpha);
+
+            long lastSaved = ConfigAutoSaveService.getInstance().getLastAutoSaveSuccessMs();
+            String savedInfo = lastSaved > 0L
+                    ? ("Saved " + new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.ROOT).format(new java.util.Date(lastSaved)))
+                    : (cm.canAutoSaveActive() ? "Active AS: Ready" : "Active AS: Manual");
+            float infoX = asX + i1W + i2W + cGap * 2.0f + 4.0f;
+            float infoW = Math.max(20.0f, asX + asW - infoX);
+            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(savedInfo, 0.68f, infoW),
+                    infoX, r2Y + 5.0f, SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.68f, false);
+        }
+
+        // Conditional Recovery Banner (only when startup/pending recovery exists)
+        float nextY = asY + asH + 5.0f;
+        if (recovery.hasPendingRecovery()) {
+            float recH = 24.0f;
+            Render2DHelper.drawRoundedRectFloat(context, ix, nextY, iw, recH, 6.5f,
+                    SystemTheme.fade(ColorUtils.interpolateColor(SystemTheme.bg(), SystemTheme.WARNING, 0.12f), alpha));
+            Render2DHelper.drawRoundedOutlineFloat(context, ix, nextY, iw, recH, 6.5f, 1.0f,
+                    SystemTheme.fade(SystemTheme.WARNING, alpha * 0.90f));
+
+            float rBtnY = nextY + 4.0f;
+            float rBtnH = 16.0f;
+            float dW = 46.0f;
+            float sW = 46.0f;
+            float rstW = 46.0f;
+            float curRX = ix + iw - 6.0f;
+            curRX -= dW;
+            drawSmallBtn(context, curRX, rBtnY, dW, rBtnH, "Dismiss", mouseX, mouseY, SystemTheme.DANGER, false, alpha);
+            curRX -= (3.0f + sW);
+            drawSmallBtn(context, curRX, rBtnY, sW, rBtnH, "Save As", mouseX, mouseY, SystemTheme.primary(), false, alpha);
+            curRX -= (3.0f + rstW);
+            drawSmallBtn(context, curRX, rBtnY, rstW, rBtnH, "Restore", mouseX, mouseY, SystemTheme.SUCCESS, true, alpha);
+
+            float recTxtW = Math.max(40.0f, curRX - (ix + 12.0f));
+            String recLabel = "Recovery: " + recovery.getPendingSourceConfig() + " (" + recovery.formatPendingTimestamp() + ")";
+            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(recLabel, 0.72f, recTxtW),
+                    ix + 8.0f, nextY + 8.5f, SystemTheme.fade(SystemTheme.WARNING, alpha), 0.72f, false);
+            nextY += recH + 5.0f;
+        }
+
+        // Config cards list
         List<String> configs = cm.listConfigs();
-        float listY = acY + acH + 7.0f;
+        float listY = nextY;
         float listH = Math.max(24.0f, (y + h - pad) - listY);
         float rowH = 38.0f;
-        float rowGap = 7.0f;
+        float rowGap = 6.0f;
         float totalH = Math.max(0.0f, configs.size() * (rowH + rowGap) - rowGap);
         configMaxScroll = Math.max(0.0f, totalH - listH);
         configTargetScroll = SmoothScrollUtil.clampTarget(configTargetScroll, configMaxScroll);
@@ -227,41 +342,62 @@ public final class SystemPages {
                 boolean active = name.equalsIgnoreCase(cm.getActiveConfigName());
                 boolean auto = name.equalsIgnoreCase(cm.getAutoLoadConfigName());
                 boolean builtin = cm.isBuiltInPreset(name);
+                boolean readOnlyPreset = cm.isReadOnlyBuiltIn(name);
+                boolean prot = policy.isProtected(name);
+                boolean cfgAs = policy.isAutoSaveEnabled(name);
+                boolean unsavedHere = active && activeDirty;
 
                 Render2DHelper.drawRoundedRectFloat(context, ix, ry, cardW, rowH, 8.0f, SystemTheme.fade(SystemTheme.bg(), alpha));
-                Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, cardW, rowH, 8.0f, 1.0f,
-                        SystemTheme.fade(active ? SystemTheme.primary() : SystemTheme.border(), alpha));
+                int cardOutline = active ? (unsavedHere ? SystemTheme.WARNING : SystemTheme.primary()) : SystemTheme.border();
+                Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, cardW, rowH, 8.0f, 1.0f, SystemTheme.fade(cardOutline, alpha));
 
-                Render2DHelper.drawScaledText(context, name, ix + 10.0f, ry + 8.0f,
-                        SystemTheme.fade(SystemTheme.foreground(), alpha), 0.92f, false);
-
-                String meta = (active ? "Active" : "Preset") + (auto ? "  •  AutoLoad" : "") + (builtin ? "  •  Built-in" : "");
-                Render2DHelper.drawScaledText(context, meta, ix + 10.0f, ry + 21.0f,
-                        SystemTheme.fade(active ? SystemTheme.SUCCESS : SystemTheme.mutedFg(), alpha), 0.72f, false);
-
-                // Right action buttons: [Load] [Save] [Auto] [Del]
-                float curX = ix + cardW - 10.0f;
+                // Right action buttons: [Load] [Save] [AS] [Lock] [Auto] [Del]
+                float curX = ix + cardW - 8.0f;
                 float ay = ry + 10.0f;
                 float ah = 18.0f;
+                float cGap = 3.0f;
 
-                boolean readOnlyPreset = cm.isBuiltInPreset(name) && !"Default".equalsIgnoreCase(name);
-                if (!cm.isBuiltInPreset(name)) {
-                    curX -= 32.0f;
-                    drawSmallBtn(context, curX, ay, 32.0f, ah, "Del", mouseX, mouseY, SystemTheme.DANGER, false, alpha);
-                    curX -= 5.0f;
+                if (!builtin) {
+                    curX -= 24.0f;
+                    drawSmallBtn(context, curX, ay, 24.0f, ah, "Del", mouseX, mouseY,
+                            prot ? SystemTheme.mutedFg() : SystemTheme.DANGER, false, alpha * (prot ? 0.55f : 1.0f));
+                    curX -= cGap;
                 }
-                curX -= 36.0f;
-                drawSmallBtn(context, curX, ay, 36.0f, ah, "Auto", mouseX, mouseY, SystemTheme.FAVORITE_GOLD, auto, alpha);
-                curX -= 5.0f;
+                curX -= 32.0f;
+                drawSmallBtn(context, curX, ay, 32.0f, ah, "Auto", mouseX, mouseY, SystemTheme.FAVORITE_GOLD, auto, alpha);
+                curX -= cGap;
 
                 if (!readOnlyPreset) {
-                    curX -= 38.0f;
-                    drawSmallBtn(context, curX, ay, 38.0f, ah, "Save", mouseX, mouseY, SystemTheme.primary(), false, alpha);
-                    curX -= 5.0f;
+                    curX -= 32.0f;
+                    drawSmallBtn(context, curX, ay, 32.0f, ah, "Lock", mouseX, mouseY, SystemTheme.WARNING, prot, alpha);
+                    curX -= cGap;
+
+                    curX -= 24.0f;
+                    drawSmallBtn(context, curX, ay, 24.0f, ah, "AS", mouseX, mouseY, SystemTheme.primary(), cfgAs, alpha);
+                    curX -= cGap;
+
+                    curX -= 34.0f;
+                    drawSmallBtn(context, curX, ay, 34.0f, ah, "Save", mouseX, mouseY, SystemTheme.primary(), false, alpha);
+                    curX -= cGap;
                 }
 
-                curX -= 40.0f;
-                drawSmallBtn(context, curX, ay, 40.0f, ah, "Load", mouseX, mouseY, SystemTheme.SUCCESS, active, alpha);
+                curX -= 34.0f;
+                drawSmallBtn(context, curX, ay, 34.0f, ah, "Load", mouseX, mouseY, SystemTheme.SUCCESS, active, alpha);
+
+                float leftMaxW = Math.max(40.0f, curX - (ix + 14.0f));
+                String title = name + (unsavedHere ? " *" : "");
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(title, 0.90f, leftMaxW),
+                        ix + 9.0f, ry + 7.5f,
+                        SystemTheme.fade(unsavedHere ? SystemTheme.WARNING : SystemTheme.foreground(), alpha), 0.90f, false);
+
+                StringBuilder meta = new StringBuilder(active ? (unsavedHere ? "Active *" : "Active") : "Preset");
+                if (auto) meta.append(" • AutoLoad");
+                if (builtin) meta.append(readOnlyPreset ? " • Built-in" : " • Default");
+                if (prot && !readOnlyPreset) meta.append(" • Protected");
+                else if (cfgAs) meta.append(" • AS");
+                int metaCol = unsavedHere ? SystemTheme.WARNING : (active ? SystemTheme.SUCCESS : SystemTheme.mutedFg());
+                Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(meta.toString(), 0.70f, leftMaxW),
+                        ix + 9.0f, ry + 21.5f, SystemTheme.fade(metaCol, alpha), 0.70f, false);
             }
         } finally {
             context.disableScissor();
@@ -343,40 +479,40 @@ public final class SystemPages {
         }
         configInputFocused = false;
 
-        // Auto-Config panel clicks
+        // Auto-Config Accordion clicks
         ServerAutoConfigManager sac = ServerAutoConfigManager.getInstance();
         List<ServerAutoConfigManager.ServerMapping> rules = sac.getMappings();
-        float acY = iy + barH + 7.0f;
-        float rulesBoxH = autoRulesExpanded ? Math.min(82.0f, Math.max(24.0f, rules.size() * 20.0f + 4.0f)) : 0.0f;
-        float acH = autoRulesExpanded ? (42.0f + rulesBoxH + 5.0f) : 42.0f;
+        float acY = iy + barH + 5.0f;
+        float headerH = 23.0f;
+        float rulesBoxH = autoRulesExpanded ? Math.min(72.0f, Math.max(24.0f, rules.size() * 20.0f + 4.0f)) : 0.0f;
+        float acH = autoRulesExpanded ? (headerH + rulesBoxH + 5.0f) : headerH;
+        float acPad = 6.0f;
+        float acX = ix + acPad;
+        float acW = iw - acPad * 2.0f;
+        float btnGap = 3.0f;
 
         if (isInside(mx, my, ix, acY, iw, acH)) {
-            float acPad = 6.0f;
-            float acX = ix + acPad;
-            float acW = iw - acPad * 2.0f;
-            float btnGap = 5.0f;
-            float acBtnY = acY + 5.0f;
-            float acBtnH = 16.0f;
-            float toggleW = Math.round((acW - btnGap * 3.0f) * 0.28f);
-            float restoreW = Math.round((acW - btnGap * 3.0f) * 0.23f);
-            float bindW = Math.round((acW - btnGap * 3.0f) * 0.27f);
-            float rulesW = acW - toggleW - restoreW - bindW - btnGap * 3.0f;
+            float acBtnY = acY + 4.0f;
+            float acBtnH = 15.0f;
+            float rulesW = 64.0f;
+            float bindW = 40.0f;
+            float restoreW = 34.0f;
+            float toggleW = 34.0f;
+            float curAcX = acX + acW;
 
-            if (isInside(mx, my, acX, acBtnY, toggleW, acBtnH)) {
-                boolean next = !sac.isEnabled();
-                sac.setEnabled(next);
-                host.showToast("Auto-Switch: " + (next ? "ON" : "OFF"));
+            curAcX -= rulesW;
+            if (isInside(mx, my, curAcX, acBtnY, rulesW, acBtnH)) {
+                autoRulesExpanded = !autoRulesExpanded;
+                if (autoRulesExpanded) {
+                    autoSaveExpanded = false;
+                } else {
+                    autoRulesScroll = 0.0f;
+                    autoRulesTargetScroll = 0.0f;
+                }
                 return true;
             }
-            float restoreX = acX + toggleW + btnGap;
-            if (isInside(mx, my, restoreX, acBtnY, restoreW, acBtnH)) {
-                boolean next = !sac.isRestoreOnDisconnect();
-                sac.setRestoreOnDisconnect(next);
-                host.showToast("Restore on Disconnect: " + (next ? "ON" : "OFF"));
-                return true;
-            }
-            float bindX = restoreX + restoreW + btnGap;
-            if (isInside(mx, my, bindX, acBtnY, bindW, acBtnH)) {
+            curAcX -= (btnGap + bindW);
+            if (isInside(mx, my, curAcX, acBtnY, bindW, acBtnH)) {
                 String hostName = ServerAutoConfigManager.normalizeHost(ServerDetection.serverAddress());
                 if (hostName.isEmpty()) {
                     host.showToast("Connect to a server first");
@@ -387,18 +523,23 @@ public final class SystemPages {
                 }
                 return true;
             }
-            float rulesX = bindX + bindW + btnGap;
-            if (isInside(mx, my, rulesX, acBtnY, rulesW, acBtnH)) {
-                autoRulesExpanded = !autoRulesExpanded;
-                if (!autoRulesExpanded) {
-                    autoRulesScroll = 0.0f;
-                    autoRulesTargetScroll = 0.0f;
-                }
+            curAcX -= (btnGap + restoreW);
+            if (isInside(mx, my, curAcX, acBtnY, restoreW, acBtnH)) {
+                boolean next = !sac.isRestoreOnDisconnect();
+                sac.setRestoreOnDisconnect(next);
+                host.showToast("Restore on Disconnect: " + (next ? "ON" : "OFF"));
+                return true;
+            }
+            curAcX -= (btnGap + toggleW);
+            if (isInside(mx, my, curAcX, acBtnY, toggleW, acBtnH)) {
+                boolean next = !sac.isEnabled();
+                sac.setEnabled(next);
+                host.showToast("Auto-Switch: " + (next ? "ON" : "OFF"));
                 return true;
             }
 
             if (autoRulesExpanded) {
-                float rY = acY + 41.0f;
+                float rY = acY + headerH + 1.0f;
                 float ruleRowH = 18.0f;
                 float ruleGap = 2.0f;
                 float ruleContentW = autoRulesMaxScroll > 1.0f ? acW - 5.0f : acW;
@@ -418,12 +559,142 @@ public final class SystemPages {
             return true;
         }
 
+        // Auto-Save & Recovery Accordion clicks
         ConfigManager cm = ConfigManager.getInstance();
+        ConfigPolicyStore policy = ConfigPolicyStore.getInstance();
+        ConfigRecoveryManager recovery = ConfigRecoveryManager.getInstance();
+        float asY = acY + acH + 5.0f;
+        float asH = autoSaveExpanded ? (headerH + 45.0f) : headerH;
+        float asX = ix + acPad;
+        float asW = iw - acPad * 2.0f;
+
+        if (isInside(mx, my, ix, asY, iw, asH)) {
+            float asBtnY = asY + 4.0f;
+            float asBtnH = 15.0f;
+            float optsW = 46.0f;
+            float minW = 72.0f;
+            float recBtnW = 30.0f;
+            float asBtnW = 28.0f;
+            float curAsX = asX + asW;
+
+            curAsX -= optsW;
+            if (isInside(mx, my, curAsX, asBtnY, optsW, asBtnH)) {
+                autoSaveExpanded = !autoSaveExpanded;
+                if (autoSaveExpanded) {
+                    autoRulesExpanded = false;
+                }
+                return true;
+            }
+            curAsX -= (btnGap + minW);
+            if (isInside(mx, my, curAsX, asBtnY, minW, asBtnH)) {
+                ConfigPolicyStore.MinimizePromptMode next = policy.getMinimizePromptMode().next();
+                policy.setMinimizePromptMode(next);
+                host.showToast("Minimize Ask: " + next.getDisplayName());
+                return true;
+            }
+            curAsX -= (btnGap + recBtnW);
+            if (isInside(mx, my, curAsX, asBtnY, recBtnW, asBtnH)) {
+                boolean next = !policy.isRecoveryEnabled();
+                policy.setRecoveryEnabled(next);
+                host.showToast("Recovery: " + (next ? "ON" : "OFF"));
+                return true;
+            }
+            curAsX -= (btnGap + asBtnW);
+            if (isInside(mx, my, curAsX, asBtnY, asBtnW, asBtnH)) {
+                boolean next = !policy.isGlobalAutoSaveEnabled();
+                policy.setGlobalAutoSaveEnabled(next);
+                host.showToast("Global Auto-Save: " + (next ? "ON" : "OFF"));
+                return true;
+            }
+
+            if (autoSaveExpanded) {
+                float r1Y = asY + 24.0f;
+                float r2Y = asY + 45.0f;
+                float rBtnH = 16.0f;
+                float cGap = 4.0f;
+                float c1W = Math.round((asW - cGap * 2.0f) * 0.34f);
+                float c2W = Math.round((asW - cGap * 2.0f) * 0.33f);
+                float c3W = asW - c1W - c2W - cGap * 2.0f;
+
+                if (isInside(mx, my, asX, r1Y, c1W, rBtnH)) {
+                    boolean next = !policy.isGlobalAutoSaveEnabled();
+                    policy.setGlobalAutoSaveEnabled(next);
+                    host.showToast("Global Auto-Save: " + (next ? "ON" : "OFF"));
+                    return true;
+                }
+                if (isInside(mx, my, asX + c1W + cGap, r1Y, c2W, rBtnH)) {
+                    boolean next = !policy.isRecoveryEnabled();
+                    policy.setRecoveryEnabled(next);
+                    host.showToast("Recovery: " + (next ? "ON" : "OFF"));
+                    return true;
+                }
+                if (isInside(mx, my, asX + c1W + c2W + cGap * 2.0f, r1Y, c3W, rBtnH)) {
+                    boolean next = !policy.isPromptOnFocusLoss();
+                    policy.setPromptOnFocusLoss(next);
+                    host.showToast("Focus Ask: " + (next ? "ON" : "OFF"));
+                    return true;
+                }
+
+                float i1W = 86.0f;
+                float i2W = 86.0f;
+                if (isInside(mx, my, asX, r2Y, i1W, rBtnH)) {
+                    int next = cycleIntervalSec(policy.getAutoSaveIntervalSec());
+                    policy.setAutoSaveIntervalSec(next);
+                    host.showToast("Auto-Save interval: " + next + "s");
+                    return true;
+                }
+                if (isInside(mx, my, asX + i1W + cGap, r2Y, i2W, rBtnH)) {
+                    int next = cycleIntervalSec(policy.getRecoveryIntervalSec());
+                    policy.setRecoveryIntervalSec(next);
+                    host.showToast("Recovery interval: " + next + "s");
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        float nextY = asY + asH + 5.0f;
+        if (recovery.hasPendingRecovery()) {
+            float recH = 24.0f;
+            if (isInside(mx, my, ix, nextY, iw, recH)) {
+                float rBtnY = nextY + 4.0f;
+                float rBtnH = 16.0f;
+                float dW = 46.0f;
+                float sW = 46.0f;
+                float rstW = 46.0f;
+                float curRX = ix + iw - 6.0f;
+
+                curRX -= dW;
+                if (isInside(mx, my, curRX, rBtnY, dW, rBtnH)) {
+                    recovery.dismissPendingRecovery();
+                    host.showToast("Recovery dismissed");
+                    return true;
+                }
+                curRX -= (3.0f + sW);
+                if (isInside(mx, my, curRX, rBtnY, sW, rBtnH)) {
+                    String preferred = configInput.isBlank() ? null : configInput.trim();
+                    String saved = recovery.saveRecoveryAs(preferred);
+                    configInput = "";
+                    host.showToast(saved != null ? ("Saved recovery as '" + saved + "'") : "Failed to save recovery");
+                    return true;
+                }
+                curRX -= (3.0f + rstW);
+                if (isInside(mx, my, curRX, rBtnY, rstW, rBtnH)) {
+                    if (recovery.restoreRecovery()) {
+                        host.showToast("Restored '" + cm.getActiveConfigName() + "' (*)");
+                    }
+                    return true;
+                }
+                return true;
+            }
+            nextY += recH + 5.0f;
+        }
+
         List<String> configs = cm.listConfigs();
-        float listY = acY + acH + 7.0f;
+        float listY = nextY;
         float listH = Math.max(24.0f, (y + h - pad) - listY);
         float rowH = 38.0f;
-        float rowGap = 7.0f;
+        float rowGap = 6.0f;
         float cardW = configMaxScroll > 1.0f ? iw - 6.0f : iw;
         if (isInside(mx, my, ix, listY, iw, listH)) {
             for (int i = 0; i < configs.size(); i++) {
@@ -431,40 +702,66 @@ public final class SystemPages {
                 float ry = listY + i * (rowH + rowGap) - configScroll;
                 if (ry + rowH < listY || ry > listY + listH) continue;
                 if (my < ry || my > ry + rowH) continue;
-                float curX = ix + cardW - 10.0f;
+                float curX = ix + cardW - 8.0f;
                 float ay = ry + 10.0f;
                 float ah = 18.0f;
+                float cGap = 3.0f;
 
-                boolean readOnlyPreset = cm.isBuiltInPreset(name) && !"Default".equalsIgnoreCase(name);
-                if (!cm.isBuiltInPreset(name)) {
-                    curX -= 32.0f;
-                    if (isInside(mx, my, curX, ay, 32.0f, ah)) {
-                        cm.deleteConfig(name);
-                        host.showToast("Deleted '" + name + "'");
+                boolean builtin = cm.isBuiltInPreset(name);
+                boolean readOnlyPreset = cm.isReadOnlyBuiltIn(name);
+                if (!builtin) {
+                    curX -= 24.0f;
+                    if (isInside(mx, my, curX, ay, 24.0f, ah)) {
+                        if (policy.isProtected(name)) {
+                            host.showToast("'" + name + "' is Protected — unlock first");
+                        } else if (cm.deleteConfig(name)) {
+                            host.showToast("Deleted '" + name + "'");
+                        }
                         return true;
                     }
-                    curX -= 5.0f;
+                    curX -= cGap;
                 }
-                curX -= 36.0f;
-                if (isInside(mx, my, curX, ay, 36.0f, ah)) {
+                curX -= 32.0f;
+                if (isInside(mx, my, curX, ay, 32.0f, ah)) {
                     cm.setAutoLoadConfig(name);
                     host.showToast("AutoLoad set to '" + name + "'");
                     return true;
                 }
-                curX -= 5.0f;
+                curX -= cGap;
 
                 if (!readOnlyPreset) {
-                    curX -= 38.0f;
-                    if (isInside(mx, my, curX, ay, 38.0f, ah)) {
-                        cm.saveConfig(name);
-                        host.showToast("Updated '" + cm.getActiveConfigName() + "'");
+                    curX -= 32.0f;
+                    if (isInside(mx, my, curX, ay, 32.0f, ah)) {
+                        boolean next = !policy.isProtected(name);
+                        policy.setProtected(name, next);
+                        host.showToast(name + (next ? " Locked (Protected)" : " Unlocked"));
                         return true;
                     }
-                    curX -= 5.0f;
+                    curX -= cGap;
+
+                    curX -= 24.0f;
+                    if (isInside(mx, my, curX, ay, 24.0f, ah)) {
+                        boolean next = !policy.isAutoSaveEnabled(name);
+                        if (!policy.setAutoSave(name, next)) {
+                            host.showToast("Unlock '" + name + "' before enabling Auto-Save");
+                        } else {
+                            host.showToast(name + " Auto-Save: " + (next ? "ON" : "OFF"));
+                        }
+                        return true;
+                    }
+                    curX -= cGap;
+
+                    curX -= 34.0f;
+                    if (isInside(mx, my, curX, ay, 34.0f, ah)) {
+                        cm.saveConfig(name);
+                        host.showToast("Saved '" + cm.getActiveConfigName() + "'");
+                        return true;
+                    }
+                    curX -= cGap;
                 }
 
-                curX -= 40.0f;
-                if (isInside(mx, my, curX, ay, 40.0f, ah)) {
+                curX -= 34.0f;
+                if (isInside(mx, my, curX, ay, 34.0f, ah)) {
                     cm.loadConfig(name);
                     host.showToast("Loaded '" + name + "'");
                     return true;
@@ -866,6 +1163,16 @@ public final class SystemPages {
         Render2DHelper.drawScaledText(context, label,
                 x + (w - Render2DHelper.getTextWidth(label, 0.72f)) * 0.5f,
                 y + 5.0f, SystemTheme.fade(tc, alpha), 0.72f, false);
+    }
+
+    private static int cycleIntervalSec(int current) {
+        return switch (current) {
+            case 15 -> 30;
+            case 30 -> 60;
+            case 60 -> 120;
+            case 120 -> 300;
+            default -> 15;
+        };
     }
 
     private static boolean isInside(double mx, double my, float x, float y, float w, float h) {

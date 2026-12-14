@@ -62,7 +62,8 @@
     "ScreenEffectRendererMixin",
     "ScreenGpsClickMixin",
     "SkyRendererMixin",
-    "WeatherEffectRendererMixin"
+    "WeatherEffectRendererMixin",
+    "WindowMixin"
   ],
   "injectors": {
     "defaultRequire": 1
