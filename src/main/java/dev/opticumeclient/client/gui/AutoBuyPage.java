@@ -2,6 +2,7 @@ package dev.opticumeclient.client.gui;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.autobuy.AutoBuyConfig;
+import dev.opticumeclient.client.autobuy.AutoBuyConfigManager;
 import dev.opticumeclient.client.autobuy.AutoBuyEngine;
 import dev.opticumeclient.client.autobuy.AutoBuyPresets;
 import dev.opticumeclient.client.autobuy.AutoBuyReport;
@@ -11,7 +12,9 @@ import dev.opticumeclient.client.modules.other.AutoBuyModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.util.ChatUtils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -36,7 +39,8 @@ public final class AutoBuyPage {
     public enum FilterMode {
         ALL("Все"),
         ENABLED("Вкл"),
-        DISABLED("Выкл");
+        DISABLED("Выкл"),
+        MINE("Мои");
 
         final String label;
 
@@ -130,11 +134,30 @@ public final class AutoBuyPage {
     private ItemEntry editingItem = null;
     private String priceBuffer = "";
 
+    private final AutoBuyPresetConfirmModal presetConfirmModal = new AutoBuyPresetConfirmModal();
+    private final AutoBuyConfigsModal configsModal = new AutoBuyConfigsModal();
+    private final AutoBuyItemPickerModal itemPickerModal = new AutoBuyItemPickerModal();
+    private ClickGuiScreen lastHost = null;
+
     private float scroll = 0.0f;
     private float targetScroll = 0.0f;
     private float maxScroll = 0.0f;
 
     private float lastX, lastY, lastW, lastH;
+
+    public boolean hasOpenModal() {
+        return presetConfirmModal.isOpen() || configsModal.isOpen() || itemPickerModal.isOpen();
+    }
+
+    public boolean hasVisibleModal() {
+        return presetConfirmModal.isVisible() || configsModal.isVisible() || itemPickerModal.isVisible();
+    }
+
+    public void closeModals() {
+        presetConfirmModal.close();
+        configsModal.close();
+        itemPickerModal.close();
+    }
 
     public void refresh() {
         AutoBuyConfig.ensureLoaded();
@@ -160,7 +183,51 @@ public final class AutoBuyPage {
     }
 
     public boolean isTyping() {
-        return editingItem != null || searchFocused;
+        return editingItem != null || searchFocused || configsModal.isTyping() || itemPickerModal.isTyping();
+    }
+
+    public void renderOverlay(GuiGraphicsExtractor context, float dt, float winX, float winY, float winW, float winH,
+                              int screenW, int screenH, int mouseX, int mouseY) {
+        presetConfirmModal.update(dt);
+        configsModal.update(dt);
+        itemPickerModal.update(dt);
+
+        if (presetConfirmModal.isVisible()) {
+            presetConfirmModal.render(context, winX, winY, winW, winH, screenW, screenH, mouseX, mouseY);
+        }
+        if (configsModal.isVisible()) {
+            configsModal.render(context, winX, winY, winW, winH, screenW, screenH, mouseX, mouseY);
+        }
+        if (itemPickerModal.isVisible()) {
+            itemPickerModal.render(context, winX, winY, winW, winH, screenW, screenH, mouseX, mouseY);
+        }
+    }
+
+    public boolean mouseClickedOverlay(double screenMx, double screenMy, int button,
+                                       int screenW, int screenH, ClickGuiScreen host) {
+        if (host != null) {
+            this.lastHost = host;
+        }
+        if (itemPickerModal.isOpen()) {
+            return itemPickerModal.mouseClicked(screenMx, screenMy, button, screenW, screenH, host);
+        }
+        if (configsModal.isOpen()) {
+            return configsModal.mouseClicked(screenMx, screenMy, button, screenW, screenH, host);
+        }
+        if (presetConfirmModal.isOpen()) {
+            return presetConfirmModal.mouseClicked(screenMx, screenMy, button, screenW, screenH, host);
+        }
+        return false;
+    }
+
+    public boolean mouseScrolledOverlay(double verticalAmount) {
+        if (itemPickerModal.isOpen()) {
+            return itemPickerModal.mouseScrolled(verticalAmount);
+        }
+        if (configsModal.isOpen()) {
+            return configsModal.mouseScrolled(verticalAmount);
+        }
+        return presetConfirmModal.isOpen();
     }
 
     public void render(GuiGraphicsExtractor context, float dt, float x, float y, float w, float h,
@@ -192,7 +259,8 @@ public final class AutoBuyPage {
         drawToolbar(context, mainX, iy, mainW, topBarH, mouseX, mouseY, alpha);
 
         float secBarY = iy + topBarH + 5.0f;
-        float secBarH = 18.0f;
+        boolean compactRows = isCompactPresetRows(mainW);
+        float secBarH = compactRows ? 37.0f : 18.0f;
         drawFilterAndPresetRow(context, mainX, secBarY, mainW, secBarH, mouseX, mouseY, alpha);
 
         float listY = secBarY + secBarH + 6.0f;
@@ -200,16 +268,48 @@ public final class AutoBuyPage {
         drawGrid(context, dt, mainX, listY, mainW, listH, mouseX, mouseY, alpha);
     }
 
+    private static boolean isCompactPresetRows(float mainW) {
+        return mainW < 365.0f;
+    }
+
     private void drawSidebar(GuiGraphicsExtractor context, float dt, float x, float y, float w, float h,
                              int mouseX, int mouseY, float alpha) {
         int accent = ThemeManager.getInstance().getAccentColor(0);
+        AutoBuyConfigManager mgr = AutoBuyConfigManager.getInstance();
+
+        // Top Profile switcher card + [+ Предмет] button
+        float profH = 20.0f;
+        boolean profHov = isInside(mouseX, mouseY, x, y, w, profH);
+        Render2DHelper.drawRoundedRectFloat(context, x, y, w, profH, 4.5f,
+                SystemTheme.fade(profHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha * 0.9f));
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, profH, 4.5f, 0.8f,
+                profHov ? ColorUtils.withAlphaFactor(accent, alpha * 0.85f)
+                        : SystemTheme.fade(SystemTheme.border(), alpha * 0.75f));
+        String profLabel = "Профиль: " + mgr.getActiveProfileName();
+        Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(profLabel, 0.60f, w - 20.0f),
+                x + 5.0f, y + 6.5f, SystemTheme.fade(SystemTheme.foreground(), alpha), 0.60f, false);
+        Render2DHelper.drawScaledText(context, "⚙", x + w - 12.0f, y + 6.0f,
+                ColorUtils.withAlphaFactor(accent, alpha), 0.66f, false);
+
+        float addY = y + profH + 3.0f;
+        float addH = 17.0f;
+        boolean addHov = isInside(mouseX, mouseY, x, addY, w, addH);
+        drawActionButton(context, x, addY, w, addH, "+ Предмет", false, addHov, accent, alpha);
+
+        float secStartY = addY + addH + 5.0f;
+        float boxH = 44.0f;
+        float by = y + h - boxH;
+        float availSecH = Math.max(40.0f, by - 4.0f - secStartY);
+
         List<Section> sections = visibleSections();
-        float rowH = 17.0f;
         float gap = 2.0f;
+        float rowH = sections.isEmpty() ? 16.0f
+                : Math.min(17.0f, Math.max(13.0f, (availSecH - Math.max(0, sections.size() - 1) * gap) / sections.size()));
 
         for (int i = 0; i < sections.size(); i++) {
             Section s = sections.get(i);
-            float ry = y + i * (rowH + gap);
+            float ry = secStartY + i * (rowH + gap);
+            if (ry + rowH > by - 2.0f) break;
             float[] anim = sectionAnims.computeIfAbsent(s, k -> new float[2]);
             boolean hov = isInside(mouseX, mouseY, x, ry, w, rowH);
             anim[0] += ((hov ? 1.0f : 0.0f) - anim[0]) * (1.0f - (float) Math.exp(-16.0f * dt));
@@ -226,22 +326,25 @@ public final class AutoBuyPage {
                 }
             }
 
-            drawScaledItem(context, s.icon, x + 4.5f, ry + 3.0f, 10.5f);
+            float iconSize = Math.min(10.5f, rowH - 4.0f);
+            drawScaledItem(context, s.icon, x + 4.5f, ry + (rowH - iconSize) * 0.5f, iconSize);
 
             int textCol = s == section ? SystemTheme.foreground() : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
-            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(s.label, 0.68f, w - 42.0f),
-                    x + 17.5f, ry + 5.0f, SystemTheme.fade(textCol, alpha), 0.68f, false);
+            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(s.label, 0.66f, w - 42.0f),
+                    x + 17.5f, ry + (rowH - 6.5f) * 0.5f, SystemTheme.fade(textCol, alpha), 0.66f, false);
 
             String cnt = cachedSectionCountStrings[s.ordinal()];
             if (cnt == null) cnt = "0";
-            float cw = Math.max(14.0f, Render2DHelper.getTextWidth(cnt, 0.60f) + 6.0f);
+            float cw = Math.max(14.0f, Render2DHelper.getTextWidth(cnt, 0.58f) + 6.0f);
             float cx = x + w - cw - 3.5f;
-            Render2DHelper.drawRoundedRectFloat(context, cx, ry + 3.5f, cw, 10.0f, 3.0f,
+            float badgeH = Math.min(10.0f, rowH - 4.0f);
+            float badgeY = ry + (rowH - badgeH) * 0.5f;
+            Render2DHelper.drawRoundedRectFloat(context, cx, badgeY, cw, badgeH, 3.0f,
                     s == section ? ColorUtils.withAlpha(accent, Math.round(48 * alpha))
                             : SystemTheme.fade(SystemTheme.elevated(), alpha));
-            float tw = Render2DHelper.getTextWidth(cnt, 0.60f);
-            Render2DHelper.drawScaledText(context, cnt, cx + (cw - tw) * 0.5f, ry + 5.5f,
-                    ColorUtils.withAlphaFactor(s == section ? accent : SystemTheme.mutedFg(), alpha), 0.60f, false);
+            float tw = Render2DHelper.getTextWidth(cnt, 0.58f);
+            Render2DHelper.drawScaledText(context, cnt, cx + (cw - tw) * 0.5f, badgeY + (badgeH - 5.5f) * 0.5f,
+                    ColorUtils.withAlphaFactor(s == section ? accent : SystemTheme.mutedFg(), alpha), 0.58f, false);
         }
 
         // Bottom active summary + stats
@@ -249,8 +352,6 @@ public final class AutoBuyPage {
         int total = cachedTotalEntries;
         int enabled = cachedEnabledEntries;
 
-        float boxH = 44.0f;
-        float by = y + h - boxH;
         Render2DHelper.drawRoundedRectFloat(context, x, by, w, boxH, 5.5f,
                 SystemTheme.fade(SystemTheme.elevated(), alpha * 0.85f));
         Render2DHelper.drawRoundedOutlineFloat(context, x, by, w, boxH, 5.5f, 0.8f,
@@ -339,41 +440,74 @@ public final class AutoBuyPage {
     private void drawFilterAndPresetRow(GuiGraphicsExtractor context, float x, float y, float w, float h,
                                         int mouseX, int mouseY, float alpha) {
         int accent = ThemeManager.getInstance().getAccentColor(0);
+        boolean compactRows = isCompactPresetRows(w);
+        float row1H = 18.0f;
 
         // Filter segmented bar on left
         FilterMode[] modes = FilterMode.values();
-        float segW = 34.0f;
+        float segW = compactRows ? 31.0f : 33.0f;
         float barW = segW * modes.length + 4.0f;
-        Render2DHelper.drawRoundedRectFloat(context, x, y, barW, h, 4.5f,
+        Render2DHelper.drawRoundedRectFloat(context, x, y, barW, row1H, 4.5f,
                 SystemTheme.fade(SystemTheme.bg(), alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, x, y, barW, h, 4.5f, 0.8f,
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, barW, row1H, 4.5f, 0.8f,
                 SystemTheme.fade(SystemTheme.border(), alpha * 0.7f));
         for (FilterMode mode : modes) {
             float sx = x + 2.0f + mode.ordinal() * segW;
             boolean active = filter == mode;
-            boolean hov = isInside(mouseX, mouseY, sx, y + 2.0f, segW, h - 4.0f);
+            boolean hov = isInside(mouseX, mouseY, sx, y + 2.0f, segW, row1H - 4.0f);
             if (active || hov) {
-                Render2DHelper.drawRoundedRectFloat(context, sx, y + 2.0f, segW, h - 4.0f, 3.5f,
+                Render2DHelper.drawRoundedRectFloat(context, sx, y + 2.0f, segW, row1H - 4.0f, 3.5f,
                         active ? ColorUtils.withAlpha(accent, Math.round(52 * alpha))
                                 : SystemTheme.fade(SystemTheme.elevated(), alpha * 0.6f));
             }
-            float tw = Render2DHelper.getTextWidth(mode.label, 0.62f);
+            float tw = Render2DHelper.getTextWidth(mode.label, 0.60f);
             Render2DHelper.drawScaledText(context, mode.label, sx + (segW - tw) * 0.5f, y + 6.0f,
                     ColorUtils.withAlphaFactor(active ? accent : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg()), alpha),
-                    0.62f, false);
+                    0.60f, false);
         }
 
-        // Preset buttons on right: [HW Мета] [HW Расход] [FT Фарм] [Сброс]
+        boolean hasUndo = AutoBuyConfigManager.getInstance().hasUndoSnapshot();
         AutoBuyPresets.Preset[] presets = AutoBuyPresets.Preset.values();
-        float px = x + w;
-        for (int i = presets.length - 1; i >= 0; i--) {
-            AutoBuyPresets.Preset p = presets[i];
-            float pw = Math.max(40.0f, Render2DHelper.getTextWidth(p.label, 0.60f) + 12.0f);
-            px -= pw;
-            boolean hov = isInside(mouseX, mouseY, px, y, pw, h);
-            drawActionButton(context, px, y, pw, h, p.label, false, hov,
-                    p == AutoBuyPresets.Preset.CLEAR ? 0xFFEF4444 : accent, alpha);
-            px -= 4.0f;
+
+        if (compactRows) {
+            // Undo button on right of Filter row
+            if (hasUndo) {
+                float undoW = 48.0f;
+                float undoX = x + w - undoW;
+                boolean uHov = isInside(mouseX, mouseY, undoX, y, undoW, row1H);
+                drawActionButton(context, undoX, y, undoW, row1H, "↩ Откат", false, uHov, SystemTheme.WARNING, alpha);
+            }
+            // Second row: evenly distributed presets
+            float pY = y + row1H + 3.0f;
+            float pH = 16.0f;
+            float pGap = 3.0f;
+            float pw = (w - pGap * (presets.length - 1)) / presets.length;
+            for (int i = 0; i < presets.length; i++) {
+                AutoBuyPresets.Preset p = presets[i];
+                float px = x + i * (pw + pGap);
+                boolean hov = isInside(mouseX, mouseY, px, pY, pw, pH);
+                drawActionButton(context, px, pY, pw, pH, p.label, false, hov,
+                        p == AutoBuyPresets.Preset.CLEAR ? 0xFFEF4444 : accent, alpha);
+            }
+        } else {
+            // Single row: presets + optional [↩] on right
+            float px = x + w;
+            if (hasUndo) {
+                float undoW = 24.0f;
+                px -= undoW;
+                boolean uHov = isInside(mouseX, mouseY, px, y, undoW, row1H);
+                drawActionButton(context, px, y, undoW, row1H, "↩", false, uHov, SystemTheme.WARNING, alpha);
+                px -= 4.0f;
+            }
+            for (int i = presets.length - 1; i >= 0; i--) {
+                AutoBuyPresets.Preset p = presets[i];
+                float pw = Math.max(38.0f, Render2DHelper.getTextWidth(p.label, 0.58f) + 10.0f);
+                px -= pw;
+                boolean hov = isInside(mouseX, mouseY, px, y, pw, row1H);
+                drawActionButton(context, px, y, pw, row1H, p.label, false, hov,
+                        p == AutoBuyPresets.Preset.CLEAR ? 0xFFEF4444 : accent, alpha);
+                px -= 4.0f;
+            }
         }
     }
 
@@ -461,9 +595,27 @@ public final class AutoBuyPage {
         Render2DHelper.drawRoundedRectFloat(context, knobX, ty + 1.5f, 6.0f, 6.0f, 3.0f,
                 SystemTheme.fade(0xFFFFFFFF, alpha));
 
+        float actionReserved = 0.0f;
+        if (item.userAdded) {
+            float btnS = 10.0f;
+            float delX = tx - 3.0f - btnS;
+            float editX = delX - 2.0f - btnS;
+            boolean delHov = live && isInside(mouseX, mouseY, delX, sy + 1.0f, btnS, btnS);
+            boolean editHov = live && isInside(mouseX, mouseY, editX, sy + 1.0f, btnS, btnS);
+            Render2DHelper.drawRoundedRectFloat(context, editX, sy + 1.0f, btnS, btnS, 2.5f,
+                    SystemTheme.fade(editHov ? SystemTheme.elevated() : SystemTheme.bg(), alpha));
+            Render2DHelper.drawScaledText(context, "✎", editX + 2.0f, sy + 2.5f,
+                    ColorUtils.withAlphaFactor(editHov ? accent : SystemTheme.mutedFg(), alpha), 0.56f, false);
+            Render2DHelper.drawRoundedRectFloat(context, delX, sy + 1.0f, btnS, btnS, 2.5f,
+                    SystemTheme.fade(delHov ? ColorUtils.withAlpha(SystemTheme.DANGER, 60) : SystemTheme.bg(), alpha));
+            Render2DHelper.drawScaledText(context, "×", delX + 2.5f, sy + 2.0f,
+                    ColorUtils.withAlphaFactor(delHov ? SystemTheme.DANGER : SystemTheme.mutedFg(), alpha), 0.62f, false);
+            actionReserved = btnS * 2.0f + 7.0f;
+        }
+
         // Name (with tier shimmer) + market price
         float textX = sx + slotSize + 6.0f;
-        float textMaxW = Math.max(20.0f, tx - textX - 4.0f);
+        float textMaxW = Math.max(16.0f, tx - actionReserved - textX - 4.0f);
         String name = item.displayName != null && !item.displayName.isBlank() ? item.displayName : item.itemId;
         if (name == null) name = "Предмет";
 
@@ -596,6 +748,13 @@ public final class AutoBuyPage {
     }
 
     public boolean mouseClicked(double mx, double my, int button) {
+        return mouseClicked(mx, my, button, lastHost);
+    }
+
+    public boolean mouseClicked(double mx, double my, int button, ClickGuiScreen host) {
+        if (host != null) {
+            this.lastHost = host;
+        }
         if (button != 0 && button != 1) return false;
         refresh();
         ensureCollected();
@@ -604,16 +763,44 @@ public final class AutoBuyPage {
         float ix = lastX + pad;
         float iy = lastY + pad;
         float iw = lastW - pad * 2.0f;
+        float ih = lastH - pad * 2.0f;
         float sideW = Math.min(130.0f, Math.max(108.0f, iw * 0.24f));
         float mainX = ix + sideW + 8.0f;
         float mainW = ix + iw - mainX;
 
+        // Sidebar profile & add item buttons
+        float profH = 20.0f;
+        if (isInside(mx, my, ix, iy, sideW, profH)) {
+            unfocus();
+            configsModal.open(() -> {
+                viewDirty = true;
+                resetScroll();
+            });
+            return true;
+        }
+        float addY = iy + profH + 3.0f;
+        float addH = 17.0f;
+        if (isInside(mx, my, ix, addY, sideW, addH)) {
+            unfocus();
+            itemPickerModal.openAdd(() -> {
+                viewDirty = true;
+                resetScroll();
+            });
+            return true;
+        }
+
         // Sidebar section clicks
+        float secStartY = addY + addH + 5.0f;
+        float boxH = 44.0f;
+        float by = iy + ih - boxH;
+        float availSecH = Math.max(40.0f, by - 4.0f - secStartY);
         List<Section> sections = visibleSections();
-        float rowH = 17.0f;
         float rowGap = 2.0f;
+        float rowH = sections.isEmpty() ? 16.0f
+                : Math.min(17.0f, Math.max(13.0f, (availSecH - Math.max(0, sections.size() - 1) * rowGap) / sections.size()));
         for (int i = 0; i < sections.size(); i++) {
-            float ry = iy + i * (rowH + rowGap);
+            float ry = secStartY + i * (rowH + rowGap);
+            if (ry + rowH > by - 2.0f) break;
             if (isInside(mx, my, ix, ry, sideW, rowH)) {
                 unfocus();
                 if (section != sections.get(i)) {
@@ -674,11 +861,13 @@ public final class AutoBuyPage {
 
         // Filter & preset row
         float secBarY = iy + topBarH + 5.0f;
-        float secBarH = 18.0f;
-        float segW = 34.0f;
+        boolean compactRows = isCompactPresetRows(mainW);
+        float secBarH = compactRows ? 37.0f : 18.0f;
+        float row1H = 18.0f;
+        float segW = compactRows ? 31.0f : 33.0f;
         for (FilterMode mode : FilterMode.values()) {
             float sx = mainX + 2.0f + mode.ordinal() * segW;
-            if (isInside(mx, my, sx, secBarY + 2.0f, segW, secBarH - 4.0f)) {
+            if (isInside(mx, my, sx, secBarY + 2.0f, segW, row1H - 4.0f)) {
                 unfocus();
                 if (filter != mode) {
                     filter = mode;
@@ -688,20 +877,69 @@ public final class AutoBuyPage {
                 return true;
             }
         }
+
+        boolean hasUndo = AutoBuyConfigManager.getInstance().hasUndoSnapshot();
         AutoBuyPresets.Preset[] presets = AutoBuyPresets.Preset.values();
-        float px = mainX + mainW;
-        for (int i = presets.length - 1; i >= 0; i--) {
-            AutoBuyPresets.Preset p = presets[i];
-            float pw = Math.max(40.0f, Render2DHelper.getTextWidth(p.label, 0.60f) + 12.0f);
-            px -= pw;
-            if (isInside(mx, my, px, secBarY, pw, secBarH)) {
-                unfocus();
-                AutoBuyPresets.apply(p);
-                viewDirty = true;
-                resetScroll();
-                return true;
+        if (compactRows) {
+            if (hasUndo) {
+                float undoW = 48.0f;
+                float undoX = mainX + mainW - undoW;
+                if (isInside(mx, my, undoX, secBarY, undoW, row1H)) {
+                    unfocus();
+                    if (AutoBuyConfigManager.getInstance().restoreUndoSnapshot()) {
+                        viewDirty = true;
+                        resetScroll();
+                        notifyHost(host, "Откат AutoBuy выполнен");
+                    }
+                    return true;
+                }
             }
-            px -= 4.0f;
+            float pY = secBarY + row1H + 3.0f;
+            float pH = 16.0f;
+            float pGap = 3.0f;
+            float pw = (mainW - pGap * (presets.length - 1)) / presets.length;
+            for (int i = 0; i < presets.length; i++) {
+                AutoBuyPresets.Preset p = presets[i];
+                float px = mainX + i * (pw + pGap);
+                if (isInside(mx, my, px, pY, pw, pH)) {
+                    unfocus();
+                    presetConfirmModal.open(p, () -> {
+                        viewDirty = true;
+                        resetScroll();
+                    });
+                    return true;
+                }
+            }
+        } else {
+            float px = mainX + mainW;
+            if (hasUndo) {
+                float undoW = 24.0f;
+                px -= undoW;
+                if (isInside(mx, my, px, secBarY, undoW, row1H)) {
+                    unfocus();
+                    if (AutoBuyConfigManager.getInstance().restoreUndoSnapshot()) {
+                        viewDirty = true;
+                        resetScroll();
+                        notifyHost(host, "Откат AutoBuy выполнен");
+                    }
+                    return true;
+                }
+                px -= 4.0f;
+            }
+            for (int i = presets.length - 1; i >= 0; i--) {
+                AutoBuyPresets.Preset p = presets[i];
+                float pw = Math.max(38.0f, Render2DHelper.getTextWidth(p.label, 0.58f) + 10.0f);
+                px -= pw;
+                if (isInside(mx, my, px, secBarY, pw, row1H)) {
+                    unfocus();
+                    presetConfirmModal.open(p, () -> {
+                        viewDirty = true;
+                        resetScroll();
+                    });
+                    return true;
+                }
+                px -= 4.0f;
+            }
         }
 
         // Cards grid clicks
@@ -752,6 +990,26 @@ public final class AutoBuyPage {
                     AutoBuyConfig.save();
                     return true;
                 }
+                if (entry.userAdded) {
+                    float sy = cy + cardPad;
+                    float togW = 16.0f;
+                    float tx = cx + cardW - cardPad - togW;
+                    float btnS = 10.0f;
+                    float delX = tx - 3.0f - btnS;
+                    float editX = delX - 2.0f - btnS;
+                    if (isInside(mx, my, delX, sy + 1.0f, btnS, btnS)) {
+                        unfocus();
+                        AutoBuyConfig.cfg().removeUserEntry(entry.ensureEntryId());
+                        viewDirty = true;
+                        notifyHost(host, "Предмет удалён");
+                        return true;
+                    }
+                    if (isInside(mx, my, editX, sy + 1.0f, btnS, btnS)) {
+                        unfocus();
+                        itemPickerModal.openEdit(entry, () -> viewDirty = true);
+                        return true;
+                    }
+                }
                 if (my < fy) {
                     unfocus();
                     entry.enabled = !entry.enabled;
@@ -768,11 +1026,39 @@ public final class AutoBuyPage {
     }
 
     public boolean mouseScrolled(double verticalAmount) {
+        if (hasOpenModal()) {
+            return mouseScrolledOverlay(verticalAmount);
+        }
         targetScroll = Mth.clamp(targetScroll - (float) (verticalAmount * 28.0), 0.0f, maxScroll);
         return true;
     }
 
+    public boolean keyPressed(KeyEvent input, ClickGuiScreen host) {
+        if (host != null) {
+            this.lastHost = host;
+        }
+        if (itemPickerModal.isOpen()) {
+            return itemPickerModal.keyPressed(input, host);
+        }
+        if (configsModal.isOpen()) {
+            return configsModal.keyPressed(input, host);
+        }
+        if (presetConfirmModal.isOpen()) {
+            return presetConfirmModal.keyPressed(input.key(), host);
+        }
+        return keyPressed(input.key());
+    }
+
     public boolean keyPressed(int key) {
+        if (itemPickerModal.isOpen()) {
+            return itemPickerModal.keyPressed(new KeyEvent(key, 0, 0), lastHost);
+        }
+        if (configsModal.isOpen()) {
+            return configsModal.keyPressed(new KeyEvent(key, 0, 0), lastHost);
+        }
+        if (presetConfirmModal.isOpen()) {
+            return presetConfirmModal.keyPressed(key, lastHost);
+        }
         if (searchFocused) {
             if (key == InputConstants.KEY_BACKSPACE && !searchQuery.isEmpty()) {
                 searchQuery = searchQuery.substring(0, searchQuery.length() - 1);
@@ -801,6 +1087,15 @@ public final class AutoBuyPage {
 
     public boolean charTyped(String ch) {
         if (ch == null || ch.isEmpty()) return false;
+        if (itemPickerModal.isOpen()) {
+            return itemPickerModal.charTyped(ch);
+        }
+        if (configsModal.isOpen()) {
+            return configsModal.charTyped(ch);
+        }
+        if (presetConfirmModal.isOpen()) {
+            return true;
+        }
         if (searchFocused) {
             char c = ch.charAt(0);
             if (c >= ' ' && c != 127 && searchQuery.length() < 40) {
@@ -896,7 +1191,20 @@ public final class AutoBuyPage {
     }
 
     private boolean matchesFilter(ItemEntry e) {
-        return filter == FilterMode.ALL || (filter == FilterMode.ENABLED) == e.enabled;
+        return switch (filter) {
+            case ALL -> true;
+            case ENABLED -> e.enabled;
+            case DISABLED -> !e.enabled;
+            case MINE -> e.userAdded;
+        };
+    }
+
+    private static void notifyHost(ClickGuiScreen host, String msg) {
+        if (host != null) {
+            host.showToast(msg);
+        } else {
+            ChatUtils.sendClientMessage("§6[AutoBuy] §f" + msg);
+        }
     }
 
     private void setAllShown(boolean enabled) {

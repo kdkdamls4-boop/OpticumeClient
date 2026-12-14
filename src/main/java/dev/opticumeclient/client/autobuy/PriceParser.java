@@ -1,6 +1,8 @@
 package dev.opticumeclient.client.autobuy;
 
+import it.unimi.dsi.fastutil.objects.Object2IntMap;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -16,11 +18,13 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -44,7 +48,7 @@ public final class PriceParser {
 
         try {
             Minecraft mc = Minecraft.getInstance();
-            if (mc.level != null && mc.player != null) {
+            if (mc != null && mc.level != null && mc.player != null) {
                 Item.TooltipContext ctx = Item.TooltipContext.of(mc.level.registryAccess());
                 List<Component> tooltip = stack.getTooltipLines(ctx, mc.player, TooltipFlag.NORMAL);
                 if (tooltip != null) {
@@ -186,6 +190,7 @@ public final class PriceParser {
         Lot lot = new Lot(slot, itemId, name, lore, seller, count, unitPrice, totalPrice, durability,
                 false, hasMarkers, pbv, customEnch, customData);
         lot.potionEffects = extractPotionEffects(stack);
+        lot.enchantments = extractEnchantments(stack);
         return lot;
     }
 
@@ -211,6 +216,7 @@ public final class PriceParser {
         Lot lot = new Lot(-1, itemId, name, lore, extractSeller(lore), stack.getCount(), 0L, 0L, durability,
                 false, hasMarkers, pbv, customEnch, customData);
         lot.potionEffects = extractPotionEffects(stack);
+        lot.enchantments = extractEnchantments(stack);
         return lot;
     }
 
@@ -311,6 +317,38 @@ public final class PriceParser {
                  "барон", "страж", "глава", "аспид", "сквид", "принц", "князь", "герцог" -> true;
             default -> false;
         };
+    }
+
+    public static Map<String, Integer> extractEnchantments(ItemStack stack) {
+        LinkedHashMap<String, Integer> map = new LinkedHashMap<>();
+        if (stack == null || stack.isEmpty()) {
+            return map;
+        }
+        collectEnchantComponent(stack.get(DataComponents.ENCHANTMENTS), map);
+        collectEnchantComponent(stack.get(DataComponents.STORED_ENCHANTMENTS), map);
+        return map;
+    }
+
+    private static void collectEnchantComponent(ItemEnchantments ench, Map<String, Integer> out) {
+        if (ench == null || ench.isEmpty()) {
+            return;
+        }
+        try {
+            for (Object2IntMap.Entry<Holder<Enchantment>> entry : ench.entrySet()) {
+                Holder<Enchantment> holder = entry.getKey();
+                if (holder == null) continue;
+                String id = holder.unwrapKey()
+                        .map(k -> k.identifier().toString())
+                        .orElseGet(holder::getRegisteredName);
+                if (id != null && !id.isBlank()) {
+                    int lvl = entry.getIntValue();
+                    if (lvl > 0) {
+                        out.merge(id, lvl, Math::max);
+                    }
+                }
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     private static Set<String> extractPotionEffects(ItemStack stack) {

@@ -1,10 +1,18 @@
 package dev.opticumeclient.client.autobuy;
 
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.item.ItemStack;
+
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 
 public class ItemEntry {
+    public String entryId;
     public String itemId;
     public String displayName;
     public String searchQuery;
@@ -14,12 +22,17 @@ public class ItemEntry {
     public long marketPrice;
     public long minUnitPrice;
     public int minDurabilityPercent;
+    public int minCount = 0;
+    public int maxCount = 0;
     public boolean isArmor;
     public boolean matchAnySword;
     public boolean requireCustom;
+    public boolean matchDisplayName = true;
+    public boolean userAdded = false;
     public boolean enabled = true;
     public String server = "HW";
     public List<Marker> markers = new ArrayList<>();
+    public Map<String, Integer> requiredEnchantments = new LinkedHashMap<>();
 
     public ItemEntry() {
     }
@@ -98,5 +111,91 @@ public class ItemEntry {
             }
         }
         return this.markers;
+    }
+
+    public String ensureEntryId() {
+        if (this.entryId == null || this.entryId.isBlank()) {
+            String prefix = this.userAdded ? "user_" : "item_";
+            this.entryId = prefix + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+        }
+        return this.entryId;
+    }
+
+    public ItemEntry copy() {
+        ItemEntry c = new ItemEntry();
+        c.entryId = this.entryId;
+        c.itemId = this.itemId;
+        c.displayName = this.displayName;
+        c.searchQuery = this.searchQuery;
+        c.loreKeyword = this.loreKeyword;
+        c.potionEffect = this.potionEffect;
+        c.maxUnitPrice = this.maxUnitPrice;
+        c.marketPrice = this.marketPrice;
+        c.minUnitPrice = this.minUnitPrice;
+        c.minDurabilityPercent = this.minDurabilityPercent;
+        c.minCount = this.minCount;
+        c.maxCount = this.maxCount;
+        c.isArmor = this.isArmor;
+        c.matchAnySword = this.matchAnySword;
+        c.requireCustom = this.requireCustom;
+        c.matchDisplayName = this.matchDisplayName;
+        c.userAdded = this.userAdded;
+        c.enabled = this.enabled;
+        c.server = this.server;
+        c.markers = new ArrayList<>();
+        if (this.markers != null) {
+            for (Marker m : this.markers) {
+                if (m != null) {
+                    c.markers.add(new Marker(m.type, m.key, m.value));
+                }
+            }
+        }
+        c.requiredEnchantments = new LinkedHashMap<>();
+        if (this.requiredEnchantments != null) {
+            c.requiredEnchantments.putAll(this.requiredEnchantments);
+        }
+        return c;
+    }
+
+    public static ItemEntry fromItemStack(ItemStack stack, long maxUnitPrice) {
+        if (stack == null || stack.isEmpty()) {
+            return null;
+        }
+        String id = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+        ItemEntry entry = new ItemEntry();
+        entry.itemId = id;
+        String hover = PriceParser.stripFormatting(stack.getHoverName().getString()).trim();
+        entry.displayName = hover.isEmpty() ? id : hover;
+        entry.searchQuery = hover;
+        boolean hasCustomName = stack.get(DataComponents.CUSTOM_NAME) != null
+                || stack.get(DataComponents.ITEM_NAME) != null;
+        entry.matchDisplayName = hasCustomName;
+        entry.userAdded = true;
+        entry.enabled = true;
+        entry.server = "CUSTOM";
+        entry.maxUnitPrice = Math.max(0L, maxUnitPrice);
+        entry.isArmor = entry.isArmor();
+        entry.ensureEntryId();
+
+        Lot parsed = PriceParser.parseForMatch(stack);
+        if (parsed != null) {
+            if (parsed.enchantments != null && !parsed.enchantments.isEmpty()) {
+                entry.requiredEnchantments.putAll(parsed.enchantments);
+            }
+            if (parsed.potionEffects != null && !parsed.potionEffects.isEmpty()) {
+                entry.potionEffect = parsed.potionEffects.iterator().next();
+            }
+            for (Map.Entry<String, String> pbvEntry : parsed.pbv.entrySet()) {
+                entry.markers.add(Marker.pbv(pbvEntry.getKey(), pbvEntry.getValue()));
+            }
+            for (String ce : parsed.customEnch) {
+                entry.markers.add(Marker.customEnch(ce));
+            }
+            for (Map.Entry<String, String> cdEntry : parsed.customData.entrySet()) {
+                entry.markers.add(Marker.customData(cdEntry.getKey(), cdEntry.getValue()));
+            }
+            entry.requireCustom = !entry.markers.isEmpty() || stack.get(DataComponents.CUSTOM_DATA) != null;
+        }
+        return entry;
     }
 }

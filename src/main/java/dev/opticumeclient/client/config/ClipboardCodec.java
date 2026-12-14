@@ -26,6 +26,10 @@ public final class ClipboardCodec {
     public static final int MAX_THEME_CHARS = 16 * 1024;
     public static final int MAX_THEME_BYTES = 32 * 1024;
 
+    public static final String AUTOBUY_PREFIX = "OC_AB1:";
+    public static final int MAX_AUTOBUY_CHARS = 256 * 1024;
+    public static final int MAX_AUTOBUY_BYTES = 512 * 1024;
+
     private static final Gson COMPACT_GSON = new Gson();
 
     private ClipboardCodec() {

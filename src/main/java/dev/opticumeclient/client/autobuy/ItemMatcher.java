@@ -1,6 +1,7 @@
 package dev.opticumeclient.client.autobuy;
 
 import java.util.List;
+import java.util.Map;
 
 public final class ItemMatcher {
     private ItemMatcher() {
@@ -44,12 +45,30 @@ public final class ItemMatcher {
         }
 
         if (!forParser) {
+            if (entry.minCount > 0 && lot.count < entry.minCount) {
+                return false;
+            }
+            if (entry.maxCount > 0 && lot.count > entry.maxCount) {
+                return false;
+            }
             int reqDurability = entry.minDurabilityPercent;
             if (reqDurability <= 0 && (entry.isArmor() || lot.isArmor())) {
                 reqDurability = AutoBuyConfig.cfg().armorDurabilityPercent;
             }
             if (reqDurability > 0 && lot.durability < reqDurability) {
                 return false;
+            }
+        }
+
+        if (entry.requiredEnchantments != null && !entry.requiredEnchantments.isEmpty()) {
+            for (Map.Entry<String, Integer> req : entry.requiredEnchantments.entrySet()) {
+                String enchId = req.getKey();
+                Integer minLvl = req.getValue();
+                if (enchId == null || enchId.isBlank() || minLvl == null || minLvl <= 0) continue;
+                int lotLvl = lot.enchantments != null ? lot.enchantments.getOrDefault(enchId, 0) : 0;
+                if (lotLvl < minLvl) {
+                    return false;
+                }
             }
         }
 
@@ -60,7 +79,7 @@ public final class ItemMatcher {
         }
 
         boolean hasDisplayName = entry.displayName != null && !entry.displayName.isBlank();
-        if (hasDisplayName) {
+        if (entry.matchDisplayName && hasDisplayName) {
             boolean nameMatch = TextNormalizer.nameMatches(entry.displayName, lot.name);
             boolean loreMatch = TextNormalizer.keywordIn(lot.lore, entry.displayName);
             boolean queryMatch = entry.searchQuery != null && !entry.searchQuery.isBlank()

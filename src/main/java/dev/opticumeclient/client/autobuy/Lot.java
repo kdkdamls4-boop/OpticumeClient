@@ -23,6 +23,7 @@ public class Lot {
     public final Set<String> customEnch;
     public final Map<String, String> customData;
     public Set<String> potionEffects = Collections.emptySet();
+    public Map<String, Integer> enchantments = Collections.emptyMap();
 
     public Lot(
             int slot,

@@ -3,6 +3,7 @@ package dev.opticumeclient.client.autobuy;
 import dev.opticumeclient.client.modules.other.AutoBuyModule;
 import dev.opticumeclient.client.util.ChatUtils;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.inventory.ChestMenu;
@@ -30,16 +31,31 @@ public class PriceAutoParser {
     private int stableHashCount = 0;
     private AuctionSortMode targetSortMode = null;
     private boolean wasAutoBuyEnabled = false;
+    private boolean allowDefaultFallback = true;
+    private int updatedCount = 0;
+    private int notFoundCount = 0;
+
+    public static boolean canRunMarketAnalysis(Minecraft client) {
+        return client != null && client.player != null && client.player.connection != null && !client.isLocalServer();
+    }
 
     public synchronized void start() {
+        this.startMarketAnalysis(null, true);
+    }
+
+    public synchronized void startMarketAnalysis(List<ItemEntry> explicitEntries, boolean allowDefaultFallback) {
         if (this.state != State.IDLE) {
             this.stop(true);
             return;
         }
-        if (mc.player == null) return;
+        if (mc == null || mc.player == null || mc.player.connection == null) {
+            ChatUtils.sendClientMessage("§e[AutoBuy] Анализ рынка доступен только при подключении к серверу");
+            return;
+        }
 
         this.parseEntries = new ArrayList<>();
-        for (ItemEntry e : AutoBuyConfig.cfg().entries) {
+        List<ItemEntry> source = explicitEntries != null ? explicitEntries : AutoBuyConfig.cfg().entries;
+        for (ItemEntry e : source) {
             if (e != null && e.enabled) {
                 this.parseEntries.add(e);
             }
@@ -53,6 +69,9 @@ public class PriceAutoParser {
         this.tickDelay = 0;
         this.timeoutTicks = 0;
         this.sortClicksRemaining = 0;
+        this.allowDefaultFallback = allowDefaultFallback;
+        this.updatedCount = 0;
+        this.notFoundCount = 0;
         this.wasAutoBuyEnabled = AutoBuyConfig.cfg().enabled;
         AutoBuyConfig.cfg().enabled = false;
         AutoBuyModule mod = AutoBuyModule.getInstance();
@@ -62,7 +81,7 @@ public class PriceAutoParser {
 
         this.currentItemLabel = "сортировка";
         this.state = State.PRE_OPEN;
-        ChatUtils.sendClientMessage("§b[AutoBuy] Запуск парсинга цен: " + this.parseEntries.size() + " предмет(ов)");
+        ChatUtils.sendClientMessage("§b[AutoBuy] Запуск анализа рынка: " + this.parseEntries.size() + " предмет(ов)");
     }
 
     public synchronized void stop() {
@@ -78,6 +97,9 @@ public class PriceAutoParser {
         this.currentItemLabel = "";
         this.targetSortMode = null;
         this.minFoundPrice = -1L;
+        this.allowDefaultFallback = true;
+        this.updatedCount = 0;
+        this.notFoundCount = 0;
         if (shouldRestore) {
             AutoBuyConfig.cfg().enabled = true;
             AutoBuyModule mod = AutoBuyModule.getInstance();
@@ -125,11 +147,22 @@ public class PriceAutoParser {
         }
     }
 
+    private void closeAnyOpenScreen() {
+        if (mc == null || mc.gui == null) return;
+        if (mc.gui.screen() instanceof AbstractContainerScreen<?>) {
+            if (mc.player != null) {
+                mc.player.closeContainer();
+            }
+        } else if (mc.gui.screen() != null) {
+            mc.gui.setScreen(null);
+        }
+    }
+
     private void handlePreOpen() {
         if (this.isAuctionScreen()) {
             this.prepareSort(AuctionSortMode.CHEAPEST_PER_UNIT, 4, State.PRE_SORT);
         } else if (mc.gui.screen() != null) {
-            mc.player.closeContainer();
+            this.closeAnyOpenScreen();
             this.tickDelay = 6;
         } else {
             mc.player.connection.sendCommand("ah");
@@ -177,7 +210,7 @@ public class PriceAutoParser {
         if (this.isAuctionScreen()) {
             this.prepareSort(AuctionSortMode.NEWEST, 2, State.POST_SORT);
         } else if (mc.gui.screen() != null) {
-            mc.player.closeContainer();
+            this.closeAnyOpenScreen();
             this.tickDelay = 6;
         } else {
             mc.player.connection.sendCommand("ah");
@@ -216,10 +249,14 @@ public class PriceAutoParser {
     }
 
     private void finish() {
-        ChatUtils.sendClientMessage("§a[AutoBuy] Парсинг цен окончен! Обновлено: " + this.parseEntries.size() + " предм.");
-        if (mc.gui.screen() != null && mc.player != null) {
-            mc.player.closeContainer();
+        AutoBuyConfig.cfg().lastMarketParseAt = System.currentTimeMillis();
+        if (this.notFoundCount > 0) {
+            ChatUtils.sendClientMessage("§a[AutoBuy] Анализ рынка завершён! Обновлено: §f" + this.updatedCount
+                    + "§a, не найдено на /ah: §e" + this.notFoundCount + " §7(оставлены с ценой 0)");
+        } else {
+            ChatUtils.sendClientMessage("§a[AutoBuy] Парсинг цен окончен! Обновлено: " + this.updatedCount + " предм.");
         }
+        this.closeAnyOpenScreen();
         if (this.wasAutoBuyEnabled) {
             AutoBuyConfig.cfg().enabled = true;
             AutoBuyModule mod = AutoBuyModule.getInstance();
@@ -249,7 +286,7 @@ public class PriceAutoParser {
         this.pageScanCount = 0;
         this.lastScreenHash = 0L;
         if (mc.gui.screen() != null) {
-            mc.player.closeContainer();
+            this.closeAnyOpenScreen();
             this.tickDelay = 4;
         } else {
             String rawQuery = entry.query();
@@ -296,7 +333,9 @@ public class PriceAutoParser {
             ItemStack stack = handler.getSlot(i).getItem();
             if (!stack.isEmpty()) nonEmptyCount++;
             Lot lot = PriceParser.parse(i, stack);
-            if (lot != null && !lot.barrier && ItemMatcher.matches(entry, lot)
+            if (lot != null && !lot.barrier
+                    && !AutoBuyFilter.isSuspiciousPrice(lot)
+                    && ItemMatcher.matchesForParser(entry, lot)
                     && (this.minFoundPrice < 0L || lot.unitPrice < this.minFoundPrice)) {
                 this.minFoundPrice = lot.unitPrice;
             }
@@ -348,7 +387,7 @@ public class PriceAutoParser {
 
     private void handleAdvance() {
         if (mc.gui.screen() != null) {
-            mc.player.closeContainer();
+            this.closeAnyOpenScreen();
             this.tickDelay = 4;
         } else {
             this.currentIndex++;
@@ -360,16 +399,32 @@ public class PriceAutoParser {
     private void commitPriceAndAdvance() {
         ItemEntry entry = this.parseEntries.get(this.currentIndex);
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
-        int pct = Math.max(1, Math.min(100, cfg.parsePercent));
-        if (this.minFoundPrice > 0L) {
-            entry.marketPrice = this.minFoundPrice;
-            entry.maxUnitPrice = this.minFoundPrice * pct / 100L;
-        } else if (entry.maxUnitPrice <= 0L && cfg.defaultPriceIfMissing > 0L) {
-            entry.maxUnitPrice = cfg.defaultPriceIfMissing * pct / 100L;
+        boolean updated = applyParsedPrice(entry, this.minFoundPrice, cfg, this.allowDefaultFallback);
+        if (updated) {
+            this.updatedCount++;
+        } else {
+            this.notFoundCount++;
         }
         AutoBuyConfig.save();
         this.state = State.ADVANCE;
         this.tickDelay = 2;
+    }
+
+    public static boolean applyParsedPrice(ItemEntry entry, long minFoundPrice, AutoBuyConfig cfg, boolean allowDefaultFallback) {
+        if (entry == null || cfg == null) {
+            return false;
+        }
+        int pct = Math.max(1, Math.min(100, cfg.parsePercent));
+        if (minFoundPrice > 0L) {
+            entry.marketPrice = minFoundPrice;
+            entry.maxUnitPrice = minFoundPrice * pct / 100L;
+            return true;
+        }
+        if (allowDefaultFallback && entry.maxUnitPrice <= 0L && cfg.defaultPriceIfMissing > 0L) {
+            entry.maxUnitPrice = cfg.defaultPriceIfMissing * pct / 100L;
+            return true;
+        }
+        return false;
     }
 
     private void prepareSort(AuctionSortMode target, int fallbackClicks, State nextState) {

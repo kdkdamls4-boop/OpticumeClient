@@ -47,20 +47,7 @@ public class AutoBuyModule extends Module {
         super("AutoBuy", "Автоматическая покупка и перепродажа предметов на аукционе", Category.OTHER);
         instance = this;
 
-        AutoBuyConfig cfg = AutoBuyConfig.cfg();
-        autoRefresh.setValue(cfg.autoRefresh);
-        autoSell.setValue(cfg.autoSell);
-        autoRelist.setValue(cfg.autoRelist);
-        autoParse.setValue(cfg.autoParse);
-        safeMode.setValue(cfg.safeMode);
-        armorDurability.setValue((double) cfg.armorDurabilityPercent);
-        autoPay.setValue(cfg.autoPay);
-        autoPayNick.setText(cfg.autoPayNick != null ? cfg.autoPayNick : "");
-        autoPayAmount.setValue(Math.max(1_000_000L, Math.min(100_000_000L, cfg.autoPayAmount)) / 1_000_000.0);
-        autoPayKeep.setValue(Math.max(0L, Math.min(100_000_000L, cfg.autoPayKeepBalance)) / 1_000_000.0);
-        sellDiscount.setValue((double) cfg.sellDiscountPercent);
-        minPrice.setValue((double) cfg.minPrice);
-        compactChat.setValue(cfg.compactChat);
+        pullFromConfig(AutoBuyConfig.cfg());
 
         autoPayAmount.visibleWhen(autoPay::getValue);
         autoPayKeep.visibleWhen(autoPay::getValue);
@@ -101,6 +88,33 @@ public class AutoBuyModule extends Module {
         cfg.enabled = false;
         AutoBuyEngine.INSTANCE.resetRuntimeState();
         AutoBuyConfig.save();
+    }
+
+    /**
+     * Synchronizes module settings from an {@link AutoBuyConfig} profile without triggering
+     * a reverse write-back on the next {@link #syncSettings()} tick.
+     * Note: Wave 1 integration wraps this call in {@code ConfigDirtyTracker.suppressScope()}.
+     */
+    public void pullFromConfig(AutoBuyConfig cfg) {
+        if (cfg == null) {
+            return;
+        }
+        autoRefresh.setValue(cfg.autoRefresh);
+        autoSell.setValue(cfg.autoSell);
+        autoRelist.setValue(cfg.autoRelist);
+        autoParse.setValue(cfg.autoParse);
+        safeMode.setValue(cfg.safeMode);
+        armorDurability.setValue((double) Math.max(0, Math.min(100, cfg.armorDurabilityPercent)));
+        autoPay.setValue(cfg.autoPay);
+        autoPayNick.setText(cfg.autoPayNick != null ? cfg.autoPayNick : "");
+        autoPayAmount.setValue(Math.max(1_000_000L, Math.min(100_000_000L, cfg.autoPayAmount)) / 1_000_000.0);
+        autoPayKeep.setValue(Math.max(0L, Math.min(100_000_000L, cfg.autoPayKeepBalance)) / 1_000_000.0);
+        sellDiscount.setValue((double) Math.max(1, Math.min(50, cfg.sellDiscountPercent)));
+        minPrice.setValue((double) Math.max(1000L, Math.min(500000L, cfg.minPrice)));
+        compactChat.setValue(cfg.compactChat);
+        if (cfg.enabled != isEnabled()) {
+            setEnabled(cfg.enabled);
+        }
     }
 
     public void syncSettings() {

@@ -9,6 +9,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicLong;
@@ -30,6 +31,11 @@ public class AutoBuyConfig {
         } catch (Throwable ignored) {
         }
     }
+
+    public int schemaVersion = 2;
+    public String profileName = "Default";
+    public String sourcePreset = "";
+    public long lastMarketParseAt = 0L;
 
     public boolean enabled = false;
     public int clickIntervalTicks = 1;
@@ -284,6 +290,7 @@ public class AutoBuyConfig {
             Path path = getConfigFile();
             String json = GSON.toJson(INSTANCE);
             AtomicFileWriter.writeUtf8(path.toFile(), writer -> writer.write(json));
+            AutoBuyConfigManager.getInstance().syncActiveProfileOnSave(INSTANCE);
         } catch (Exception e) {
             System.err.println("[AutoBuy] save failed: " + e.getMessage());
         } finally {
@@ -330,20 +337,76 @@ public class AutoBuyConfig {
         }
 
         INSTANCE.reconcileWithDatabase();
-        save();
         loadedOnce = true;
+        AutoBuyConfigManager.getInstance().ensureInitialized();
+        save();
     }
 
     public static synchronized void resetForTests() {
         INSTANCE = new AutoBuyConfig();
         loadedOnce = false;
         REVISION.set(0L);
+        AutoBuyConfigManager.resetForTests();
+    }
+
+    public boolean addOrUpdateUserEntry(ItemEntry entry) {
+        if (entry == null || entry.itemId == null || entry.itemId.isBlank()) {
+            return false;
+        }
+        synchronized (AutoBuyConfig.class) {
+            if (this.entries == null) {
+                this.entries = new ArrayList<>();
+            }
+            entry.userAdded = true;
+            entry.ensureEntryId();
+            if (entry.markers == null) entry.markers = new ArrayList<>();
+            if (entry.requiredEnchantments == null) entry.requiredEnchantments = new LinkedHashMap<>();
+
+            int existingIdx = -1;
+            for (int i = 0; i < this.entries.size(); i++) {
+                ItemEntry cur = this.entries.get(i);
+                if (cur != null && cur.userAdded && entry.entryId.equals(cur.entryId)) {
+                    existingIdx = i;
+                    break;
+                }
+            }
+            if (existingIdx >= 0) {
+                this.entries.set(existingIdx, entry);
+            } else {
+                this.entries.add(0, entry);
+            }
+            REVISION.incrementAndGet();
+            save();
+            return true;
+        }
+    }
+
+    public boolean removeUserEntry(String idOrName) {
+        if (idOrName == null || idOrName.isBlank()) {
+            return false;
+        }
+        String needle = idOrName.trim().toLowerCase(Locale.ROOT);
+        synchronized (AutoBuyConfig.class) {
+            if (this.entries == null) {
+                return false;
+            }
+            boolean removed = this.entries.removeIf(e -> e != null && e.userAdded && (
+                    (e.entryId != null && e.entryId.equalsIgnoreCase(needle))
+                            || (e.itemId != null && e.itemId.equalsIgnoreCase(needle))
+                            || (e.displayName != null && e.displayName.trim().equalsIgnoreCase(needle))
+            ));
+            if (removed) {
+                REVISION.incrementAndGet();
+                save();
+            }
+            return removed;
+        }
     }
 
     public void reconcileWithDatabase() {
         synchronized (AutoBuyConfig.class) {
             if (this.entries != null) {
-                this.entries.removeIf(e -> e == null || "SP".equalsIgnoreCase(e.server));
+                this.entries.removeIf(e -> e == null || (!e.userAdded && "SP".equalsIgnoreCase(e.server)));
             } else {
                 this.entries = new ArrayList<>();
             }
@@ -351,9 +414,17 @@ public class AutoBuyConfig {
             List<ItemEntry> deduplicated = new ArrayList<>();
             for (ItemEntry existing : this.entries) {
                 if (existing == null) continue;
+                existing.ensureEntryId();
+                if (existing.userAdded) {
+                    if (existing.markers == null) existing.markers = new ArrayList<>();
+                    if (existing.requiredEnchantments == null) existing.requiredEnchantments = new LinkedHashMap<>();
+                    deduplicated.add(existing);
+                    continue;
+                }
                 String eNorm = TextNormalizer.normalize(existing.displayName);
                 ItemEntry dup = null;
                 for (ItemEntry c : deduplicated) {
+                    if (c.userAdded) continue;
                     if (!eNorm.isEmpty() && TextNormalizer.normalize(c.displayName).equals(eNorm)) {
                         dup = c;
                         break;
@@ -384,6 +455,8 @@ public class AutoBuyConfig {
                     newEntry.markers = new ArrayList<>(dbEntry.markers);
                     newEntry.enabled = false;
                     newEntry.maxUnitPrice = 0L;
+                    newEntry.userAdded = false;
+                    newEntry.ensureEntryId();
                     this.entries.add(newEntry);
                 } else {
                     existing.server = "HW";
@@ -395,6 +468,7 @@ public class AutoBuyConfig {
                     existing.matchAnySword = dbEntry.matchAnySword;
                     existing.isArmor = dbEntry.isArmor;
                     existing.markers = new ArrayList<>(dbEntry.markers);
+                    existing.ensureEntryId();
                 }
             }
             REVISION.incrementAndGet();
@@ -404,7 +478,7 @@ public class AutoBuyConfig {
     private ItemEntry findMatchingEntry(ItemEntry db) {
         String dbNorm = TextNormalizer.normalize(db.displayName);
         for (ItemEntry e : this.entries) {
-            if (e == null) continue;
+            if (e == null || e.userAdded) continue;
             String eNorm = TextNormalizer.normalize(e.displayName);
             if (!dbNorm.isEmpty() && dbNorm.equals(eNorm)) {
                 return e;

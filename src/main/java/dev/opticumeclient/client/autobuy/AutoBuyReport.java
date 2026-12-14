@@ -152,4 +152,42 @@ public final class AutoBuyReport {
             return sign + abs + "$";
         }
     }
+
+    /**
+     * Parses a user-entered item price supporting suffixes {@code k/к/тыс} and {@code m/м/kk/кк/млн}.
+     * Plain numbers without suffix are treated literally in dollars (unlike AutoPay's million shorthand).
+     */
+    public static Long parseItemPriceInput(String str) {
+        if (str == null || str.isBlank()) {
+            return null;
+        }
+        String clean = str.replace("\"", "").replace("'", "").replace("$", "")
+                .trim().toLowerCase(Locale.ROOT);
+        if (clean.isEmpty()) {
+            return null;
+        }
+        long multiplier = 1L;
+        if (clean.endsWith("kk") || clean.endsWith("кк") || clean.endsWith("млн")
+                || clean.endsWith("m") || clean.endsWith("м")) {
+            multiplier = 1_000_000L;
+            clean = clean.replaceAll("[a-zа-я]", "");
+        } else if (clean.endsWith("k") || clean.endsWith("к") || clean.endsWith("тыс")) {
+            multiplier = 1_000L;
+            clean = clean.replaceAll("[a-zа-я]", "");
+        }
+        clean = clean.replace(',', '.').replaceAll("[\\s\\u00A0_]", "");
+        if (clean.isEmpty()) {
+            return null;
+        }
+        try {
+            double val = Double.parseDouble(clean);
+            if (!Double.isFinite(val) || val < 0.0) {
+                return null;
+            }
+            long result = Math.round(val * multiplier);
+            return Math.max(0L, Math.min(100_000_000_000L, result));
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
 }

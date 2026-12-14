@@ -17,9 +17,10 @@ import java.util.concurrent.ThreadLocalRandom;
 /**
  * Handles auction purchase confirmation dialogs, inventory arrival tracking, and suspicious-price escapes.
  */
-final class AutoBuyConfirmProcessor {
+public final class AutoBuyConfirmProcessor {
     private static final Random RNG = ThreadLocalRandom.current();
 
+    volatile ItemEntry targetedEntry = null;
     volatile String targetedItemId = null;
     volatile String targetedDisplayName = null;
     volatile String targetedLoreKeyword = null;
@@ -53,6 +54,7 @@ final class AutoBuyConfirmProcessor {
     }
 
     void clearTarget() {
+        this.targetedEntry = null;
         this.targetedItemId = null;
         this.targetedMaxUnitPrice = 0L;
         this.targetedMarkers = null;
@@ -61,6 +63,7 @@ final class AutoBuyConfirmProcessor {
     }
 
     void setTargetFromLot(Lot chosenLot, ItemEntry chosenEntry) {
+        this.targetedEntry = chosenEntry != null ? chosenEntry.copy() : null;
         this.targetedItemId = chosenLot.itemId;
         this.targetedDisplayName = chosenEntry.displayName;
         this.targetedLoreKeyword = chosenEntry.loreKeyword;
@@ -69,6 +72,16 @@ final class AutoBuyConfirmProcessor {
         this.targetedMarkers = chosenEntry.resolveMarkers();
         this.targetedSeller = (chosenLot.seller != null && !chosenLot.seller.isBlank()) ? chosenLot.seller : null;
         this.targetedSuspicious = AutoBuyFilter.isSuspiciousPrice(chosenLot);
+    }
+
+    public static boolean validateConfirmLot(ItemEntry entry, Lot confirmLot) {
+        if (entry == null || confirmLot == null || entry.maxUnitPrice <= 0L) {
+            return false;
+        }
+        if (confirmLot.unitPrice > entry.maxUnitPrice) {
+            return false;
+        }
+        return ItemMatcher.matches(entry, confirmLot);
     }
 
     void process(AutoBuyEngine engine, Minecraft mc) {
@@ -107,56 +120,57 @@ final class AutoBuyConfirmProcessor {
         ChestMenu handler = gcs.getMenu();
         int syncId = handler.containerId;
         Lot confirmLot = findConfirmLot(handler);
+        ItemEntry targetEntry = this.targetedEntry;
         String targetId = this.targetedItemId;
         long maxPrice = this.targetedMaxUnitPrice;
         if (targetId == null || maxPrice <= 0L) {
             cancelConfirmation(engine, mc, handler, syncId);
-            this.targetedItemId = null;
+            clearTarget();
             return;
         }
         if (confirmLot == null || !targetId.equals(confirmLot.itemId)) {
             cancelConfirmation(engine, mc, handler, syncId);
-            this.targetedItemId = null;
+            clearTarget();
             return;
         }
 
-        String reqKeyword = this.targetedLoreKeyword;
-        String reqDisplay = this.targetedDisplayName;
-        if (reqKeyword != null && !reqKeyword.isBlank()) {
-            boolean inLore = TextNormalizer.keywordIn(confirmLot.lore, reqKeyword);
-            boolean inName = TextNormalizer.keywordIn(confirmLot.name, reqKeyword);
-            if (!inLore && !inName) {
+        if (targetEntry != null) {
+            if (!validateConfirmLot(targetEntry, confirmLot)) {
                 cancelConfirmation(engine, mc, handler, syncId);
-                this.targetedItemId = null;
+                clearTarget();
                 return;
             }
-        } else if (reqDisplay != null && !reqDisplay.isBlank()
-                && !TextNormalizer.nameMatches(reqDisplay, confirmLot.name)) {
-            cancelConfirmation(engine, mc, handler, syncId);
-            this.targetedItemId = null;
-            return;
-        }
-
-        if (this.targetedRequireCustom && !confirmLot.hasMarkers) {
-            cancelConfirmation(engine, mc, handler, syncId);
-            this.targetedItemId = null;
-            return;
-        }
-
-        List<Marker> markers = this.targetedMarkers;
-        if (markers != null && !markers.isEmpty()) {
-            boolean matched = markers.stream().anyMatch(m -> ItemMatcher.markerMatches(m, confirmLot));
-            if (!matched) {
+        } else {
+            String reqKeyword = this.targetedLoreKeyword;
+            String reqDisplay = this.targetedDisplayName;
+            if (reqKeyword != null && !reqKeyword.isBlank()) {
+                boolean inLore = TextNormalizer.keywordIn(confirmLot.lore, reqKeyword);
+                boolean inName = TextNormalizer.keywordIn(confirmLot.name, reqKeyword);
+                if (!inLore && !inName) {
+                    cancelConfirmation(engine, mc, handler, syncId);
+                    clearTarget();
+                    return;
+                }
+            } else if (reqDisplay != null && !reqDisplay.isBlank()
+                    && !TextNormalizer.nameMatches(reqDisplay, confirmLot.name)) {
                 cancelConfirmation(engine, mc, handler, syncId);
-                this.targetedItemId = null;
-                this.targetedMarkers = null;
+                clearTarget();
                 return;
             }
-        } else if (this.targetedRequireCustom) {
-            cancelConfirmation(engine, mc, handler, syncId);
-            this.targetedItemId = null;
-            this.targetedMarkers = null;
-            return;
+
+            List<Marker> markers = this.targetedMarkers;
+            if (markers != null && !markers.isEmpty()) {
+                boolean matched = markers.stream().anyMatch(m -> ItemMatcher.markerMatches(m, confirmLot));
+                if (!matched) {
+                    cancelConfirmation(engine, mc, handler, syncId);
+                    clearTarget();
+                    return;
+                }
+            } else if (this.targetedRequireCustom && !confirmLot.hasMarkers) {
+                cancelConfirmation(engine, mc, handler, syncId);
+                clearTarget();
+                return;
+            }
         }
 
         boolean ignoredSeller = AutoBuyFilter.isSellerIgnored(cfg, confirmLot, this.targetedSeller)
@@ -164,7 +178,7 @@ final class AutoBuyConfirmProcessor {
                 || (confirmLot.lore != null && AutoBuyFilter.loreContainsBannedSeller(cfg, confirmLot.lore));
         if (ignoredSeller || confirmLot.unitPrice > maxPrice) {
             cancelConfirmation(engine, mc, handler, syncId);
-            this.targetedItemId = null;
+            clearTarget();
             return;
         }
 
