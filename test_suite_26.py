@@ -14,7 +14,7 @@ SRC = "src/main/java"
 RES = "src/main/resources"
 APPDATA = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
 LAUNCHER = os.path.join(APPDATA, "ElyPrismLauncher")
-MODS_DIR = os.path.join(LAUNCHER, "instances", "OPTIMUSPRIME", "minecraft", "mods")
+MODS_DIR = os.path.join(LAUNCHER, "instances", "OpticumeClient", "minecraft", "mods")
 JAR = os.path.join("build26", "libs", "opticumeclient-26.3.jar")
 DEPLOYED = os.path.join(MODS_DIR, "opticumeclient-26.3.jar")
 
@@ -340,9 +340,9 @@ def test_jar_packaging():
 
 
 def test_launcher_deployment():
-    print("[8/8] Deployment to instance OPTIMUSPRIME...")
+    print("[8/8] Deployment to instance OpticumeClient...")
     if "--no-deploy" in sys.argv or (sys.platform != "win32" and not os.path.isdir(MODS_DIR)):
-        print("  SKIPPED (headless / non-Windows environment; run deploy_26.py on Windows for OPTIMUSPRIME)")
+        print("  SKIPPED (headless / non-Windows environment; run deploy_26.py on Windows for OpticumeClient)")
         return True
     assert os.path.exists(DEPLOYED), f"{DEPLOYED} missing"
     assert os.path.getsize(DEPLOYED) == os.path.getsize(JAR), "deployed size != built size"

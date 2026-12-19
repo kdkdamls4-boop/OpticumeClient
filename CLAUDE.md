@@ -15,7 +15,7 @@
   ```powershell
   python compile_check_26.py
   ```
-* **Сборка JAR и деплой в тестовый инстанс лаунчера (`instances\OPTIMUSPRIME`):**
+* **Сборка JAR и деплой в тестовый инстанс лаунчера (`instances\OpticumeClient`):**
   ```powershell
   python deploy_26.py
   ```
@@ -33,7 +33,7 @@
 ## Критические ограничения
 
 1. **Язык общения:** Всегда отвечайте пользователю на **русском языке**.
-2. **Изоляция инстансов лаунчера:** Разрешено читать и деплоить **только** в `%APPDATA%\ElyPrismLauncher\instances\OPTIMUSPRIME\minecraft\mods`. Категорически запрещено трогать другие папки в `instances/`.
+2. **Изоляция инстансов лаунчера:** Разрешено читать и деплоить **только** в `%APPDATA%\ElyPrismLauncher\instances\OpticumeClient\minecraft\mods`. Категорически запрещено трогать другие папки в `instances/`.
 3. **Стек Minecraft 26.3:**
    * Java 25 (`--release 25`), Official Mojang Mappings (без Intermediary и без `refmap.json`).
    * Рендер совместим с **Sodium 0.9.3 + Vulkan 1.4.323 (RenderPearl)** — используйте `GuiGraphicsExtractor` и `RenderPipelines`, не вызывайте устаревший `GL11` напрямую.

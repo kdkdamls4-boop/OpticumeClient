@@ -12,7 +12,7 @@
 # 1. Проверить компиляцию (Java 25, 422 исходных Java-файла из src/)
 python compile_check_26.py
 
-# 2. Собрать JAR и задеплоить в тестовый инстанс лаунчера (%APPDATA%\ElyPrismLauncher\instances\OPTIMUSPRIME\minecraft\mods)
+# 2. Собрать JAR и задеплоить в тестовый инстанс лаунчера (%APPDATA%\ElyPrismLauncher\instances\OpticumeClient\minecraft\mods)
 python deploy_26.py
 
 # 3. Запустить полный набор автотестов (8/8 проверок)
@@ -122,4 +122,4 @@ flowchart TD
 3. **Ленивая инициализация `ItemStack`:**
    * Все `ItemStack` для иконок HUD создаются лениво, чтобы не вызывать `NullPointerException: Components not bound yet` в `<clinit>`.
 4. **Изоляция лаунчера:**
-   * Деплой выполняется **только** в тестовый инстанс `%APPDATA%\ElyPrismLauncher\instances\OPTIMUSPRIME\minecraft\mods\opticumeclient-26.3.jar`.
+   * Деплой выполняется **только** в тестовый инстанс `%APPDATA%\ElyPrismLauncher\instances\OpticumeClient\minecraft\mods\opticumeclient-26.3.jar`.

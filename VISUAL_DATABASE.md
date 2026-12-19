@@ -110,7 +110,7 @@
 ├── FULLSYSTEM_SECURITY_AUDIT.md         # Отчёт статического аудита безопасности FullSystem (R1)
 ├── VISUAL_DATABASE.md                   # Данный документ
 ├── compile_check_26.py                  # Проверка компиляции (javac --release 25)
-├── deploy_26.py                         # Упаковка JAR и деплой в instances\OPTIMUSPRIME\minecraft\mods
+├── deploy_26.py                         # Упаковка JAR и деплой в instances\OpticumeClient\minecraft\mods
 ├── run_java_tests_26.py                 # 15 сьютов / 64 автономных Java-юнит-теста на JDK 25
 ├── test_suite_26.py                     # Автотест-сьют (8/8 проверок)
 ├── tests_java/                          # 17 файлов Java-тестов (15 сьютов + TestRunner + TestSupport)

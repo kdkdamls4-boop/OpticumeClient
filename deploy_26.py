@@ -20,7 +20,7 @@ LIBS_OUT = os.path.join(BUILD, "libs")
 JAR_NAME = "opticumeclient-26.3.jar"
 APPDATA = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), "AppData", "Roaming")
 LAUNCHER = os.path.join(APPDATA, "ElyPrismLauncher")
-MODS_DIR = os.path.join(LAUNCHER, "instances", "OPTIMUSPRIME", "minecraft", "mods")
+MODS_DIR = os.path.join(LAUNCHER, "instances", "OpticumeClient", "minecraft", "mods")
 
 
 def _read_gradle_properties():

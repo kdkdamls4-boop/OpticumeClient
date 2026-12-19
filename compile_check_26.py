@@ -74,9 +74,9 @@ META = os.path.join(LAUNCHER, "meta")
 JAVAC = _resolve_javac(LAUNCHER)
 MC_JAR = os.path.join(LIBS, "com", "mojang", "minecraft", "26.3", "minecraft-26.3-client.jar")
 FABRIC_API_JAR = _first_existing([
-    os.path.join(LAUNCHER, "instances", "OPTIMUSPRIME", "minecraft", "mods", "fabric-api-0.165.2+26.3.jar"),
+    os.path.join(LAUNCHER, "instances", "OpticumeClient", "minecraft", "mods", "fabric-api-0.165.2+26.3.jar"),
     os.path.join(LAUNCHER, "mods", "fabric-api-0.165.2+26.3.jar"),
-    *sorted(glob.glob(os.path.join(LAUNCHER, "instances", "OPTIMUSPRIME", "minecraft", "mods", "fabric-api-*+26.3.jar"))),
+    *sorted(glob.glob(os.path.join(LAUNCHER, "instances", "OpticumeClient", "minecraft", "mods", "fabric-api-*+26.3.jar"))),
     *sorted(glob.glob(os.path.join(LAUNCHER, "mods", "fabric-api-*+26.3.jar"))),
 ])
 FABRIC_LOADER = _first_existing([
