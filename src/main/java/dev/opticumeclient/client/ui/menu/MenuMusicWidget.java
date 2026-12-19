@@ -56,8 +56,10 @@ public final class MenuMusicWidget {
         boxX = x;
         boxY = y - (1.0f - Mth.clamp(visibility, 0.0f, 1.0f)) * 8.0f * k;
 
-        int accent = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
-        int accent2 = ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.VANILLA_UI, 0, 28, pair);
+        int accent = pair[0];
+        int accent2 = pair[1];
 
         Render2DHelper.drawGlow(context, boxX, boxY + 2.0f * k, boxW, boxH, 8.0f * k,
                 ColorUtils.withAlpha(0xFF000000, Math.round(45.0f * vis)));

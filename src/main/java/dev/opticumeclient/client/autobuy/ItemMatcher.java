@@ -30,15 +30,10 @@ public final class ItemMatcher {
 
         List<Marker> markers = entry.resolveMarkers();
         if (markers != null && !markers.isEmpty()) {
-            boolean markerFound = false;
             for (Marker m : markers) {
-                if (markerMatches(m, lot)) {
-                    markerFound = true;
-                    break;
+                if (!markerMatches(m, lot)) {
+                    return false;
                 }
-            }
-            if (!markerFound) {
-                return false;
             }
         } else if (entry.requireCustom && !lot.hasMarkers) {
             return false;

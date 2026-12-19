@@ -49,6 +49,7 @@ public final class TestRunner {
         TestSupport.runSuite("Round1RelayAuditRegressionTest", Round1RelayAuditRegressionTest::runAll);
         TestSupport.runSuite("Round3RelayAuditRegressionTest", Round3RelayAuditRegressionTest::runAll);
         TestSupport.runSuite("DesignAuditFixesRegressionTest", DesignAuditFixesRegressionTest::runAll);
+        TestSupport.runSuite("OverhaulAuditFixesRegressionTest", OverhaulAuditFixesRegressionTest::runAll);
 
         int passed = TestSupport.getTotalPassed();
         int failed = TestSupport.getTotalFailed();

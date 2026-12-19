@@ -1158,8 +1158,8 @@ public final class SystemPages {
         int outline = active || hov ? accent : SystemTheme.border();
         Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0f, SystemTheme.fade(fill, alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 1.0f, SystemTheme.fade(outline, alpha));
-        int tc = active ? (accent == SystemTheme.primary() ? SystemTheme.onPrimary() : 0xFF0A0A0A)
-                : (hov ? accent : SystemTheme.foreground());
+        int tc = active ? SystemTheme.contrastOn(accent)
+                : (hov ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.elevated())) : SystemTheme.foreground());
         Render2DHelper.drawScaledText(context, label,
                 x + (w - Render2DHelper.getTextWidth(label, 0.72f)) * 0.5f,
                 y + 5.0f, SystemTheme.fade(tc, alpha), 0.72f, false);

@@ -274,7 +274,7 @@ public final class AutoBuyPage {
 
     private void drawSidebar(GuiGraphicsExtractor context, float dt, float x, float y, float w, float h,
                              int mouseX, int mouseY, float alpha) {
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0);
         AutoBuyConfigManager mgr = AutoBuyConfigManager.getInstance();
 
         // Top Profile switcher card + [+ Предмет] button
@@ -396,7 +396,7 @@ public final class AutoBuyPage {
 
     private void drawToolbar(GuiGraphicsExtractor context, float x, float y, float w, float h,
                              int mouseX, int mouseY, float alpha) {
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0);
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         boolean parsing = AutoBuyEngine.INSTANCE.parser.isActive();
 
@@ -439,7 +439,7 @@ public final class AutoBuyPage {
 
     private void drawFilterAndPresetRow(GuiGraphicsExtractor context, float x, float y, float w, float h,
                                         int mouseX, int mouseY, float alpha) {
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0);
         boolean compactRows = isCompactPresetRows(w);
         float row1H = 18.0f;
 
@@ -558,7 +558,7 @@ public final class AutoBuyPage {
     private void drawCard(GuiGraphicsExtractor context, float dt, ItemEntry item,
                           float cx, float cy, float cw, float ch,
                           boolean live, int mouseX, int mouseY, float alpha) {
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0);
         // [0] hover, [1] enabled, [2] marqueeOffset, [3] hoverTime
         float[] anim = anims.computeIfAbsent(item, k -> new float[]{0f, item.enabled ? 1f : 0f, 0f, 0f});
         boolean hovered = live && isInside(mouseX, mouseY, cx, cy, cw, ch);

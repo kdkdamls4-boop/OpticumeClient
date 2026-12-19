@@ -211,7 +211,8 @@ final class DesireMenuView {
             float rise = (1.0f - MenuSpring.easeOutBack(p, 2.2f)) * 18.0f * u;
             float sc = 0.6f + 0.4f * MenuSpring.easeOutBack(p, 1.6f);
             int a = Math.round(255.0f * MenuSpring.easeOutCubic(MenuSpring.clamp01(p * 1.8f)) * menuFade);
-            int col = ColorUtils.rgba(247, 247, 252, a);
+            OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
+            int col = ColorUtils.withAlpha(pal.textIdle(), a);
 
             float pivotX = chX + chW * 0.5f;
             float pivotY = titleY + wSize * 0.6f;
@@ -220,7 +221,7 @@ final class DesireMenuView {
             pose.scale(sc, sc);
             pose.translate(-pivotX, -pivotY);
             if (!OpticumeFonts.drawDirect(context, OpticumeFonts.KEY_ETERNAL_HEAVEN, ch, chX, titleY, wSize, col)) {
-                Render2DHelper.drawScaledText(context, ch, chX, titleY + 12.0f * u, col, 1.85f * u, true);
+                Render2DHelper.drawScaledText(context, ch, chX, titleY + 12.0f * u, col, 1.85f * u, pal.textShadow());
             }
             pose.popMatrix();
         }
@@ -234,8 +235,10 @@ final class DesireMenuView {
         String username = host.getPlayerName();
         float nSize = MenuLayoutCalculator.NAME_SIZE * u;
         float nOffsetY = (1.0f - ne) * 8.0f * u;
-        int c1 = ColorUtils.withAlpha(ThemeManager.getInstance().getCurrentTheme().getPrimaryColor(), na);
-        int c2 = ColorUtils.withAlpha(ThemeManager.getInstance().getCurrentTheme().getSecondaryColor(), na);
+        int[] namePair = new int[2];
+        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.VANILLA_UI, 0, 28, namePair);
+        int c1 = ColorUtils.withAlpha(namePair[0], na);
+        int c2 = ColorUtils.withAlpha(namePair[1], na);
 
         float nameW = OpticumeFonts.getDirectWidth(OpticumeFonts.KEY_DREAMLINE_SF, username, nSize);
         if (nameW > 0.0f) {
@@ -274,8 +277,10 @@ final class DesireMenuView {
         orbHover.update(hov ? 1.0f : 0.0f, dt, 240.0f, 0.65f);
         float hv = MenuSpring.clamp01(orbHover.value);
 
-        int accent1 = ThemeManager.getInstance().getCurrentTheme().getPrimaryColor();
-        int accent2 = ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
+        int[] orbPair = new int[2];
+        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.VANILLA_UI, 0, 28, orbPair);
+        int accent1 = orbPair[0];
+        int accent2 = orbPair[1];
 
         float pulseScale = 1.0f + beat * 0.055f + hv * 0.045f;
         float r = layout.orbRadius * pulseScale;
@@ -305,24 +310,26 @@ final class DesireMenuView {
                 Math.max(hv, beat * 0.5f));
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, d, d, r, 0.85f + 0.4f * hv, rimCol);
 
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
         float scriptSz = 24.5f * u * pulseScale;
         float tw = OpticumeButtonStyle.getScriptTextWidth("Opticume", scriptSz);
         OpticumeButtonStyle.drawScriptTitle(context, "Opticume", layout.orbCx - tw * 0.5f, layout.orbCy - scriptSz * 0.62f,
-                scriptSz, alpha, time, true);
+                scriptSz, pal.textIdle(), alpha, time, pal.textShadow());
 
         String sub = stackExpanded ? "26.3 · Vulkan" : "Click to Open";
         OpticumeButtonStyle.drawUiCenteredText(context, sub, layout.orbCx, layout.orbCy + 11.0f * u * pulseScale, 5.6f * u,
-                ColorUtils.rgba(235, 240, 250, Math.round((185.0f + hv * 60.0f) * alpha)), true);
+                ColorUtils.withAlpha(pal.textMuted(), Math.round((185.0f + hv * 60.0f) * alpha)), pal.textShadow());
     }
 
     private void drawSideScriptWordmark(GuiGraphicsExtractor context, MenuLayoutCalculator layout, MenuLayoutPreferences.MenuLayoutMode mode, float time, float alpha) {
+        OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
         float wx = (mode == MenuLayoutPreferences.MenuLayoutMode.OSU_LEFT)
                 ? (layout.fixedW * 0.72f)
                 : (layout.fixedW * 0.27f);
         float wy = layout.fixedH * 0.44f;
         float sz = 36.0f * layout.uiScale;
         float tw = OpticumeButtonStyle.getScriptTextWidth("Opticume", sz);
-        OpticumeButtonStyle.drawScriptTitle(context, "Opticume", wx - tw * 0.5f, wy, sz, alpha, time, true);
+        OpticumeButtonStyle.drawScriptTitle(context, "Opticume", wx - tw * 0.5f, wy, sz, pal.textIdle(), alpha, time, pal.textShadow());
     }
 
     private void drawButtons(GuiGraphicsExtractor context, MenuLayoutCalculator layout, float mx, float my, float dt, float time, float menuFade, MenuLayoutPreferences.MenuLayoutMode mode) {

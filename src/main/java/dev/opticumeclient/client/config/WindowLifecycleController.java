@@ -6,7 +6,14 @@ import dev.opticumeclient.client.modules.other.PanicModule;
 import dev.opticumeclient.client.util.ChatUtils;
 import dev.opticumeclient.client.util.Win32WindowBridge;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.DisconnectedScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 
 /**
  * Coordinates SDL3 window minimize/restore and focus transitions (Minecraft 26.3) with
@@ -159,12 +166,54 @@ public final class WindowLifecycleController {
             pendingPrompt = false;
             return;
         }
-        pendingPrompt = false;
 
         Minecraft mc = Minecraft.getInstance();
-        if (mc != null) {
-            mc.execute(() -> openConfirmScreenIfNeeded(mc));
+        if (mc == null || mc.gui == null) {
+            pendingPrompt = false;
+            return;
         }
+        if (shouldDeferPrompt(mc)) {
+            return;
+        }
+        pendingPrompt = false;
+        mc.execute(() -> openConfirmScreenIfNeeded(mc));
+    }
+
+    public void tryFlushPendingPrompt(Minecraft mc) {
+        if (!pendingPrompt || mc == null || mc.gui == null) {
+            return;
+        }
+        ConfigManager cm = ConfigManager.getInstance();
+        if (!cm.isInitialized()
+                || PanicModule.isPanicActive()
+                || !ConfigDirtyTracker.getInstance().isDirty()
+                || cm.canAutoSaveActive()) {
+            pendingPrompt = false;
+            return;
+        }
+        if (shouldDeferPrompt(mc)) {
+            return;
+        }
+        pendingPrompt = false;
+        mc.execute(() -> openConfirmScreenIfNeeded(mc));
+    }
+
+    private static boolean shouldDeferPrompt(Minecraft mc) {
+        if (mc.level == null || mc.gui.overlay() != null) {
+            return true;
+        }
+        return isBlockingScreen(mc.gui.screen());
+    }
+
+    private static boolean isBlockingScreen(Screen current) {
+        return current instanceof ConfigSaveConfirmScreen
+                || current instanceof ConnectScreen
+                || current instanceof LevelLoadingScreen
+                || current instanceof ProgressScreen
+                || current instanceof DisconnectedScreen
+                || current instanceof DeathScreen
+                || current instanceof AbstractContainerScreen<?>
+                || current instanceof ChatScreen;
     }
 
     private void openConfirmScreenIfNeeded(Minecraft mc) {
@@ -175,10 +224,11 @@ public final class WindowLifecycleController {
                 || ConfigManager.getInstance().canAutoSaveActive()) {
             return;
         }
-        Screen current = mc.gui.screen();
-        if (current instanceof ConfigSaveConfirmScreen) {
+        if (shouldDeferPrompt(mc)) {
+            pendingPrompt = true;
             return;
         }
+        Screen current = mc.gui.screen();
         mc.gui.setScreen(new ConfigSaveConfirmScreen(current));
     }
 

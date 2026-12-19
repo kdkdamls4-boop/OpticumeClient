@@ -46,6 +46,9 @@ public final class ConfigAutoSaveService {
             }
         }
 
+        if (!PanicModule.isPanicActive()) {
+            WindowLifecycleController.getInstance().tryFlushPendingPrompt(Minecraft.getInstance());
+        }
         if (PanicModule.isPanicActive()) {
             return;
         }

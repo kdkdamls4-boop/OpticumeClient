@@ -6,6 +6,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.SpriteIconButton;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -43,6 +44,9 @@ public abstract class AbstractButtonMixin {
             return;
         }
         AbstractButton self = (AbstractButton) (Object) this;
+        if (self instanceof SpriteIconButton) {
+            return;
+        }
         OpticumeButtonStyle.renderVanillaButton(
                 context,
                 self,
@@ -66,6 +70,9 @@ public abstract class AbstractButtonMixin {
             return;
         }
         AbstractButton self = (AbstractButton) (Object) this;
+        if (self instanceof SpriteIconButton) {
+            return;
+        }
         OpticumeButtonStyle.drawVanillaButtonLabel(
                 this.opticume$currentContext,
                 self,

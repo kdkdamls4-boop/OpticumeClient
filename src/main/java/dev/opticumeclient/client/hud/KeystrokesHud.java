@@ -13,6 +13,8 @@ import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor; 
 
 import java.util.concurrent.ConcurrentLinkedDeque;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Liquid Glass Keystrokes HUD widget (WASD, LMB, RMB, SPACE)
@@ -156,9 +158,10 @@ public class KeystrokesHud extends Module {
         anim.animateTo(pressed ? 1.0f : 0.0f, 110L, Easing.EASE_OUT_QUAD);
         float progress = anim.getValue();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         HudPanelRenderer.beginWidget("Keystrokes");
         try {
@@ -178,7 +181,9 @@ public class KeystrokesHud extends Module {
             float barH = 2.2f;
             float barX = kx + (kw - barW) * 0.5f;
             float barY = ky + (kh - barH) * 0.5f;
-            int barCol = ColorUtils.interpolateColor(0xFFD1D5DB, 0xFFFFFFFF, progress);
+            int idleBar = SystemTheme.isDark() ? 0xFFD1D5DB : SystemTheme.mutedFg();
+            int activeBar = progress > 0.25f ? SystemTheme.contrastOn(c1) : SystemTheme.foreground();
+            int barCol = ColorUtils.interpolateColor(idleBar, activeBar, progress);
             Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, barH, 1.1f, barCol);
             return;
         }
@@ -192,7 +197,10 @@ public class KeystrokesHud extends Module {
             float mw = Render2DHelper.getTextWidth(label, mainScale);
             float sw = Render2DHelper.getTextWidth(subLabel, subScale);
             Render2DHelper.drawScaledText(context, label, kx + (kw - mw) * 0.5f, ky + 3.0f, HudPanelRenderer.hudTextColor(1.0f), mainScale, false);
-            int subCol = ColorUtils.interpolateColor(theme.getMutedTextColor(), 0xFFFFFFFF, progress);
+            int subCol = ColorUtils.interpolateColor(
+                    HudPanelRenderer.hudMutedColor(1.0f),
+                    progress > 0.25f ? SystemTheme.contrastOn(c1) : HudPanelRenderer.hudTextColor(1.0f),
+                    progress);
             Render2DHelper.drawScaledText(context, subLabel, kx + (kw - sw) * 0.5f, ky + 11.5f, subCol, subScale, false);
         } else {
             float scale = 0.82f;

@@ -354,7 +354,9 @@ public final class SystemModuleCard {
         float catW = Render2DHelper.getTextWidth(catPrefix, 0.72f);
         Render2DHelper.drawScaledText(context, catPrefix, tx, sy + 0.5f,
                 SystemTheme.fade(SystemTheme.foreground(), alpha), 0.72f, false);
-        int guiTextAcc = ColorUtils.withAlphaFactor(ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_TEXT, 0), alpha);
+        int guiTextRaw = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_TEXT, 0);
+        int guiTextSafe = SystemTheme.isDark() ? guiTextRaw : SystemTheme.ensureContrastOn(guiTextRaw, SystemTheme.surface());
+        int guiTextAcc = ColorUtils.withAlphaFactor(guiTextSafe, alpha);
         Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(module.getName(), 0.72f, Math.max(20.0f, sx + sw - (tx + catW))),
                 tx + catW, sy + 0.5f, guiTextAcc, 0.72f, false);
 

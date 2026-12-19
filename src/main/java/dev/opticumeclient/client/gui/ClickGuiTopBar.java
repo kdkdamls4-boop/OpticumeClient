@@ -70,8 +70,8 @@ final class ClickGuiTopBar {
 
     private final Host host;
     private final Layout layout = new Layout();
-    private String toastText = "";
-    private long toastStartNs = 0L;
+    private volatile String toastText = "";
+    private volatile long toastStartNs = 0L;
 
     ClickGuiTopBar(Host host) {
         this.host = host;
@@ -160,8 +160,10 @@ final class ClickGuiTopBar {
 
                 float toastAlpha = 0.0f;
                 float toastSlideY = 0.0f;
-                if (!toastText.isEmpty() && toastStartNs > 0L) {
-                    double elapsed = (System.nanoTime() - toastStartNs) / 1.0e9;
+                String activeToast = this.toastText;
+                long activeStartNs = this.toastStartNs;
+                if (!activeToast.isEmpty() && activeStartNs > 0L) {
+                    double elapsed = (System.nanoTime() - activeStartNs) / 1.0e9;
                     double totalDur = TOAST_IN_SEC + TOAST_HOLD_SEC + TOAST_OUT_SEC;
                     if (elapsed >= 0.0 && elapsed < totalDur) {
                         if (elapsed < TOAST_IN_SEC) {
@@ -178,12 +180,13 @@ final class ClickGuiTopBar {
                             toastSlideY = -2.5f * (1.0f - fade);
                         }
                     } else {
-                        toastText = "";
+                        this.toastText = "";
+                        activeToast = "";
                     }
                 }
 
-                if (toastAlpha > 0.02f && badgeMaxW >= 24.0f) {
-                    String shownToast = Render2DHelper.trimToWidth(toastText, 0.72f, Math.max(12.0f, badgeMaxW - 12.0f));
+                if (toastAlpha > 0.02f && badgeMaxW >= 24.0f && !activeToast.isEmpty()) {
+                    String shownToast = Render2DHelper.trimToWidth(activeToast, 0.72f, Math.max(12.0f, badgeMaxW - 12.0f));
                     float pillW = Math.min(badgeMaxW, Render2DHelper.getTextWidth(shownToast, 0.72f) + 12.0f);
                     float pillY = ty + 10.0f + toastSlideY;
                     float ta = alpha * toastAlpha;

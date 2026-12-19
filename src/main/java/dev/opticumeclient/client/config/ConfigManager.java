@@ -289,6 +289,7 @@ public class ConfigManager {
 
     public boolean saveConfig(String name) {
         String clean = sanitizeName(name);
+        String originalSource = clean;
         if (isReadOnlyBuiltIn(clean) || ConfigPolicyStore.getInstance().isProtected(clean)) {
             clean = allocateUniqueDerivedName(clean + " Custom");
         }
@@ -299,6 +300,7 @@ public class ConfigManager {
             activeConfigWritable = !isReadOnlyBuiltIn(clean);
             ConfigPolicyStore.getInstance().ensureEntry(clean);
             ConfigDirtyTracker.getInstance().markCleanCurrentState();
+            ConfigRecoveryManager.getInstance().clearRecoveryFor(originalSource);
             ConfigRecoveryManager.getInstance().clearRecoveryFor(clean);
             WindowLifecycleController.getInstance().clearPendingPrompt();
             ConfigAutoSaveService.getInstance().markAutoSavedNow(System.currentTimeMillis());
@@ -311,7 +313,11 @@ public class ConfigManager {
         String suffix = (isReadOnlyBuiltIn(clean) || ConfigPolicyStore.getInstance().isProtected(clean))
                 ? " Custom" : " Copy";
         String candidate = allocateUniqueDerivedName(clean + suffix);
-        return saveConfig(candidate) ? activeConfigName : null;
+        if (saveConfig(candidate)) {
+            ConfigRecoveryManager.getInstance().clearRecoveryFor(clean);
+            return activeConfigName;
+        }
+        return null;
     }
 
     private String allocateUniqueDerivedName(String base) {
@@ -334,6 +340,13 @@ public class ConfigManager {
             }
             boolean wasLegacy = root.has("version") && root.get("version").isJsonPrimitive()
                     && !CONFIG_FORMAT_VERSION.equals(root.get("version").getAsString().trim());
+            if (initialized && ConfigDirtyTracker.getInstance().isDirty()) {
+                if (canAutoSaveActive()) {
+                    performAutoSaveIfDirty();
+                } else {
+                    ConfigRecoveryManager.getInstance().captureIfDirty("config_switch");
+                }
+            }
             if (!deserializeState(root)) {
                 System.err.println("[OpticumeClient] Rejected config '" + clean + "': missing or unsupported format version");
                 return false;

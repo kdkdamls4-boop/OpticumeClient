@@ -370,8 +370,7 @@ public final class PriceParser {
 
         try {
             if (stack.get(DataComponents.CUSTOM_NAME) != null
-                    || stack.get(DataComponents.ITEM_NAME) != null
-                    || stack.get(DataComponents.LORE) != null) {
+                    || stack.get(DataComponents.ITEM_NAME) != null) {
                 hasCustom = true;
             }
         } catch (Throwable ignored) {
@@ -391,7 +390,6 @@ public final class PriceParser {
                 return hasCustom;
             }
 
-            hasCustom = true;
             CompoundTag compound = comp.copyTag();
             if (compound == null) {
                 return hasCustom;
@@ -422,6 +420,12 @@ public final class PriceParser {
                         && !key.equals("Enchantments")
                         && !key.equals("display")
                         && !key.equals("HideFlags")
+                        && !key.equals("RepairCost")
+                        && !key.equals("Damage")
+                        && !key.equals("Unbreakable")
+                        && !key.equals("AttributeModifiers")
+                        && !key.equals("CanDestroy")
+                        && !key.equals("CanPlaceOn")
                         && !key.startsWith("VV|")) {
                     Tag val = compound.get(key);
                     if (val != null) {
@@ -437,6 +441,9 @@ public final class PriceParser {
                         }
                     }
                 }
+            }
+            if (!pbv.isEmpty() || !ench.isEmpty() || !custom.isEmpty()) {
+                hasCustom = true;
             }
         } catch (Throwable ignored) {
         }

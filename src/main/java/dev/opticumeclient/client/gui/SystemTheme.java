@@ -411,14 +411,30 @@ public final class SystemTheme {
         int opText = forceOpaque(themeText);
         int opMuted = forceOpaque(themeMuted);
 
-        // Opticume Dark Palette: deep obsidian-tinted glass driven by Theme colors
-        int dOptBg = lerpArgb(0xFF0A0B10, opBg, 0.78f);
-        int dOptSurface = lerpArgb(0xFF10121A, opCard, 0.76f);
-        int dOptElevated = lightenArgb(dOptSurface, 0.09f);
-        int dOptBorder = lerpArgb(0xFF2D3140, opPrim, 0.24f);
-        int dOptMuted = opMuted;
+        // Opticume Dark Palette: deep obsidian-tinted glass driven by Theme colors.
+        // Light theme viewed in Dark mode keeps obsidian surfaces and WCAG-safe text.
+        int dOptBg;
+        int dOptSurface;
+        int dOptElevated;
+        int dOptBorder;
         int dOptPrimary = opPrim;
-        int dOptFg = opText;
+        int dOptFg;
+        int dOptMuted;
+        if (resolvedTone == Theme.ThemeTone.DARK) {
+            dOptBg = lerpArgb(0xFF0A0B10, opBg, 0.78f);
+            dOptSurface = lerpArgb(0xFF10121A, opCard, 0.76f);
+            dOptElevated = lightenArgb(dOptSurface, 0.09f);
+            dOptBorder = lerpArgb(0xFF2D3140, opPrim, 0.24f);
+            dOptFg = wcagContrast(opText, dOptBg) >= 4.5f ? opText : D_FG;
+            dOptMuted = wcagContrast(opMuted, dOptSurface) >= 3.0f ? opMuted : D_MUTED;
+        } else {
+            dOptBg = lerpArgb(0xFF0A0B10, opPrim, 0.05f);
+            dOptSurface = lerpArgb(0xFF10121A, opSec, 0.07f);
+            dOptElevated = lightenArgb(dOptSurface, 0.09f);
+            dOptBorder = lerpArgb(0xFF2D3140, opPrim, 0.24f);
+            dOptFg = wcagContrast(opText, dOptBg) >= 4.5f ? opText : D_FG;
+            dOptMuted = (userModifiedText && wcagContrast(opMuted, dOptSurface) >= 3.0f) ? opMuted : D_MUTED;
+        }
 
         // Opticume Light Palette: native Light theme respects user/preset colors with WCAG >= 4.5 guard;
         // Dark theme viewed in Light mode preserves frosted daylight backdrop while respecting dark user text.
@@ -426,7 +442,6 @@ public final class SystemTheme {
         int lOptSurface;
         int lOptElevated;
         int lOptBorder;
-        int lOptPrimary = darkenForLightSurface(opPrim, 0.18f);
         int lOptFg;
         int lOptMuted;
         if (resolvedTone == Theme.ThemeTone.LIGHT) {
@@ -444,6 +459,7 @@ public final class SystemTheme {
             lOptFg = wcagContrast(opText, lOptBg) >= 4.5f ? opText : L_FG;
             lOptMuted = (userModifiedText && wcagContrast(opMuted, lOptSurface) >= 3.0f) ? opMuted : 0xFF5E6576;
         }
+        int lOptPrimary = ensureContrastOn(opPrim, lOptSurface, 4.5f);
 
         int bg = lerpArgb(lOptBg, dOptBg, clampedMix);
         int surface = lerpArgb(lOptSurface, dOptSurface, clampedMix);

@@ -66,23 +66,42 @@ public abstract class ScreenBackgroundMixin {
         if (!OpticumeButtonStyle.isGlobalMcThemeEnabled()) {
             return;
         }
-        Object self = this;
-        if (self instanceof ClickGuiScreen) {
+        if ((Object) this instanceof ClickGuiScreen) {
             return;
         }
+        opticume$renderThemedBackdrop(context, 0, 0, this.width, this.height);
+        ci.cancel();
+    }
+
+    @Inject(
+            method = "extractMenuBackground(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIII)V",
+            at = @At("HEAD"),
+            cancellable = true
+    )
+    private void opticume$extractThemedInWorldMenuBg(GuiGraphicsExtractor context, int x, int y, int width, int height, CallbackInfo ci) {
+        if (this.minecraft == null || this.minecraft.level == null || !OpticumeButtonStyle.isGlobalMcThemeEnabled()) {
+            return;
+        }
+        if ((Object) this instanceof ClickGuiScreen) {
+            return;
+        }
+        opticume$renderThemedBackdrop(context, x, y, width, height);
+        ci.cancel();
+    }
+
+    private void opticume$renderThemedBackdrop(GuiGraphicsExtractor context, int x, int y, int width, int height) {
         boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
         if (dark) {
             int themeBg = SystemTheme.bg();
             int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF0A0D16, themeBg, 0.35f), 168);
             int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF060810, themeBg, 0.35f), 198);
-            context.fillGradient(0, 0, this.width, this.height, top, bot);
+            context.fillGradient(x, y, x + width, y + height, top, bot);
         } else {
             int themeBg = SystemTheme.bg();
             int accent = SystemTheme.primary();
             int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFF4F7FC, themeBg, 0.55f), 132);
             int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFE9EFF8, accent, 0.06f), 162);
-            context.fillGradient(0, 0, this.width, this.height, top, bot);
+            context.fillGradient(x, y, x + width, y + height, top, bot);
         }
-        ci.cancel();
     }
 }

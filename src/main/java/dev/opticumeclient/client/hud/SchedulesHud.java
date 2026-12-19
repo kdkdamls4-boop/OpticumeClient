@@ -104,7 +104,7 @@ public class SchedulesHud extends Module {
             float curY = y + headerH + 2.5f;
             if (limit == 0) {
                 String msg = eventsService.getStatus() == ServerEventsService.Status.ERROR ? "Events API unavailable" : "Loading events...";
-                Render2DHelper.drawScaledText(context, msg, x + 8.0f, curY + 2.5f, theme.getMutedTextColor(), 0.72f, false);
+                Render2DHelper.drawScaledText(context, msg, x + 8.0f, curY + 2.5f, HudPanelRenderer.hudMutedColor(1.0f), 0.72f, false);
                 return;
             }
 

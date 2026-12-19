@@ -13,6 +13,8 @@ import dev.opticumeclient.client.setting.NumberSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.world.item.ItemStack;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Draggable inventory grid widget: 9x3 main inventory plus an optional hotbar row,
@@ -103,8 +105,7 @@ public class InventoryHud extends Module {
         float x = dragWidget.getX();
         float y = dragWidget.getY();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
+        int c1 = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_WIDGETS, 0);
 
         HudPanelRenderer.beginWidget("InventoryHUD");
         try {
@@ -114,7 +115,7 @@ public class InventoryHud extends Module {
             if (showSlotCount.isEnabled()) {
                 float fill = used / (float) totalSlots;
                 int badgeCol = fill > 0.95f ? 0xFFFF5252
-                        : (fill > 0.85f ? 0xFFFBBF24 : theme.getMutedTextColor());
+                        : (fill > 0.85f ? 0xFFFBBF24 : HudPanelRenderer.hudMutedColor(1.0f));
                 String badge = used + "/" + totalSlots;
                 float bw = Render2DHelper.getTextWidth(badge, 0.70f);
                 Render2DHelper.drawScaledText(context, badge, x + w - bw - 7.0f, y + 5.5f, badgeCol, 0.70f, false);
@@ -130,7 +131,7 @@ public class InventoryHud extends Module {
 
             if (hotbar) {
                 float sepY = startY + 3 * CELL + 2 * GAP + HOTBAR_SEP_GAP * 0.5f - 0.4f;
-                Render2DHelper.drawRect(context, x + PAD, sepY, w - PAD * 2.0f, 0.8f, 0x1EFFFFFF);
+                Render2DHelper.drawRect(context, x + PAD, sepY, w - PAD * 2.0f, 0.8f, SystemTheme.fade(SystemTheme.border(), 0.7f));
                 float hotbarY = startY + 3 * CELL + 2 * GAP + HOTBAR_SEP_GAP;
                 int selected = mc.player.getInventory().getSelectedSlot();
                 for (int col = 0; col < 9; col++) {
@@ -146,9 +147,9 @@ public class InventoryHud extends Module {
         ItemStack stack = mc.player.getInventory().getItem(slotIdx);
         boolean empty = stack.isEmpty();
 
-        int bg = selected ? ColorUtils.withAlpha(accent, 70) : ColorUtils.rgba(10, 12, 18, 125);
+        int bg = selected ? ColorUtils.withAlpha(accent, 70) : SystemTheme.subtleContainer();
         Render2DHelper.drawRoundedRectFloat(context, cx, cy, CELL, CELL, 3.5f, bg);
-        int outline = selected ? ColorUtils.withAlpha(accent, 230) : (empty ? 0x16FFFFFF : 0x2AFFFFFF);
+        int outline = selected ? ColorUtils.withAlpha(accent, 230) : SystemTheme.fade(SystemTheme.border(), empty ? 0.45f : 0.78f);
         Render2DHelper.drawRoundedOutlineFloat(context, cx, cy, CELL, CELL, 3.5f, selected ? 1.2f : 0.8f, outline);
 
         if (!empty) {

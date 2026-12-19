@@ -14,6 +14,8 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix3x2fStack;
 
 import java.util.Locale;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Liquid Glass Armor & Hand Equipment HUD widget with durability bars and Smart Snap dragging.
@@ -123,9 +125,10 @@ public class ArmorHud extends Module {
         float x = dragWidget.getX();
         float y = dragWidget.getY();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         HudPanelRenderer.beginWidget("ArmorHUD");
         try {
@@ -134,7 +137,7 @@ public class ArmorHud extends Module {
         if (horizontal) {
             float curX = x + 5.0f;
             for (int i = 0; i < 6; i++) {
-                Render2DHelper.drawRoundedRectFloat(context, curX, y + 4.0f, 22.0f, 26.0f, 3.0f, 0x40080A10);
+                Render2DHelper.drawRoundedRectFloat(context, curX, y + 4.0f, 22.0f, 26.0f, 3.0f, SystemTheme.subtleContainer());
                 if (cachedNotEmpty[i]) {
                     ItemStack stack = cachedEquipment[i];
                     context.item(stack, (int) Math.round(curX + 3.0f), (int) Math.round(y + 5.0f));
@@ -159,7 +162,7 @@ public class ArmorHud extends Module {
 
         float curY = y + 19.0f;
         for (int i = 0; i < 6; i++) {
-            Render2DHelper.drawRoundedRectFloat(context, x + 5.0f, curY, 18.0f, 18.0f, 3.0f, 0x45090B12);
+            Render2DHelper.drawRoundedRectFloat(context, x + 5.0f, curY, 18.0f, 18.0f, 3.0f, SystemTheme.subtleContainer());
 
             if (cachedNotEmpty[i]) {
                 ItemStack stack = cachedEquipment[i];
@@ -177,7 +180,7 @@ public class ArmorHud extends Module {
                     float barX = x + 26.0f;
                     float barY = curY + 12.0f;
                     float barW = cardW - 32.0f;
-                    Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.8f, 1.4f, 0x35FFFFFF);
+                    Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.8f, 1.4f, SystemTheme.subtleTrack(1.0f));
                     Render2DHelper.drawRoundedRectFloat(context, barX, barY, Math.max(2.5f, barW * pct), 2.8f, 1.4f, durCol);
                 } else {
                     String itemName = cachedItemName[i];

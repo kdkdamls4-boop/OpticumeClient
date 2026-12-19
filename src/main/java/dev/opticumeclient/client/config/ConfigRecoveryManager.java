@@ -172,6 +172,9 @@ public final class ConfigRecoveryManager {
             AtomicFileWriter.writeUtf8(recoveryFile, writer -> GSON.toJson(snapshot, writer));
             lastWrittenRevision = rev;
             lastWriteTimeMs = now;
+            hasPendingRecovery = false;
+            pendingPayload = null;
+            pendingSourceConfig = source;
             return true;
         } catch (Throwable t) {
             System.err.println("[OpticumeClient] Failed to write _recovery.json: " + t.getMessage());
@@ -208,6 +211,9 @@ public final class ConfigRecoveryManager {
     }
 
     public synchronized String saveRecoveryAs(String targetName) {
+        boolean prevHasPending = hasPendingRecovery;
+        JsonObject prevPayload = pendingPayload;
+        String prevSource = pendingSourceConfig;
         if (!restoreRecovery()) {
             return null;
         }
@@ -219,6 +225,9 @@ public final class ConfigRecoveryManager {
             clearRecovery();
             return cm.getActiveConfigName();
         }
+        hasPendingRecovery = prevHasPending;
+        pendingPayload = prevPayload;
+        pendingSourceConfig = prevSource;
         return null;
     }
 

@@ -481,9 +481,12 @@ public final class NeuroPage {
         Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 5.0f, ColorUtils.withAlphaFactor(bg, alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 5.0f, 0.85f,
                 SystemTheme.fade(on ? accent : SystemTheme.border(), alpha));
+        int labelCol = on
+                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                : SystemTheme.foreground();
         Render2DHelper.drawCenteredText(context, Render2DHelper.trimToWidth(label, 0.65f, w - 6.0f),
                 x + w * 0.5f, y + 6.5f,
-                ColorUtils.withAlphaFactor(on ? accent : SystemTheme.foreground(), alpha), false);
+                ColorUtils.withAlphaFactor(labelCol, alpha), false);
     }
 
     private void renderDatasetsColumn(GuiGraphicsExtractor context, float dt, NeuroDatasetRecorder recorder,
@@ -509,8 +512,9 @@ public final class NeuroPage {
         if (!selectedDatasets.isEmpty()) {
             String selTxt = selectedDatasets.size() + " sel";
             float sw = Render2DHelper.getTextWidth(selTxt, 0.62f);
+            int selCol = SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.bg());
             Render2DHelper.drawScaledText(context, selTxt, ix + iw - sw, y + 8.5f,
-                    ColorUtils.withAlphaFactor(accent, alpha), 0.62f, false);
+                    ColorUtils.withAlphaFactor(selCol, alpha), 0.62f, false);
         }
 
         // Input + Create button
@@ -661,8 +665,11 @@ public final class NeuroPage {
                     float textX = cbX + cbSize + 5.0f;
                     float textMaxW = Math.max(30.0f, delX - textX - 4.0f);
                     String label = Render2DHelper.trimToWidth(name, 0.69f, textMaxW);
+                    int dsTextCol = active
+                            ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                            : SystemTheme.foreground();
                     Render2DHelper.drawScaledText(context, label, textX, ry + 4.5f,
-                            ColorUtils.withAlphaFactor(active ? accent : SystemTheme.foreground(), alpha), 0.69f, false);
+                            ColorUtils.withAlphaFactor(dsTextCol, alpha), 0.69f, false);
 
                     long kb = Math.max(1L, (info.fileSizeBytes() + 1023L) / 1024L);
                     String meta = info.sampleCount() + " samp · " + info.sessionCount() + "s · " + kb + "KB";
@@ -965,7 +972,13 @@ public final class NeuroPage {
                 String active = recorder.getActiveDatasetName();
                 model.evaluateAsync(active, evalHoldoutOnly).thenAccept(report -> {
                     if (report != null) {
-                        host.showToast("Check: " + report.verdict().name() + " (" + report.evaluatedSamples() + " samp)");
+                        String msg = "Check: " + report.verdict().name() + " (" + report.evaluatedSamples() + " samp)";
+                        Minecraft mc = Minecraft.getInstance();
+                        if (mc != null) {
+                            mc.execute(() -> host.showToast(msg));
+                        } else {
+                            host.showToast(msg);
+                        }
                     }
                 });
             }

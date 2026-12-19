@@ -234,7 +234,7 @@ public class BetterTabModule extends Module {
             dragWidget.syncExternalPosition(px, py);
         }
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.HUD_WIDGETS, 0);
         int alphaInt = Math.max(8, Math.min(255, Math.round(255.0f * ease)));
         float renderAlpha = alphaInt / 255.0f;
 

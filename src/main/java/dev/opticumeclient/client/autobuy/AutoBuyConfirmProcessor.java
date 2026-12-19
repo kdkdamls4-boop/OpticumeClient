@@ -160,7 +160,7 @@ public final class AutoBuyConfirmProcessor {
 
             List<Marker> markers = this.targetedMarkers;
             if (markers != null && !markers.isEmpty()) {
-                boolean matched = markers.stream().anyMatch(m -> ItemMatcher.markerMatches(m, confirmLot));
+                boolean matched = markers.stream().allMatch(m -> ItemMatcher.markerMatches(m, confirmLot));
                 if (!matched) {
                     cancelConfirmation(engine, mc, handler, syncId);
                     clearTarget();

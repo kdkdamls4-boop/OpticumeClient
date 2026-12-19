@@ -98,7 +98,7 @@ public class ShulkerPreviewModule extends Module {
         if (x + boxW > sw - 6) x = Math.max(6, mouseX - boxW - 12);
         if (y < 6) y = Math.min(sh - boxH - 6, mouseY + 18);
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.HUD_WIDGETS, 0);
         HudPanelRenderer.beginWidget("ShulkerPreview");
         try {
             HudPanelRenderer.drawSurface(graphics, "ShulkerPreview", x, y, boxW, boxH, 5.0f, 236, 36);

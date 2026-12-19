@@ -20,6 +20,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Ported from Skycore / Deluxe / SystemDLC (CooldownsHud):
@@ -135,9 +137,10 @@ public class CooldownsHud extends Module {
         float x = dragWidget.getX();
         float y = dragWidget.getY();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         HudPanelRenderer.beginWidget("CooldownsHUD");
         try {
@@ -151,12 +154,13 @@ public class CooldownsHud extends Module {
 
             String secStr = String.format(Locale.US, "%.1fc", e.approxSeconds());
             float sw = Render2DHelper.getTextWidth(secStr, 0.70f);
-            Render2DHelper.drawScaledText(context, secStr, x + w - sw - 6.5f, curY + 3.0f, c1, 0.70f, false);
+            int secTextCol = SystemTheme.isDark() ? c1 : SystemTheme.ensureContrastOn(c1, SystemTheme.surface());
+            Render2DHelper.drawScaledText(context, secStr, x + w - sw - 6.5f, curY + 3.0f, secTextCol, 0.70f, false);
 
             float barX = x + 21.0f;
             float barY = curY + 12.5f;
             float barW = w - 27.5f;
-            Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.2f, 1.1f, ColorUtils.rgba(255, 255, 255, 28));
+            Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.2f, 1.1f, SystemTheme.subtleTrack(1.0f));
             Render2DHelper.drawGradientRoundedRectFloat(context, barX, barY, Math.max(2.5f, barW * e.progress()), 2.2f, 1.1f, c1, c1, c2, c2);
             curY += rowH;
         }

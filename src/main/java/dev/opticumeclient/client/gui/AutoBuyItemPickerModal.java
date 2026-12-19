@@ -240,7 +240,7 @@ public final class AutoBuyItemPickerModal {
         float cy = screenH * 0.5f;
         double localMx = toModalX(mouseX, screenW);
         double localMy = toModalY(mouseY, screenH);
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0);
 
         Matrix3x2fStack pose = context.pose();
         pose.pushMatrix();

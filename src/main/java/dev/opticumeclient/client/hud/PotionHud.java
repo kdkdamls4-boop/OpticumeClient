@@ -121,11 +121,14 @@ public class PotionHud extends Module {
 
         float curY = y + headerH + 3.0f;
         for (PotionLine line : lines) {
+            int col = SystemTheme.isDark()
+                    ? line.color()
+                    : SystemTheme.ensureContrastOn(line.color(), SystemTheme.surface());
             // Glowing potion color dot (smooth bilinear halo + SDF core)
-            Render2DHelper.drawGlowingDot(context, x + 10.0f, curY + 5.0f, 1.9f, 5.2f, line.color());
+            Render2DHelper.drawGlowingDot(context, x + 10.0f, curY + 5.0f, 1.9f, 5.2f, col);
 
             // Effect Name + Roman Numeral
-            Render2DHelper.drawScaledText(context, line.label(), x + 17.0f, curY + 1.5f, line.color(), 0.74f, SystemTheme.isDark());
+            Render2DHelper.drawScaledText(context, line.label(), x + 17.0f, curY + 1.5f, col, 0.74f, SystemTheme.isDark());
 
             // Duration pill on right
             float durW = Render2DHelper.getTextWidth(line.durationText(), 0.70f);
@@ -137,7 +140,7 @@ public class PotionHud extends Module {
             float barY = curY + 11.0f;
             float barW = w - 24.0f;
             Render2DHelper.drawRoundedRectFloat(context, barX, barY, barW, 2.2f, 1.1f, SystemTheme.subtleContainer());
-            Render2DHelper.drawRoundedRectFloat(context, barX, barY, Math.max(2.5f, barW * line.progress()), 2.2f, 1.1f, line.color());
+            Render2DHelper.drawRoundedRectFloat(context, barX, barY, Math.max(2.5f, barW * line.progress()), 2.2f, 1.1f, col);
 
             curY += rowH;
         }

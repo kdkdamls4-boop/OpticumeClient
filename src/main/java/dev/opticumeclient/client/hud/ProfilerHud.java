@@ -13,6 +13,8 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 import java.util.List;
 import java.util.Locale;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Draggable visual profiler HUD widget displaying real-time FPS, frame budget bar graph,
@@ -58,9 +60,10 @@ public class ProfilerHud extends Module {
         TextureAssets.ensureInitialized();
 
         List<ModuleProfiler.Sample> samples = ModuleProfiler.getInstance().getTopSamples(topCount.getIntValue());
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         float w = 162.0f;
         float headerH = 19.0f;
@@ -86,7 +89,7 @@ public class ProfilerHud extends Module {
             float curY = y + headerH + 2.5f;
             if (samples.isEmpty()) {
                 Render2DHelper.drawScaledText(context, "Collecting samples...", x + 8.0f, curY + 2.5f,
-                        theme.getMutedTextColor(), 0.72f, false);
+                        HudPanelRenderer.hudMutedColor(1.0f), 0.72f, false);
                 return;
             }
 
@@ -101,7 +104,7 @@ public class ProfilerHud extends Module {
                 float mw = Render2DHelper.getTextWidth(msStr, 0.65f);
                 Render2DHelper.drawScaledText(context, msStr, x + w - mw - 6.0f, curY + 2.2f, barCol, 0.65f, true);
 
-                Render2DHelper.drawRoundedRectFloat(context, x + 7.0f, curY + 11.0f, w - 14.0f, 2.0f, 1.0f, 0x28FFFFFF);
+                Render2DHelper.drawRoundedRectFloat(context, x + 7.0f, curY + 11.0f, w - 14.0f, 2.0f, 1.0f, SystemTheme.subtleTrack(1.0f));
                 Render2DHelper.drawGradientRoundedRectFloat(context, x + 7.0f, curY + 11.0f,
                         Math.max(2.0f, (w - 14.0f) * loadFrac), 2.0f, 1.0f, c1, c1, barCol, c2);
                 curY += rowH;

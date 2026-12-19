@@ -85,8 +85,7 @@ public class TotemCounterHud extends Module {
         if (!isEnabled() || mc.player == null) return;
         ensureStacks();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
+        int c1 = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.HUD_WIDGETS, 0);
 
         float w = 138.0f;
         float h = 26.0f;

@@ -181,7 +181,9 @@ public final class HudPanelRenderer {
             return SystemTheme.fade(SystemTheme.foreground(), clamped);
         }
         if (SystemTheme.isDark()) {
-            return ColorUtils.withAlphaFactor(ThemeManager.getInstance().getCurrentTheme().getTextColor(), clamped);
+            int raw = ThemeManager.getInstance().getCurrentTheme().getTextColor();
+            int safe = SystemTheme.ensureContrastOn(raw, 0xFF141517, 4.5f);
+            return ColorUtils.withAlphaFactor(safe, clamped);
         }
         return SystemTheme.fade(SystemTheme.foreground(), clamped);
     }
@@ -192,7 +194,9 @@ public final class HudPanelRenderer {
             return SystemTheme.fade(SystemTheme.mutedFg(), clamped);
         }
         if (SystemTheme.isDark()) {
-            return ColorUtils.withAlphaFactor(ThemeManager.getInstance().getCurrentTheme().getMutedTextColor(), clamped);
+            int raw = ThemeManager.getInstance().getCurrentTheme().getMutedTextColor();
+            int safe = SystemTheme.wcagContrast(raw, 0xFF141517) >= 3.0f ? raw : SystemTheme.mutedFg();
+            return ColorUtils.withAlphaFactor(safe, clamped);
         }
         return SystemTheme.fade(SystemTheme.mutedFg(), clamped);
     }

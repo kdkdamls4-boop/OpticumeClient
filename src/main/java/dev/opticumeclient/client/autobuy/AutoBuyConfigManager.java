@@ -73,7 +73,7 @@ public final class AutoBuyConfigManager {
         boolean autoParse = true;
         int parseIntervalSeconds = 600;
         int parsePercent = 80;
-        long defaultPriceIfMissing = 50_000_000L;
+        long defaultPriceIfMissing = 0L;
         float delayPoint0 = 0.1F;
         float delayPoint1 = 0.14F;
         float delayPoint2 = 0.3F;

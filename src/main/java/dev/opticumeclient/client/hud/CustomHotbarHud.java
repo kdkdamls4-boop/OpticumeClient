@@ -127,9 +127,10 @@ public class CustomHotbarHud extends Module {
         float barX = (sw - barW) * 0.5f;
         float barY = sh - barH - 2.0f;
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         HudPanelRenderer.beginWidget("CustomHotbar");
         try {

@@ -59,8 +59,12 @@ public final class NeuroQuickEvaluator {
         return lastReport;
     }
 
-    public static void resetForTests() {
+    public static void clearLastReport() {
         lastReport = null;
+    }
+
+    public static void resetForTests() {
+        clearLastReport();
     }
 
     public static QuickCheckReport evaluateAndStore(String datasetName,

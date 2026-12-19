@@ -16,6 +16,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.util.ArrayList;
 import java.util.List;
+import dev.opticumeclient.client.gui.SystemTheme;
 
 /**
  * Ported from Skycore / SystemDLC (BindsHud):
@@ -106,8 +107,11 @@ public class BindsHud extends Module {
                 float pillW = kw + 6.0f;
                 float bx = x + w - pillW - 6.0f;
                 Render2DHelper.drawRoundedRectFloat(context, bx, curY + 1.5f, pillW, 11.5f, 3.0f, ColorUtils.withAlpha(c1, r.active() ? 48 : 22));
+                int keyTextCol = r.active()
+                        ? (SystemTheme.isDark() ? c1 : SystemTheme.ensureContrastOn(c1, SystemTheme.surface()))
+                        : HudPanelRenderer.hudMutedColor(1.0f);
                 Render2DHelper.drawScaledText(context, k, bx + 3.0f, curY + 3.5f,
-                        r.active() ? c1 : HudPanelRenderer.hudMutedColor(1.0f), 0.68f, false);
+                        keyTextCol, 0.68f, false);
                 curY += rowH;
             }
         } finally {

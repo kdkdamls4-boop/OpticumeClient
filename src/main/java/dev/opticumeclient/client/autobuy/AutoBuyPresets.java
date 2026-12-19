@@ -76,6 +76,14 @@ public final class AutoBuyPresets {
             return List.of();
         }
         ApplyMode effectiveMode = mode == null ? ApplyMode.WITHOUT_ANALYSIS : mode;
+        Minecraft client = null;
+        try {
+            client = Minecraft.getInstance();
+        } catch (Throwable ignored) {
+        }
+        if (effectiveMode == ApplyMode.WITH_MARKET_ANALYSIS && !PriceAutoParser.canRunMarketAnalysis(client)) {
+            effectiveMode = ApplyMode.WITHOUT_ANALYSIS;
+        }
         AutoBuyConfigManager.getInstance().captureUndoSnapshot("До «" + preset.label + "»");
 
         List<ItemEntry> matched = new ArrayList<>();

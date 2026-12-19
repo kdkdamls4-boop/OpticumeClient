@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Displays active server-item keybinds from AssistModule with live item counts,
@@ -91,8 +92,7 @@ public class ServerKeybindsHud extends Module {
             return;
         }
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int accent = theme.getPrimaryColor();
+        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_WIDGETS, 0);
         float w = 144.0f;
         float headerH = 19.0f;
         float rowH = 15.0f;
@@ -116,7 +116,7 @@ public class ServerKeybindsHud extends Module {
             float curY = y + headerH + 3.0f;
             if (visibleBuffer.isEmpty()) {
                 Render2DHelper.drawScaledText(context, "Bind items in Assist", x + 8.0f, curY + 2.5f,
-                        theme.getMutedTextColor(), 0.72f, false);
+                        HudPanelRenderer.hudMutedColor(1.0f), 0.72f, false);
                 return;
             }
 

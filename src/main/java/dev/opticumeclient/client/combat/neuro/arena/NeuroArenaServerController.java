@@ -68,9 +68,17 @@ public final class NeuroArenaServerController {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> onClientDisconnect());
     }
 
+    private static void resetBotTimers() {
+        tickCounter = 0;
+        strafeSign = 1;
+        nextStrafeSwitchTick = 20;
+        nextAttackTick = 20;
+        nextJumpTick = 30;
+    }
+
     private static void onServerStarted(MinecraftServer server) {
         arenaBuilt = false;
-        tickCounter = 0;
+        resetBotTimers();
         lastNamedMode = null;
         if (!NeuroArenaGuard.isPrivateIntegratedServer(server)) {
             NeuroArenaConfig.setArenaServerActive(false);
@@ -106,6 +114,7 @@ public final class NeuroArenaServerController {
         NeuroArenaConfig.setArenaServerActive(false);
         NeuroArenaConfig.clearActiveBot();
         arenaBuilt = false;
+        resetBotTimers();
         lastNamedMode = null;
     }
 
@@ -134,6 +143,7 @@ public final class NeuroArenaServerController {
 
         if (NeuroArenaConfig.consumePendingResetArena()) {
             arenaBuilt = false;
+            resetBotTimers();
             despawnTaggedBots(overworld);
             NeuroArenaConfig.setBotEnabled(true);
         }

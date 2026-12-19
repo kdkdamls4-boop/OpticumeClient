@@ -55,8 +55,10 @@ public class ViewModelEditorScreen extends Screen {
             updateBezierHandle(mouseX, mouseY);
         }
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
-        int accent2 = ThemeManager.getInstance().getCurrentTheme().getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0, 28, pair);
+        int accent = pair[0];
+        int accent2 = pair[1];
 
         float panelW = Math.min(278.0f, width * 0.48f);
         float panelH = Math.min(352.0f, height - 24.0f);

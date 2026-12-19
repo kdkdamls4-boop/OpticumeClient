@@ -1,5 +1,9 @@
 package dev.opticumeclient.client.render;
 
+import dev.opticumeclient.client.render.Theme;
+import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
+
 public class ColorUtils {
     // Legacy & Default Theme Palette Constants (preserved for backwards compatibility)
     public static final int PRIMARY = 0xFF7B61FF;
@@ -69,11 +73,21 @@ public class ColorUtils {
     }
 
     public static int getThemeColor(int indexOffset, float speed) {
-        return ThemeManager.getInstance().getAccentGradient(indexOffset, speed);
+        ThemeManager tm = ThemeManager.getInstance();
+        Theme cur = tm.getCurrentTheme();
+        if (cur != null && !cur.isShimmerEnabled(ThemeShimmerScope.WORLD_VISUALS)) {
+            return tm.getAccentColor(ThemeShimmerScope.WORLD_VISUALS, indexOffset);
+        }
+        return tm.getAccentGradient(indexOffset, speed);
     }
 
     public static int getAccentGradient(float offset) {
-        return ThemeManager.getInstance().getAccentGradient((int) (offset * 100.0f), 3.0f);
+        ThemeManager tm = ThemeManager.getInstance();
+        Theme cur = tm.getCurrentTheme();
+        if (cur != null && !cur.isShimmerEnabled(ThemeShimmerScope.WORLD_VISUALS)) {
+            return tm.getAccentColor(ThemeShimmerScope.WORLD_VISUALS, (int) (offset * 100.0f));
+        }
+        return tm.getAccentGradient((int) (offset * 100.0f), 3.0f);
     }
 
     public static int rainbow(int delay, float saturation, float brightness) {

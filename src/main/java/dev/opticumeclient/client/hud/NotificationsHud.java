@@ -8,6 +8,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.util.List;
+import dev.opticumeclient.client.gui.SystemTheme;
 
 /**
  * Draggable Toast Notifications HUD widget for module toggle alerts.
@@ -102,8 +103,9 @@ public class NotificationsHud extends Module {
 
                 int col = alert.enabled ? 0xFF22C55E : 0xFFEF4444;
                 int textAlpha = (int) (255 * anim);
-                int textColWhite = (textAlpha << 24) | 0x00FFFFFF;
-                int textColStatus = (textAlpha << 24) | (col & 0x00FFFFFF);
+                int textColMain = HudPanelRenderer.hudTextColor(anim);
+                int statusSafe = SystemTheme.isDark() ? col : SystemTheme.ensureContrastOn(col, SystemTheme.surface());
+                int textColStatus = (textAlpha << 24) | (statusSafe & 0x00FFFFFF);
 
                 HudPanelRenderer.drawSurface(context, "Notifications", cardX, curY, w, cardH, 5.5f, Math.round(220 * anim), Math.round(40 * anim));
                 Render2DHelper.drawActiveCardIndicator(context, cardX + 2.0f, curY + 2.0f, cardH - 4.0f, anim, col, col);
@@ -111,7 +113,7 @@ public class NotificationsHud extends Module {
                 String titleTxt = alert.customAlert ? alert.getTitle() : alert.getBody();
                 String subTxt = alert.customAlert ? alert.getBody() : (alert.enabled ? "Enabled [ON]" : "Disabled [OFF]");
                 Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(titleTxt, 0.76f, w - 16.0f),
-                        cardX + 9.0f, curY + 5.0f, textColWhite, 0.76f, true);
+                        cardX + 9.0f, curY + 5.0f, textColMain, 0.76f, SystemTheme.isDark());
                 Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(subTxt, 0.68f, w - 16.0f),
                         cardX + 9.0f, curY + 14.5f, textColStatus, 0.68f, false);
 

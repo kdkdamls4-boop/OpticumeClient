@@ -59,7 +59,7 @@ public class AutoBuyConfig {
     public String autoPayNick = "";
     public int autoPayIntervalSeconds = 30;
     public int parsePercent = 80;
-    public long defaultPriceIfMissing = 50_000_000L;
+    public long defaultPriceIfMissing = 0L;
     public boolean compactChat = true;
     public float delayPoint0 = 0.1F;
     public float delayPoint1 = 0.14F;

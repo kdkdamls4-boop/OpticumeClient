@@ -365,6 +365,7 @@ public final class GruRotationModel {
     }
 
     private int executeTrainingPass(List<NeuroDatasetRecorder.Sample> samples, int epochs, float lr) {
+        NeuroQuickEvaluator.clearLastReport();
         long startNs = System.nanoTime();
         WeightSnapshot snap;
         synchronized (this) {
@@ -535,6 +536,7 @@ public final class GruRotationModel {
         lastTrainedSamples = 0;
         lastTrainDurationMs = 0L;
         lastTrainError = "";
+        NeuroQuickEvaluator.clearLastReport();
         saveWeights();
     }
 

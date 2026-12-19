@@ -14,6 +14,8 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.ArrayList;
 import java.util.List;
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Draggable 2D Radar HUD widget showing nearby players and friends relative to facing yaw.
@@ -70,9 +72,10 @@ public class RadarHud extends Module {
     public void onRender2D(GuiGraphicsExtractor context, float tickDelta) {
         if (!isEnabled() || mc.player == null) return;
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int c2 = theme.getSecondaryColor();
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
 
         float size = 86.0f;
         dragWidget.syncExternalPosition(posX.getFloatValue(), posY.getFloatValue());
@@ -87,11 +90,12 @@ public class RadarHud extends Module {
         try {
             HudPanelRenderer.drawSurface(context, "2D Radar", x, y, size, size, 8.0f, 222, 42);
 
-            Render2DHelper.drawRoundedOutlineFloat(context, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, radius, 1.0f, 0x26FFFFFF);
-            Render2DHelper.drawRoundedOutlineFloat(context, cx - radius * 0.5f, cy - radius * 0.5f, radius, radius, radius * 0.5f, 1.0f, 0x1AFFFFFF);
+            int gridCol = SystemTheme.fade(SystemTheme.border(), 0.72f);
+            Render2DHelper.drawRoundedOutlineFloat(context, cx - radius, cy - radius, radius * 2.0f, radius * 2.0f, radius, 1.0f, gridCol);
+            Render2DHelper.drawRoundedOutlineFloat(context, cx - radius * 0.5f, cy - radius * 0.5f, radius, radius, radius * 0.5f, 1.0f, SystemTheme.fade(SystemTheme.border(), 0.48f));
 
-            Render2DHelper.drawRect(context, cx - radius, cy, radius * 2.0f, 1.0f, 0x20FFFFFF);
-            Render2DHelper.drawRect(context, cx, cy - radius, 1.0f, radius * 2.0f, 0x20FFFFFF);
+            Render2DHelper.drawRect(context, cx - radius, cy, radius * 2.0f, 1.0f, SystemTheme.fade(SystemTheme.border(), 0.55f));
+            Render2DHelper.drawRect(context, cx, cy - radius, 1.0f, radius * 2.0f, SystemTheme.fade(SystemTheme.border(), 0.55f));
 
             for (int step = 1; step <= 6; step++) {
                 float t = step / 6.0f;
@@ -128,8 +132,9 @@ public class RadarHud extends Module {
             }
 
             Render2DHelper.drawCircle(context, cx, cy, 3.0f, c1);
-            Render2DHelper.drawCircle(context, cx, cy, 1.5f, 0xFFFFFFFF);
-            Render2DHelper.drawScaledText(context, "N", cx - 2.0f, y + 3.0f, c2, 0.65f, true);
+            Render2DHelper.drawCircle(context, cx, cy, 1.5f, SystemTheme.contrastOn(c1));
+            int nCol = SystemTheme.isDark() ? c2 : SystemTheme.ensureContrastOn(c2, SystemTheme.surface());
+            Render2DHelper.drawScaledText(context, "N", cx - 2.0f, y + 3.0f, nCol, 0.65f, SystemTheme.isDark());
         } finally {
             HudPanelRenderer.endWidget();
         }

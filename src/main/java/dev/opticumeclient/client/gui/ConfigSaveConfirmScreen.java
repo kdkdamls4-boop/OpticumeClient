@@ -13,6 +13,8 @@ import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.util.ChatUtils;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -54,7 +56,7 @@ public final class ConfigSaveConfirmScreen extends Screen {
         SystemTheme.ensureLoaded();
         SystemTheme.update(delta);
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
+        int accent = ThemeManager.getInstance().getAccentColor(dev.opticumeclient.client.render.ThemeShimmerScope.GUI_ACCENTS, 0);
         boolean opticume = SystemTheme.isOpticumeStyle();
         boolean useGlass = opticume && AdaptiveVisualsController.getInstance().isLiquidGlassAllowed();
 
@@ -202,7 +204,14 @@ public final class ConfigSaveConfirmScreen extends Screen {
     @Override
     public void onClose() {
         if (minecraft != null && minecraft.gui != null) {
-            minecraft.gui.setScreen(parent);
+            if (minecraft.level == null) {
+                Screen target = (parent != null && !(parent instanceof AbstractContainerScreen<?>))
+                        ? parent
+                        : new TitleScreen();
+                minecraft.gui.setScreen(target);
+            } else {
+                minecraft.gui.setScreen(parent);
+            }
         }
     }
 

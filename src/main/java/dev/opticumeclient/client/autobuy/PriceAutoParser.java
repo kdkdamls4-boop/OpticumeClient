@@ -40,16 +40,19 @@ public class PriceAutoParser {
     }
 
     public synchronized void start() {
-        this.startMarketAnalysis(null, true);
+        this.startMarketAnalysis(null, false);
     }
 
     public synchronized void startMarketAnalysis(List<ItemEntry> explicitEntries, boolean allowDefaultFallback) {
+        boolean prevAutoBuy = (this.state != State.IDLE && this.wasAutoBuyEnabled) || AutoBuyConfig.cfg().enabled;
         if (this.state != State.IDLE) {
-            this.stop(true);
-            return;
+            this.stop(false);
         }
-        if (mc == null || mc.player == null || mc.player.connection == null) {
-            ChatUtils.sendClientMessage("§e[AutoBuy] Анализ рынка доступен только при подключении к серверу");
+        if (!canRunMarketAnalysis(mc)) {
+            if (prevAutoBuy && !AutoBuyConfig.cfg().enabled) {
+                AutoBuyConfig.cfg().enabled = true;
+            }
+            ChatUtils.sendClientMessage("§e[AutoBuy] Анализ рынка доступен только на сетевом сервере");
             return;
         }
 
@@ -61,6 +64,9 @@ public class PriceAutoParser {
             }
         }
         if (this.parseEntries.isEmpty()) {
+            if (prevAutoBuy && !AutoBuyConfig.cfg().enabled) {
+                AutoBuyConfig.cfg().enabled = true;
+            }
             ChatUtils.sendClientMessage("§e[AutoBuy] Нет включённых предметов для парсинга");
             return;
         }
@@ -72,7 +78,7 @@ public class PriceAutoParser {
         this.allowDefaultFallback = allowDefaultFallback;
         this.updatedCount = 0;
         this.notFoundCount = 0;
-        this.wasAutoBuyEnabled = AutoBuyConfig.cfg().enabled;
+        this.wasAutoBuyEnabled = prevAutoBuy;
         AutoBuyConfig.cfg().enabled = false;
         AutoBuyModule mod = AutoBuyModule.getInstance();
         if (mod != null && mod.isEnabled()) {

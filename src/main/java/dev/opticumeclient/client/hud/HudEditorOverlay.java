@@ -16,6 +16,7 @@ import net.minecraft.util.Mth;
 import org.joml.Matrix3x2fStack;
 
 import java.util.Locale;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Compact right-click popover overlay for editing individual HUD widgets in ChatScreen and ClickGUI HUD Editor mode.
@@ -190,9 +191,10 @@ public final class HudEditorOverlay {
         double lmy = toLocalY(mouseY);
 
         boolean opticume = SystemTheme.isOpticumeStyle();
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int accent = theme != null ? theme.getPrimaryColor() : 0xFF2DD4BF;
-        int secondary = theme != null ? theme.getSecondaryColor() : 0xFF0EA5E9;
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
+        int accent = pair[0];
+        int secondary = pair[1];
 
         Matrix3x2fStack pose = context.pose();
         pose.pushMatrix();
@@ -248,7 +250,7 @@ public final class HudEditorOverlay {
             Render2DHelper.drawRoundedOutlineFloat(context, toggleX, toggleY, toggleW, toggleH, 4.5f, 0.85f,
                     ColorUtils.withAlphaFactor(togOut, a));
             String togTxt = modEnabled ? "ON" : "OFF";
-            int togCol = modEnabled ? contrastText(accent) : SystemTheme.mutedFg();
+            int togCol = modEnabled ? SystemTheme.contrastOn(accent) : SystemTheme.mutedFg();
             Render2DHelper.drawScaledText(context, togTxt,
                     toggleX + (toggleW - Render2DHelper.getTextWidth(togTxt, 0.62f)) * 0.5f,
                     toggleY + 4.0f, ColorUtils.withAlphaFactor(togCol, a), 0.62f, false);
@@ -325,7 +327,7 @@ public final class HudEditorOverlay {
             Render2DHelper.drawScaledText(context, "Reset Pos",
                     ix + (iw - Render2DHelper.getTextWidth("Reset Pos", 0.70f)) * 0.5f,
                     resetY + 6.0f,
-                    SystemTheme.fade(hovReset ? 0xFFFFFFFF : SystemTheme.foreground(), a), 0.70f, false);
+                    SystemTheme.fade(hovReset ? SystemTheme.contrastOn(SystemTheme.DANGER) : SystemTheme.foreground(), a), 0.70f, false);
 
             // Optional Row 5 for Watermark: Center / Corner
             if ("Watermark".equals(w.getName())) {
@@ -459,17 +461,10 @@ public final class HudEditorOverlay {
         int outline = active ? accent : SystemTheme.border();
         Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0f, ColorUtils.withAlphaFactor(bg, a));
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.85f, ColorUtils.withAlphaFactor(outline, a));
-        int tc = active ? contrastText(accent) : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
+        int tc = active ? SystemTheme.contrastOn(accent) : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
         Render2DHelper.drawScaledText(context, label,
                 x + (w - Render2DHelper.getTextWidth(label, 0.64f)) * 0.5f,
                 y + 5.0f, ColorUtils.withAlphaFactor(tc, a), 0.64f, false);
-    }
-
-    private static int contrastText(int argb) {
-        float r = ((argb >>> 16) & 0xFF) / 255.0f;
-        float g = ((argb >>> 8) & 0xFF) / 255.0f;
-        float b = (argb & 0xFF) / 255.0f;
-        return (0.2126f * r + 0.7152f * g + 0.0722f * b) > 0.58f ? 0xFF0A0A0A : 0xFFFAFAFA;
     }
 
     private static boolean isInside(double mx, double my, float x, float y, float w, float h) {

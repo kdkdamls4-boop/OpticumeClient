@@ -76,7 +76,7 @@ public final class NeuroDatasetRecorder {
     private List<String> cachedDatasetNames = List.of();
     private List<DatasetInfo> cachedDatasetInfos = List.of();
     private long cachedDatasetScanMs = 0L;
-    private boolean datasetCacheDirty = true;
+    private volatile boolean datasetCacheDirty = true;
 
     private NeuroDatasetRecorder() {
     }
@@ -168,7 +168,7 @@ public final class NeuroDatasetRecorder {
         return datasetFile != null ? datasetFile.getName() : "dataset.csv";
     }
 
-    public synchronized void invalidateDatasetCache() {
+    public void invalidateDatasetCache() {
         datasetCacheDirty = true;
     }
 

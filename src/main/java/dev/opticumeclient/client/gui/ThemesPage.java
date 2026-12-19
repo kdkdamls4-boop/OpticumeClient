@@ -275,9 +275,12 @@ public final class ThemesPage {
         Render2DHelper.drawRoundedOutlineFloat(context, l.autoSwX, l.barY, l.autoSwW, l.barH, 4.5f, 0.85f,
                 ColorUtils.withAlphaFactor(autoSw ? accent : SystemTheme.border(), alpha));
         String asLbl = compact ? (autoSw ? "AS:ON" : "AS:OFF") : "Auto-Switch";
+        int asText = autoSw
+                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                : SystemTheme.mutedFg();
         Render2DHelper.drawScaledText(context, asLbl,
                 l.autoSwX + (l.autoSwW - Render2DHelper.getTextWidth(asLbl, ts - 0.03f)) * 0.5f, l.barY + 6.5f,
-                SystemTheme.fade(autoSw ? accent : SystemTheme.mutedFg(), alpha), ts - 0.03f, false);
+                SystemTheme.fade(asText, alpha), ts - 0.03f, false);
 
         // Auto status label if space available between Auto-Switch and System button
         float statusX = l.autoSwX + l.autoSwW + 6.0f;
@@ -623,9 +626,12 @@ public final class ThemesPage {
         Render2DHelper.drawRoundedOutlineFloat(context, sX, subRowY, singleW, subRowH, 4.0f, 0.8f,
                 ColorUtils.withAlphaFactor(single ? accent : SystemTheme.border(), alpha));
         String sLbl = "Single";
+        int sText = single
+                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                : SystemTheme.mutedFg();
         Render2DHelper.drawScaledText(context, sLbl,
                 sX + (singleW - Render2DHelper.getTextWidth(sLbl, 0.59f)) * 0.5f, subRowY + 5.0f,
-                SystemTheme.fade(single ? accent : SystemTheme.mutedFg(), alpha), 0.59f, false);
+                SystemTheme.fade(sText, alpha), 0.59f, false);
 
         // Bottom bars
         float barH = 19.0f;
@@ -717,8 +723,11 @@ public final class ThemesPage {
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.8f,
                 ColorUtils.withAlphaFactor(active ? accent : SystemTheme.border(), alpha));
         float tw = Render2DHelper.getTextWidth(label, 0.62f);
+        int txtCol = active
+                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                : SystemTheme.mutedFg();
         Render2DHelper.drawScaledText(context, label, x + (w - tw) * 0.5f, y + 5.0f,
-                SystemTheme.fade(active ? accent : SystemTheme.mutedFg(), alpha), 0.62f, false);
+                SystemTheme.fade(txtCol, alpha), 0.62f, false);
     }
 
     private void renderColorsTab(GuiGraphicsExtractor context, float dt, ThemeManager tm, Theme current,
@@ -779,8 +788,11 @@ public final class ThemesPage {
                                         : SystemTheme.fade(amHov ? SystemTheme.bg() : SystemTheme.elevated(), alpha));
                         Render2DHelper.drawRoundedOutlineFloat(context, autoX, ry + 3.0f, autoW, 12.0f, 3.0f, 0.7f,
                                 ColorUtils.withAlphaFactor(am ? accent : SystemTheme.border(), alpha));
+                        int amText = am
+                                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.elevated()))
+                                : SystemTheme.mutedFg();
                         Render2DHelper.drawScaledText(context, "Auto", autoX + 4.0f, ry + 5.5f,
-                                SystemTheme.fade(am ? accent : SystemTheme.mutedFg(), alpha), 0.56f, false);
+                                SystemTheme.fade(amText, alpha), 0.56f, false);
                     }
 
                     float swSize = 11.0f;

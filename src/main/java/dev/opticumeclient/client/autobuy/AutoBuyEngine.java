@@ -131,6 +131,9 @@ public class AutoBuyEngine {
     }
 
     private boolean checkAutoParseTimer(AutoBuyConfig cfg) {
+        if (!PriceAutoParser.canRunMarketAnalysis(mc)) {
+            return false;
+        }
         if (!cfg.autoParse || this.confirmProcessor.awaitingInventoryArrival
                 || this.confirmProcessor.awaitingConfirmationTicks > 0
                 || this.parser.isActive() || this.relist.isActive() || this.seller.isActive()) {

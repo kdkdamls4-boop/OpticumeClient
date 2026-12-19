@@ -147,10 +147,11 @@ public class ArrayListHud extends Module {
         if (!isEnabled() || mc.player == null) return;
 
         float screenW = mc.getWindow() != null ? mc.getWindow().getGuiScaledWidth() : 960.0f;
-        if (!dragWidget.isDragging() && posX.getFloatValue() > screenW - 30.0f) {
-            posX.setValue((double) Math.max(8.0f, screenW - dragWidget.getWidth() - 8.0f));
+        float displayX = posX.getFloatValue();
+        if (!dragWidget.isDragging() && displayX > screenW - 30.0f) {
+            displayX = Math.max(8.0f, screenW - dragWidget.getWidth() - 8.0f);
         }
-        dragWidget.syncExternalPosition(posX.getFloatValue(), posY.getFloatValue());
+        dragWidget.syncExternalPosition(displayX, posY.getFloatValue());
 
         float scale = LIST_SCALE;
         float x = dragWidget.getX();

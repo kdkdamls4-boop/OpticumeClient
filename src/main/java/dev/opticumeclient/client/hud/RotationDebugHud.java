@@ -14,6 +14,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Mth;
 
 import java.util.Locale;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 
 /**
  * Draggable Rotation 2.0 Telemetry Debug HUD displaying active owner &amp; style,
@@ -118,10 +119,9 @@ public class RotationDebugHud extends Module {
         float x = dragWidget.getX();
         float y = dragWidget.getY();
 
-        Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int c1 = theme.getPrimaryColor();
-        int labelCol = ColorUtils.rgba(148, 163, 184, 235);
-        int textCol = ColorUtils.rgba(238, 242, 250, 245);
+        int c1 = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.HUD_WIDGETS, 0);
+        int labelCol = HudPanelRenderer.hudMutedColor(0.92f);
+        int textCol = HudPanelRenderer.hudTextColor(0.96f);
         int gcdCol = !gcdFix ? 0xFFF87171 : (gcdErr <= Math.max(0.05f, mouseGcd * 0.65f) ? 0xFF4ADE80 : 0xFFFACC15);
         int moveFixCol = switch (moveFix) {
             case FREE -> 0xFF4ADE80;

@@ -126,7 +126,7 @@ public class StaffListHud extends Module {
             float curY = y + headerH + 2.5f;
             if (cachedStaffList.isEmpty()) {
                 Render2DHelper.drawCircle(context, x + 10.0f, curY + 6.0f, 2.2f, 0xFF4ADE80);
-                Render2DHelper.drawScaledText(context, "No staff detected", x + 16.0f, curY + 2.5f, theme.getMutedTextColor(), 0.72f, false);
+                Render2DHelper.drawScaledText(context, "No staff detected", x + 16.0f, curY + 2.5f, HudPanelRenderer.hudMutedColor(1.0f), 0.72f, false);
                 return;
             }
 

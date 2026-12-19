@@ -242,8 +242,12 @@ public class WatermarkHud extends Module {
         Render2DHelper.drawTextureFloat(context, TextureAssets.MINI_LOGO, curX, y + 4.5f, 13.0f, 13.0f, c1);
         curX += 16.0f;
 
+        int titleCol = ColorUtils.interpolateColor(brandCol, c2, 0.25f);
+        if (!SystemTheme.isDark()) {
+            titleCol = SystemTheme.ensureContrastOn(titleCol, SystemTheme.surface());
+        }
         Render2DHelper.drawScaledText(context, "OpticumeClient", curX, y + 6.5f,
-                ColorUtils.interpolateColor(brandCol, c2, 0.25f), 0.82f, SystemTheme.isDark());
+                titleCol, 0.82f, SystemTheme.isDark());
         curX += cachedTitleW + 6.0f;
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;

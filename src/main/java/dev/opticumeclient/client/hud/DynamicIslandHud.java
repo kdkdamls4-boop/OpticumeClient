@@ -21,6 +21,7 @@ import net.minecraft.util.Mth;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import dev.opticumeclient.client.gui.SystemTheme;
 
 /**
  * Symmetrically expanding Dynamic Island HUD pill with MSDF typography, equalizer bars,
@@ -299,7 +300,7 @@ public class DynamicIslandHud extends Module {
                 float trackW = Math.max(12.0f, curW - barInset * 2.0f);
                 float trackY = drawY + curH - 2.9f;
                 Render2DHelper.drawRoundedRectFloat(context, drawX + barInset, trackY, trackW, 1.4f, 0.7f,
-                        ColorUtils.rgba(255, 255, 255, Math.round(22 * idleAlpha)));
+                        SystemTheme.subtleTrack(idleAlpha));
                 if (pct > 0.01f) {
                     Render2DHelper.drawGradientRoundedRectFloat(context, drawX + barInset, trackY, trackW * pct, 1.4f, 0.7f,
                             ColorUtils.withAlpha(c1, Math.round(230 * idleAlpha)),
@@ -309,8 +310,8 @@ public class DynamicIslandHud extends Module {
                 }
             } else if (idleAlpha > 0.02f) {
                 float cx = drawX + 29.0f;
-                int mainCol = ColorUtils.withAlpha(0xFFEAEEF8, Math.round(245 * idleAlpha));
-                int mutedCol = ColorUtils.withAlpha(0xFF8B93A8, Math.round(230 * idleAlpha));
+                int mainCol = HudPanelRenderer.hudTextColor(0.96f * idleAlpha);
+                int mutedCol = HudPanelRenderer.hudMutedColor(0.90f * idleAlpha);
                 int divCol = ColorUtils.withAlpha(c1, Math.round(95 * idleAlpha));
 
                 HudPanelRenderer.drawHudText(context, mediumFont, timeStr, cx, centerY - compactTextSize * 0.5f, compactTextSize, mainCol);
@@ -367,7 +368,7 @@ public class DynamicIslandHud extends Module {
                 float trackW = Math.max(12.0f, curW - barInset * 2.0f);
                 float trackY = drawY + curH - 3.2f;
                 Render2DHelper.drawRoundedRectFloat(context, drawX + barInset, trackY, trackW, 1.6f, 0.8f,
-                        ColorUtils.rgba(255, 255, 255, Math.round(24 * alertAlpha)));
+                        SystemTheme.subtleTrack(alertAlpha));
                 if (agePct > 0.01f) {
                     Render2DHelper.drawGradientRoundedRectFloat(context, drawX + barInset, trackY, trackW * agePct, 1.6f, 0.8f,
                             ColorUtils.withAlpha(badgeCol, Math.round(235 * alertAlpha)),

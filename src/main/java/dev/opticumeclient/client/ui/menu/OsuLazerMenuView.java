@@ -288,9 +288,10 @@ final class OsuLazerMenuView {
         // Initial "Click the logo" hint
         float hintAlpha = (1.0f - exp) * alpha;
         if (hintAlpha > 0.03f) {
+            OpticumeButtonStyle.ButtonPalette pal = OpticumeButtonStyle.getCurrentButtonPalette(true, 0);
             OpticumeButtonStyle.drawUiCenteredText(context, "Click the logo",
                     logoDrawCx, logoDrawCy + logoDrawR + 14.0f * u, 6.0f * u,
-                    ColorUtils.rgba(235, 240, 250, Math.round(150.0f * hintAlpha)), true);
+                    ColorUtils.withAlpha(pal.textMuted(), Math.round(180.0f * hintAlpha)), pal.textShadow());
         }
 
         // Sleek osu! TopLevel Toolbar
