@@ -6,6 +6,7 @@ import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.render.ThemeShimmerScope;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
@@ -19,6 +20,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -79,6 +81,30 @@ public class BetterInventoryModule extends Module {
 
     public boolean isCustomUiActiveFor(AbstractContainerScreen<?> screen) {
         return isEnabled() && customUi.isEnabled() && isSupportedCustomScreen(screen);
+    }
+
+    public static Identifier resolveCustomEmptySlotIcon(Identifier vanillaSprite) {
+        if (vanillaSprite == null) return null;
+        return switch (vanillaSprite.getPath()) {
+            case "container/slot/helmet" -> TextureAssets.SLOT_HELMET_ICON;
+            case "container/slot/chestplate" -> TextureAssets.SLOT_CHESTPLATE_ICON;
+            case "container/slot/leggings" -> TextureAssets.SLOT_LEGGINGS_ICON;
+            case "container/slot/boots" -> TextureAssets.SLOT_BOOTS_ICON;
+            case "container/slot/shield" -> TextureAssets.SLOT_SHIELD_ICON;
+            default -> null;
+        };
+    }
+
+    public boolean renderCustomEmptySlotIcon(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
+                                             Identifier vanillaSprite, int x, int y) {
+        if (graphics == null || !isCustomUiActiveFor(screen)) return false;
+        Identifier icon = resolveCustomEmptySlotIcon(vanillaSprite);
+        if (icon == null) return false;
+        TextureAssets.ensureInitialized();
+        boolean dark = SystemTheme.isDark();
+        int tint = dark ? ColorUtils.rgba(255, 255, 255, 96) : ColorUtils.withAlpha(SystemTheme.mutedFg(), 150);
+        Render2DHelper.drawTextureFloat(graphics, icon, x + 2.0f, y + 2.0f, 12.0f, 12.0f, tint);
+        return true;
     }
 
     public static BetterInventoryModule getInstance() {

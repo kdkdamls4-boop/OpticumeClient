@@ -44,9 +44,6 @@ public abstract class AbstractButtonMixin {
             return;
         }
         AbstractButton self = (AbstractButton) (Object) this;
-        if (self instanceof SpriteIconButton) {
-            return;
-        }
         OpticumeButtonStyle.renderVanillaButton(
                 context,
                 self,

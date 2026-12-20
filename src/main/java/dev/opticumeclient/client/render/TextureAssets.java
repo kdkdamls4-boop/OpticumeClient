@@ -97,6 +97,15 @@ public final class TextureAssets {
     public static final Identifier COLOR_ALPHA_GRAD = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/color_alpha_grad");
     public static final Identifier HUD_HEART_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/hud_heart_icon");
     public static final Identifier HUD_HUNGER_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/hud_hunger_icon");
+    public static final Identifier SLOT_HELMET_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/slot_helmet_icon");
+    public static final Identifier SLOT_CHESTPLATE_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/slot_chestplate_icon");
+    public static final Identifier SLOT_LEGGINGS_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/slot_leggings_icon");
+    public static final Identifier SLOT_BOOTS_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/slot_boots_icon");
+    public static final Identifier SLOT_SHIELD_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/slot_shield_icon");
+    public static final Identifier UI_BOOK_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_book_icon");
+    public static final Identifier UI_BUG_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_bug_icon");
+    public static final Identifier UI_FEEDBACK_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_feedback_icon");
+    public static final Identifier UI_REPORT_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_report_icon");
 
     public static final int CORNER_ATLAS_W = 512;
     public static final int CORNER_ATLAS_H = 64;
@@ -300,8 +309,160 @@ public final class TextureAssets {
             mc.getTextureManager().register(HUD_HEART_ICON, new DynamicTexture(() -> "opticume_hud_heart_icon", heartImg));
             mc.getTextureManager().register(HUD_HUNGER_ICON, new DynamicTexture(() -> "opticume_hud_hunger_icon", hungerImg));
 
+            // 8. Generate 64x64 4x4-supersampled SDF icons for inventory empty slots, recipe book & pause menu
+            registerSdfIcon(mc, SLOT_HELMET_ICON, "opticume_slot_helmet_icon", TextureAssets::sdHelmet);
+            registerSdfIcon(mc, SLOT_CHESTPLATE_ICON, "opticume_slot_chestplate_icon", TextureAssets::sdChestplate);
+            registerSdfIcon(mc, SLOT_LEGGINGS_ICON, "opticume_slot_leggings_icon", TextureAssets::sdLeggings);
+            registerSdfIcon(mc, SLOT_BOOTS_ICON, "opticume_slot_boots_icon", TextureAssets::sdBoots);
+            registerSdfIcon(mc, SLOT_SHIELD_ICON, "opticume_slot_shield_icon", TextureAssets::sdShield);
+            registerSdfIcon(mc, UI_BOOK_ICON, "opticume_ui_book_icon", TextureAssets::sdBook);
+            registerSdfIcon(mc, UI_BUG_ICON, "opticume_ui_bug_icon", TextureAssets::sdBug);
+            registerSdfIcon(mc, UI_FEEDBACK_ICON, "opticume_ui_feedback_icon", TextureAssets::sdFeedback);
+            registerSdfIcon(mc, UI_REPORT_ICON, "opticume_ui_report_icon", TextureAssets::sdReport);
+
             initialized = true;
         } catch (Throwable ignored) {
         }
+    }
+
+    @FunctionalInterface
+    private interface SdfShape {
+        float dist(float x, float y);
+    }
+
+    private static void registerSdfIcon(Minecraft mc, Identifier id, String name, SdfShape shape) {
+        final int size = 64;
+        NativeImage img = new NativeImage(size, size, false);
+        for (int py = 0; py < size; py++) {
+            for (int px = 0; px < size; px++) {
+                float cov = 0.0f;
+                for (int sy = 0; sy < 4; sy++) {
+                    float ny = ((py + (sy + 0.5f) * 0.25f) / size) * 2.0f - 1.0f;
+                    for (int sx = 0; sx < 4; sx++) {
+                        float nx = ((px + (sx + 0.5f) * 0.25f) / size) * 2.0f - 1.0f;
+                        float sd = shape.dist(nx, ny);
+                        cov += Math.max(0.0f, Math.min(1.0f, -sd * 32.0f + 0.5f));
+                    }
+                }
+                int alpha = Math.max(0, Math.min(255, Math.round((cov / 16.0f) * 255.0f)));
+                img.setPixel(px, py, (alpha << 24) | 0x00FFFFFF);
+            }
+        }
+        mc.getTextureManager().register(id, new DynamicTexture(() -> name, img));
+    }
+
+    private static float sdCircle(float x, float y, float cx, float cy, float r) {
+        return (float) Math.hypot(x - cx, y - cy) - r;
+    }
+
+    private static float sdBox(float x, float y, float cx, float cy, float hw, float hh, float r) {
+        float qx = Math.abs(x - cx) - hw + r;
+        float qy = Math.abs(y - cy) - hh + r;
+        float ox = Math.max(qx, 0.0f);
+        float oy = Math.max(qy, 0.0f);
+        return (float) Math.hypot(ox, oy) + Math.min(Math.max(qx, qy), 0.0f) - r;
+    }
+
+    private static float sdSegment(float x, float y, float ax, float ay, float bx, float by, float r) {
+        float pax = x - ax, pay = y - ay;
+        float bax = bx - ax, bay = by - ay;
+        float denom = bax * bax + bay * bay;
+        float t = denom > 1e-6f ? Math.max(0.0f, Math.min(1.0f, (pax * bax + pay * bay) / denom)) : 0.0f;
+        return (float) Math.hypot(pax - bax * t, pay - bay * t) - r;
+    }
+
+    private static float sdHelmet(float x, float y) {
+        float dome = Math.max(sdCircle(x, y, 0.0f, -0.02f, 0.64f), y - 0.14f);
+        float rim = sdBox(x, y, 0.0f, 0.24f, 0.64f, 0.26f, 0.10f);
+        float base = Math.min(dome, rim);
+        float visor = sdBox(x, y, 0.0f, 0.16f, 0.38f, 0.15f, 0.05f);
+        float noseCut = sdBox(x, y, 0.0f, 0.42f, 0.24f, 0.18f, 0.04f);
+        float brow = sdBox(x, y, 0.0f, 0.02f, 0.10f, 0.16f, 0.04f);
+        float cut = Math.min(visor, noseCut);
+        return Math.min(Math.max(base, -cut), brow);
+    }
+
+    private static float sdChestplate(float x, float y) {
+        float torso = sdBox(x, y, 0.0f, 0.10f, 0.44f, 0.58f, 0.12f);
+        float shoulders = sdBox(x, y, 0.0f, -0.26f, 0.72f, 0.24f, 0.14f);
+        float sleeveCut = sdBox(Math.abs(x), y, 0.72f, 0.18f, 0.26f, 0.36f, 0.06f);
+        float base = Math.max(Math.min(torso, shoulders), -sleeveCut);
+        float collar = sdCircle(x, y, 0.0f, -0.56f, 0.26f);
+        return Math.max(base, -collar);
+    }
+
+    private static float sdLeggings(float x, float y) {
+        float waist = sdBox(x, y, 0.0f, -0.44f, 0.52f, 0.18f, 0.08f);
+        float legL = sdBox(x, y, -0.28f, 0.14f, 0.22f, 0.52f, 0.07f);
+        float legR = sdBox(x, y, 0.28f, 0.14f, 0.22f, 0.52f, 0.07f);
+        return Math.min(waist, Math.min(legL, legR));
+    }
+
+    private static float sdBoots(float x, float y) {
+        float ax = Math.abs(x);
+        float shaft = sdBox(ax, y, 0.34f, -0.02f, 0.19f, 0.42f, 0.07f);
+        float foot = sdBox(ax, y, 0.44f, 0.36f, 0.29f, 0.18f, 0.09f);
+        return Math.min(shaft, foot);
+    }
+
+    private static float sdShield(float x, float y) {
+        float ax = Math.abs(x);
+        float top = sdBox(x, y, 0.0f, -0.22f, 0.56f, 0.38f, 0.10f);
+        float taper = (ax * 0.92f + Math.max(y - 0.02f, 0.0f) * 0.72f) - 0.55f;
+        float bottom = Math.max(taper, -(y - 0.0f));
+        float outer = Math.min(top, Math.max(bottom, y - 0.72f));
+        outer = Math.max(outer, -(y + 0.64f));
+        // Subtle inner cutout ring so it reads clearly as a shield emblem
+        float innerTop = sdBox(x, y, 0.0f, -0.20f, 0.38f, 0.26f, 0.06f);
+        float innerBot = Math.max((ax * 0.92f + Math.max(y - 0.02f, 0.0f) * 0.72f) - 0.37f, -(y - 0.0f));
+        float inner = Math.min(innerTop, Math.max(innerBot, y - 0.52f));
+        inner = Math.max(inner, -(y + 0.46f));
+        float centerLine = sdBox(x, y, 0.0f, -0.02f, 0.06f, 0.46f, 0.03f);
+        return Math.min(Math.max(outer, -inner), centerLine);
+    }
+
+    private static float sdBook(float x, float y) {
+        float leftPage = sdBox(x, y, -0.35f, -0.04f, 0.30f, 0.44f, 0.07f);
+        float rightPage = sdBox(x, y, 0.35f, -0.04f, 0.30f, 0.44f, 0.07f);
+        float spine = sdBox(x, y, 0.0f, 0.06f, 0.06f, 0.36f, 0.03f);
+        float cover = sdBox(x, y, 0.0f, 0.40f, 0.70f, 0.10f, 0.05f);
+        float body = Math.min(Math.min(leftPage, rightPage), Math.min(spine, cover));
+        float lineL1 = sdBox(x, y, -0.35f, -0.18f, 0.16f, 0.035f, 0.02f);
+        float lineL2 = sdBox(x, y, -0.35f, 0.00f, 0.16f, 0.035f, 0.02f);
+        float lineR1 = sdBox(x, y, 0.35f, -0.18f, 0.16f, 0.035f, 0.02f);
+        float lineR2 = sdBox(x, y, 0.35f, 0.00f, 0.16f, 0.035f, 0.02f);
+        float lines = Math.min(Math.min(lineL1, lineL2), Math.min(lineR1, lineR2));
+        return Math.max(body, -lines);
+    }
+
+    private static float sdBug(float x, float y) {
+        float ax = Math.abs(x);
+        float body = (float) Math.hypot(x / 0.38f, (y - 0.14f) / 0.48f) * 0.38f - 0.38f;
+        float head = sdCircle(x, y, 0.0f, -0.38f, 0.21f);
+        float leg1 = sdSegment(ax, y, 0.26f, -0.06f, 0.68f, -0.24f, 0.055f);
+        float leg2 = sdSegment(ax, y, 0.32f, 0.16f, 0.74f, 0.16f, 0.055f);
+        float leg3 = sdSegment(ax, y, 0.26f, 0.38f, 0.68f, 0.56f, 0.055f);
+        float ant = sdSegment(ax, y, 0.10f, -0.52f, 0.32f, -0.76f, 0.048f);
+        float split = sdBox(x, y, 0.0f, 0.20f, 0.032f, 0.40f, 0.015f);
+        float legs = Math.min(Math.min(leg1, leg2), Math.min(leg3, ant));
+        return Math.min(Math.max(Math.min(body, head), -split), legs);
+    }
+
+    private static float sdFeedback(float x, float y) {
+        float bubble = sdBox(x, y, 0.0f, -0.10f, 0.68f, 0.50f, 0.20f);
+        float tail = sdSegment(x, y, -0.38f, 0.26f, -0.52f, 0.60f, 0.10f);
+        float base = Math.min(bubble, tail);
+        float line1 = sdBox(x, y, -0.02f, -0.22f, 0.36f, 0.055f, 0.03f);
+        float line2 = sdBox(x, y, -0.12f, 0.02f, 0.26f, 0.055f, 0.03f);
+        return Math.max(base, -Math.min(line1, line2));
+    }
+
+    private static float sdReport(float x, float y) {
+        // Rounded warning shield/triangle with crisp exclamation mark cutout
+        float ax = Math.abs(x);
+        float tri = Math.max(Math.max(ax * 0.88f + y * 0.52f - 0.36f, -(y + 0.68f)), y - 0.56f) - 0.10f;
+        float bar = sdBox(x, y, 0.0f, -0.06f, 0.085f, 0.24f, 0.045f);
+        float dot = sdCircle(x, y, 0.0f, 0.34f, 0.085f);
+        return Math.max(tri, -Math.min(bar, dot));
     }
 }

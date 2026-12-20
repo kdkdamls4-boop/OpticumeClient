@@ -1,5 +1,6 @@
 package dev.opticumeclient.mixin;
 
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.opticumeclient.client.autobuy.AutoBuyOverlay;
 import dev.opticumeclient.client.modules.other.AuctionHelperModule;
 import dev.opticumeclient.client.modules.other.LockSlotModule;
@@ -15,6 +16,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -24,6 +26,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
@@ -65,6 +68,22 @@ public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extend
                     !(self instanceof InventoryScreen));
             ci.cancel();
         }
+    }
+
+    @Redirect(
+            method = "extractSlot",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V"
+            )
+    )
+    private void opticume$replaceEmptySlotSprite(GuiGraphicsExtractor graphics, RenderPipeline pipeline,
+                                                 Identifier sprite, int x, int y, int width, int height) {
+        BetterInventoryModule inv = BetterInventoryModule.getInstance();
+        if (inv != null && inv.renderCustomEmptySlotIcon((AbstractContainerScreen<?>) (Object) this, graphics, sprite, x, y)) {
+            return;
+        }
+        graphics.blitSprite(pipeline, sprite, x, y, width, height);
     }
 
     @Inject(method = "extractContents", at = @At("HEAD"))

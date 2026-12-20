@@ -18,8 +18,11 @@ import dev.opticumeclient.client.modules.other.PacketLoggerModule;
 import dev.opticumeclient.client.modules.other.PingSpoofModule;
 import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
 import dev.opticumeclient.client.modules.visuals.NoFovModule;
+import dev.opticumeclient.client.render.TextureAssets;
+import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
 import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -282,6 +285,60 @@ public final class ModuleBugfixRegressionTest {
                         "InventoryScreenLabelsMixin.java exists");
             } catch (IOException e) {
                 throw new AssertionError("Failed to verify CustomUI mixin registration: " + e.getMessage(), e);
+            }
+        });
+
+        TestSupport.test("Smooth SDF icon resolvers cover slot, pause menu, and language sprites", () -> {
+            TestSupport.assertEquals(TextureAssets.SLOT_HELMET_ICON,
+                    BetterInventoryModule.resolveCustomEmptySlotIcon(Identifier.withDefaultNamespace("container/slot/helmet")),
+                    "helmet slot icon mapped");
+            TestSupport.assertEquals(TextureAssets.SLOT_CHESTPLATE_ICON,
+                    BetterInventoryModule.resolveCustomEmptySlotIcon(Identifier.withDefaultNamespace("container/slot/chestplate")),
+                    "chestplate slot icon mapped");
+            TestSupport.assertEquals(TextureAssets.SLOT_LEGGINGS_ICON,
+                    BetterInventoryModule.resolveCustomEmptySlotIcon(Identifier.withDefaultNamespace("container/slot/leggings")),
+                    "leggings slot icon mapped");
+            TestSupport.assertEquals(TextureAssets.SLOT_BOOTS_ICON,
+                    BetterInventoryModule.resolveCustomEmptySlotIcon(Identifier.withDefaultNamespace("container/slot/boots")),
+                    "boots slot icon mapped");
+            TestSupport.assertEquals(TextureAssets.SLOT_SHIELD_ICON,
+                    BetterInventoryModule.resolveCustomEmptySlotIcon(Identifier.withDefaultNamespace("container/slot/shield")),
+                    "shield slot icon mapped");
+            TestSupport.assertNull(
+                    BetterInventoryModule.resolveCustomEmptySlotIcon(Identifier.withDefaultNamespace("container/slot/unknown")),
+                    "unknown slot sprite returns null");
+
+            TestSupport.assertEquals(TextureAssets.UI_BUG_ICON,
+                    OpticumeButtonStyle.resolveCustomSpriteIcon(Identifier.withDefaultNamespace("pause_menu/bug")),
+                    "pause_menu/bug mapped");
+            TestSupport.assertEquals(TextureAssets.UI_FEEDBACK_ICON,
+                    OpticumeButtonStyle.resolveCustomSpriteIcon(Identifier.withDefaultNamespace("pause_menu/social_interactions")),
+                    "pause_menu/social_interactions mapped");
+            TestSupport.assertEquals(TextureAssets.ICON_FRIENDS,
+                    OpticumeButtonStyle.resolveCustomSpriteIcon(Identifier.withDefaultNamespace("friends/friends")),
+                    "friends/friends mapped");
+            TestSupport.assertEquals(TextureAssets.UI_REPORT_ICON,
+                    OpticumeButtonStyle.resolveCustomSpriteIcon(Identifier.withDefaultNamespace("pause_menu/player_reporting")),
+                    "pause_menu/player_reporting mapped");
+            TestSupport.assertEquals(TextureAssets.DESIRE_HUD_GLOBE,
+                    OpticumeButtonStyle.resolveCustomSpriteIcon(Identifier.withDefaultNamespace("icon/language")),
+                    "icon/language mapped");
+            TestSupport.assertNull(
+                    OpticumeButtonStyle.resolveCustomSpriteIcon(Identifier.withDefaultNamespace("icon/unknown")),
+                    "unknown sprite returns null");
+
+            try {
+                String mixinsJson = Files.readString(Path.of("src/main/resources/opticumeclient.mixins.json"));
+                TestSupport.assertTrue(mixinsJson.contains("\"ImageButtonMixin\""),
+                        "ImageButtonMixin registered in opticumeclient.mixins.json");
+                TestSupport.assertTrue(mixinsJson.contains("\"SpriteIconButtonMixin\""),
+                        "SpriteIconButtonMixin registered in opticumeclient.mixins.json");
+                TestSupport.assertTrue(Files.exists(Path.of("src/main/java/dev/opticumeclient/mixin/ImageButtonMixin.java")),
+                        "ImageButtonMixin.java exists");
+                TestSupport.assertTrue(Files.exists(Path.of("src/main/java/dev/opticumeclient/mixin/SpriteIconButtonMixin.java")),
+                        "SpriteIconButtonMixin.java exists");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to verify icon mixin registration: " + e.getMessage(), e);
             }
         });
     }

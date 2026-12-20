@@ -5,6 +5,7 @@ import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.render.ThemeShimmerScope;
@@ -14,6 +15,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import org.joml.Matrix3x2fStack;
@@ -110,6 +112,29 @@ public final class OpticumeButtonStyle {
 
     public static boolean shouldDrawTextShadow() {
         return resolveEffectiveDarkMode();
+    }
+
+    public static Identifier resolveCustomSpriteIcon(Identifier vanillaSprite) {
+        if (vanillaSprite == null) return null;
+        return switch (vanillaSprite.getPath()) {
+            case "pause_menu/bug" -> TextureAssets.UI_BUG_ICON;
+            case "pause_menu/social_interactions" -> TextureAssets.UI_FEEDBACK_ICON;
+            case "friends/friends" -> TextureAssets.ICON_FRIENDS;
+            case "pause_menu/player_reporting" -> TextureAssets.UI_REPORT_ICON;
+            case "icon/language" -> TextureAssets.DESIRE_HUD_GLOBE;
+            default -> null;
+        };
+    }
+
+    public static int resolveIconTint(boolean active, boolean hovered, float alpha) {
+        ButtonPalette p = computeButtonPalette(
+                SystemTheme.style(),
+                resolveEffectiveDarkMode(),
+                ThemeManager.getInstance().getCurrentTheme(),
+                active
+        );
+        int base = (hovered && active) ? p.textHover() : (active ? p.textIdle() : p.textMuted());
+        return ColorUtils.withAlphaFactor(base, alpha);
     }
 
     /**
