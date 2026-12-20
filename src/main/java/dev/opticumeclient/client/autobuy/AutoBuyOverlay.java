@@ -30,6 +30,8 @@ public final class AutoBuyOverlay {
     private static float maxHistoryScroll = 0.0F;
     private static boolean isDraggingSlider = false;
     private static boolean isDraggingDurabilitySlider = false;
+    private static float openAnim = 1.0F;
+    private static long lastRenderNs = 0L;
     public static volatile long suspiciousNotificationUntil = 0L;
 
     public static void showSuspiciousNotification() {
@@ -75,7 +77,33 @@ public final class AutoBuyOverlay {
         int sliderDurabilityY = sliderDiscountY + btnH + (int) BUTTON_GAP;
         int leftPanelH = Math.max(gh, sliderDurabilityY + btnH + 6 - leftPanelY);
 
-        drawVanillaBox(context, leftPanelX, leftPanelY, leftPanelW, leftPanelH);
+        long nowNs = System.nanoTime();
+        if (nowNs - lastRenderNs > 250_000_000L) {
+            openAnim = 0.0F;
+            lastRenderNs = nowNs;
+        } else if (openAnim < 1.0F) {
+            float dt = Math.max(0.0001F, Math.min(0.05F, (nowNs - lastRenderNs) * 1.0e-9F));
+            lastRenderNs = nowNs;
+            openAnim += (1.0F - openAnim) * (1.0F - (float) Math.exp(-16.0F * dt));
+            if (openAnim > 0.996F) openAnim = 1.0F;
+        } else {
+            lastRenderNs = nowNs;
+        }
+        boolean pushed = false;
+        if (openAnim < 0.996F) {
+            float inv = 1.0F - openAnim;
+            float ease = 1.0F - inv * inv * inv;
+            float zoom = 0.90F + 0.10F * ease;
+            float cx = gx + gw * 0.5F;
+            float cy = gy + gh * 0.5F;
+            context.pose().pushMatrix();
+            context.pose().translate(cx, cy);
+            context.pose().scale(zoom, zoom);
+            context.pose().translate(-cx, -cy);
+            pushed = true;
+        }
+        try {
+            drawVanillaBox(context, leftPanelX, leftPanelY, leftPanelW, leftPanelH);
         drawText(context, tr, "§fУправление", leftPanelX + 6, leftPanelY + 5, 0xFFFFFF);
         context.fill(leftPanelX + 2, leftPanelY + 16, leftPanelX + leftPanelW - 2, leftPanelY + 17, 0xFF373737);
 
@@ -131,6 +159,14 @@ public final class AutoBuyOverlay {
             int bannerY = Math.max(2, gy - bannerH - 4);
             drawVanillaBox(context, bannerX, bannerY, bannerW, bannerH);
             drawText(context, tr, warnText, bannerX + (bannerW - textW) / 2, bannerY + 5, 0xFF5555);
+        }
+        } finally {
+            if (pushed) {
+                try {
+                    context.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
         }
     }
 

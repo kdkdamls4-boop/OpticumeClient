@@ -229,7 +229,7 @@ public class ScaffoldModule extends Module {
         int accent = total <= 16 ? 0xFFFF5252 : ThemeManager.getInstance().getAccentColor(0);
 
         Render2DHelper.drawRoundedRect(context, px, py, pw, ph, 5.0f, 0xB811131A);
-        Render2DHelper.drawRoundedOutline(context, px, py, pw, ph, 5.0f, 1.0f, ColorUtils.withAlpha(accent, 180));
+        Render2DHelper.drawRoundedOutlineFloat(context, px, py, pw, ph, 5.0f, 1.0f, ColorUtils.withAlpha(accent, 180));
         Render2DHelper.drawScaledText(context, label, px + 8.0f, py + 4.0f,
                 total <= 16 ? 0xFFFF8A80 : 0xFFFFFFFF, 0.80f, false);
     }

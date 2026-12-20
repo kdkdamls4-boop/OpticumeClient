@@ -176,11 +176,11 @@ public class ItemEspModule extends Module {
         // Pass 1: All geometry & backgrounds (2D boxes and NameTag glass plates)
         for (RenderBox box : boxList) {
             Render2DHelper.drawGlow(context, box.x, box.y, box.w, box.h, 3.0f, ColorUtils.withAlpha(box.color, 80));
-            Render2DHelper.drawRoundedOutline(context, box.x, box.y, box.w, box.h, 1.5f, 1.2f, box.color);
+            Render2DHelper.drawRoundedOutlineFloat(context, box.x, box.y, box.w, box.h, 1.5f, 1.2f, box.color);
         }
         for (RenderTag tag : tagList) {
             Render2DHelper.drawLiquidGlass(context, tag.tx, tag.ty, tag.tagW, tag.tagH, 3.5f, 220, 32);
-            Render2DHelper.drawRoundedOutline(context, tag.tx, tag.ty, tag.tagW, tag.tagH, 3.5f, 1.0f, ColorUtils.withAlpha(tag.color, 120));
+            Render2DHelper.drawRoundedOutlineFloat(context, tag.tx, tag.ty, tag.tagW, tag.tagH, 3.5f, 1.0f, ColorUtils.withAlpha(tag.color, 120));
         }
 
         // Pass 2: All item icons & text labels

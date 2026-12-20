@@ -53,6 +53,7 @@ public class BetterInventoryModule extends Module {
     private WeakReference<AbstractContainerScreen<?>> lastScreenRef = null;
     private float openProgress = 1.0f;
     private long lastRenderNs = 0L;
+    private long lastAdvanceFrameNs = 0L;
     private boolean posePushed = false;
     private GuiGraphicsExtractor pushedGraphics = null;
 
@@ -116,6 +117,7 @@ public class BetterInventoryModule extends Module {
         lastScreenRef = null;
         openProgress = 1.0f;
         lastRenderNs = 0L;
+        lastAdvanceFrameNs = 0L;
         posePushed = false;
         pushedGraphics = null;
     }
@@ -138,35 +140,52 @@ public class BetterInventoryModule extends Module {
     }
 
     public static float advanceOpenProgress(float current, float speed, float dtSeconds) {
-        float clampedDt = Math.max(0.0f, Math.min(0.05f, dtSeconds));
-        return Math.min(1.0f, current + speed * clampedDt * 15.0f);
+        float clampedDt = Math.max(0.0001f, Math.min(0.05f, dtSeconds));
+        float decaySpeed = Math.max(6.0f, speed * 72.0f);
+        float next = current + (1.0f - current) * (1.0f - (float) Math.exp(-decaySpeed * clampedDt));
+        return next > 0.996f ? 1.0f : next;
+    }
+
+    public static float computeBetterTabZoom(float openAnim) {
+        float clamped = Math.max(0.0f, Math.min(1.0f, openAnim));
+        float inv = 1.0f - clamped;
+        float ease = 1.0f - inv * inv * inv;
+        return 0.90f + 0.10f * ease;
+    }
+
+    private void updateOpenAnim(AbstractContainerScreen<?> screen) {
+        AbstractContainerScreen<?> prev = lastScreenRef != null ? lastScreenRef.get() : null;
+        long nowNs = System.nanoTime();
+        if (screen != prev) {
+            lastScreenRef = screen != null ? new WeakReference<>(screen) : null;
+            lastRenderNs = nowNs;
+            lastAdvanceFrameNs = nowNs;
+            openProgress = openAnimation.isEnabled() ? 0.0f : 1.0f;
+        } else if (nowNs - lastAdvanceFrameNs > 1_000_000L) {
+            if (openAnimation.isEnabled() && openProgress < 1.0f) {
+                float dt = lastRenderNs > 0L ? (nowNs - lastRenderNs) * 1.0e-9f : 1.0f / 60.0f;
+                openProgress = advanceOpenProgress(openProgress, animSpeed.getFloatValue(), dt);
+            } else {
+                openProgress = 1.0f;
+            }
+            lastRenderNs = nowNs;
+            lastAdvanceFrameNs = nowNs;
+        }
     }
 
     public void onScreenRenderPre(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                   int leftPos, int topPos, int imageWidth, int imageHeight) {
         safePopIfSameFrame(graphics);
         if (!isEnabled() || graphics == null) return;
-        AbstractContainerScreen<?> prev = lastScreenRef != null ? lastScreenRef.get() : null;
-        long nowNs = System.nanoTime();
-        if (screen != prev) {
-            lastScreenRef = screen != null ? new WeakReference<>(screen) : null;
-            lastRenderNs = nowNs;
-            openProgress = openAnimation.isEnabled() ? 0.86f : 1.0f;
-        } else if (openAnimation.isEnabled() && openProgress < 1.0f) {
-            float dt = lastRenderNs > 0L ? (nowNs - lastRenderNs) * 1.0e-9f : 1.0f / 60.0f;
-            lastRenderNs = nowNs;
-            openProgress = advanceOpenProgress(openProgress, animSpeed.getFloatValue(), dt);
-        } else {
-            lastRenderNs = nowNs;
-            openProgress = 1.0f;
-        }
+        updateOpenAnim(screen);
 
-        if (openAnimation.isEnabled() && openProgress < 0.995f) {
+        if (openAnimation.isEnabled() && openProgress < 0.996f) {
+            float zoom = computeBetterTabZoom(openProgress);
             float cx = leftPos + imageWidth * 0.5f;
             float cy = topPos + imageHeight * 0.5f;
             graphics.pose().pushMatrix();
             graphics.pose().translate(cx, cy);
-            graphics.pose().scale(openProgress, openProgress);
+            graphics.pose().scale(zoom, zoom);
             graphics.pose().translate(-cx, -cy);
             posePushed = true;
             pushedGraphics = graphics;
@@ -186,6 +205,19 @@ public class BetterInventoryModule extends Module {
                                                 int leftPos, int topPos, int imageWidth, int imageHeight,
                                                 int mouseX, int mouseY) {
         if (screen == null || graphics == null || !isCustomUiActiveFor(screen)) return;
+        updateOpenAnim(screen);
+
+        boolean bgPosePushed = false;
+        if (openAnimation.isEnabled() && openProgress < 0.996f) {
+            float zoom = computeBetterTabZoom(openProgress);
+            float cx = leftPos + imageWidth * 0.5f;
+            float cy = topPos + imageHeight * 0.5f;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(cx, cy);
+            graphics.pose().scale(zoom, zoom);
+            graphics.pose().translate(-cx, -cy);
+            bgPosePushed = true;
+        }
 
         int[] pair = new int[2];
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
@@ -265,6 +297,12 @@ public class BetterInventoryModule extends Module {
             }
         } finally {
             HudPanelRenderer.endWidget();
+            if (bgPosePushed) {
+                try {
+                    graphics.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
         }
     }
 
@@ -301,10 +339,10 @@ public class BetterInventoryModule extends Module {
         if (!isEnabled() || graphics == null || screen == null || mc.player == null) return;
 
         int accent = ThemeManager.getInstance().getAccentColor(0);
-        if (slotHighlight.isEnabled() && hoveredSlot != null) {
+        if (slotHighlight.isEnabled() && hoveredSlot != null && !isCustomUiActiveFor(screen)) {
             float sx = leftPos + hoveredSlot.x;
             float sy = topPos + hoveredSlot.y;
-            Render2DHelper.drawRoundedOutline(graphics, sx - 0.5f, sy - 0.5f, 17.0f, 17.0f, 2.5f, 1.1f, ColorUtils.withAlpha(accent, 230));
+            Render2DHelper.drawRoundedOutlineFloat(graphics, sx - 0.5f, sy - 0.5f, 17.0f, 17.0f, 3.5f, 1.0f, ColorUtils.withAlpha(accent, 230));
         }
 
         if (!durabilityPercent.isEnabled() && !armorUpgradeHint.isEnabled()) {

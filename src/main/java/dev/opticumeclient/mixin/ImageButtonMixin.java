@@ -31,12 +31,26 @@ public abstract class ImageButtonMixin extends Button {
     @Inject(method = "extractContents", at = @At("HEAD"), cancellable = true)
     private void opticume$replaceRecipeBookButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         Identifier spriteId = this.sprites.get(this.isActive(), this.isHoveredOrFocused());
-        if (spriteId == null || !spriteId.getPath().startsWith("recipe_book/button")) {
+        if (spriteId == null) {
+            return;
+        }
+        String path = spriteId.getPath();
+        Identifier customIcon = null;
+        boolean forceForCustomUi = false;
+        if (path.startsWith("recipe_book/button")) {
+            customIcon = TextureAssets.UI_BOOK_ICON;
+            forceForCustomUi = true;
+        } else if (path.startsWith("social_interactions/mute_button") || path.startsWith("social_interactions/unmute_button")) {
+            customIcon = TextureAssets.UI_FEEDBACK_ICON;
+        } else if (path.startsWith("social_interactions/report_button")) {
+            customIcon = TextureAssets.UI_REPORT_ICON;
+        }
+        if (customIcon == null) {
             return;
         }
         BetterInventoryModule bi = BetterInventoryModule.getInstance();
         boolean customActive = OpticumeButtonStyle.isGlobalMcThemeEnabled()
-                || (bi != null && bi.isEnabled() && bi.isCustomUiEnabled());
+                || (forceForCustomUi && bi != null && bi.isEnabled() && bi.isCustomUiEnabled());
         if (!customActive) {
             return;
         }
@@ -56,7 +70,7 @@ public abstract class ImageButtonMixin extends Button {
         float ix = this.getX() + (this.getWidth() - iconS) * 0.5f;
         float iy = this.getY() + (this.getHeight() - iconS) * 0.5f;
         int tint = OpticumeButtonStyle.resolveIconTint(this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
-        Render2DHelper.drawTextureFloat(graphics, TextureAssets.UI_BOOK_ICON, ix, iy, iconS, iconS, tint);
+        Render2DHelper.drawTextureFloat(graphics, customIcon, ix, iy, iconS, iconS, tint);
         ci.cancel();
     }
 }

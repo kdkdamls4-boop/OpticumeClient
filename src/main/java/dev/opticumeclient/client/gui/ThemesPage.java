@@ -82,6 +82,8 @@ public final class ThemesPage {
 
     // Floating Glass popover state
     private boolean glassPopoverOpen = false;
+    private float glassPopoverAnim = 0.0f;
+    private long lastGlassPopoverNs = 0L;
     private float glassBtnX, glassBtnY, glassBtnW, glassBtnH;
     private float popX, popY;
     private int draggingGlassIdx = -1; // 0=Intensity, 1=Refraction, 2=Fresnel, 3=Blur
@@ -1128,55 +1130,90 @@ public final class ThemesPage {
 
     public void renderOverlay(GuiGraphicsExtractor context, float winX, float winY, float winW, float winH,
                               int mouseX, int mouseY, float alpha) {
-        if (!glassPopoverOpen || !SystemTheme.isOpticumeStyle() || alpha <= 0.01f) return;
+        long nowNs = System.nanoTime();
+        float dt = lastGlassPopoverNs > 0L ? Math.max(0.0001f, Math.min(0.05f, (nowNs - lastGlassPopoverNs) * 1.0e-9f)) : 0.016f;
+        lastGlassPopoverNs = nowNs;
+        float target = (glassPopoverOpen && SystemTheme.isOpticumeStyle()) ? 1.0f : 0.0f;
+        glassPopoverAnim += (target - glassPopoverAnim) * (1.0f - (float) Math.exp(-(target > glassPopoverAnim ? 16.0f : 14.0f) * dt));
+        if (target == 0.0f && glassPopoverAnim < 0.01f) {
+            glassPopoverAnim = 0.0f;
+            return;
+        }
+        if (target == 1.0f && glassPopoverAnim > 0.996f) glassPopoverAnim = 1.0f;
+        if (!SystemTheme.isOpticumeStyle() || alpha <= 0.01f) return;
+
+        float inv = 1.0f - glassPopoverAnim;
+        float ease = 1.0f - inv * inv * inv;
+        float effAlpha = alpha * ease;
+        float zoom = 0.90f + 0.10f * ease;
 
         this.popX = Mth.clamp(glassBtnX + glassBtnW - POPOVER_W, winX + 8.0f, winX + winW - POPOVER_W - 8.0f);
         this.popY = Mth.clamp(glassBtnY + glassBtnH + 5.0f, winY + 8.0f, winY + winH - POPOVER_H - 8.0f);
 
-        Render2DHelper.drawGlow(context, popX, popY + 2.0f, POPOVER_W, POPOVER_H, 8.0f,
-                SystemTheme.fade(0xFF000000, alpha * 0.45f));
-        Render2DHelper.drawRoundedRectFloat(context, popX, popY, POPOVER_W, POPOVER_H, 7.5f,
-                SystemTheme.fade(SystemTheme.bg(), alpha * 0.96f));
-        int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
-        Render2DHelper.drawRoundedOutlineFloat(context, popX, popY, POPOVER_W, POPOVER_H, 7.5f, 1.0f,
-                ColorUtils.withAlphaFactor(accent, alpha * 0.72f));
+        boolean pushed = false;
+        if (glassPopoverAnim < 0.996f) {
+            float cx = popX + POPOVER_W * 0.5f;
+            float cy = popY + POPOVER_H * 0.5f;
+            context.pose().pushMatrix();
+            context.pose().translate(cx, cy);
+            context.pose().scale(zoom, zoom);
+            context.pose().translate(-cx, -cy);
+            pushed = true;
+        }
 
-        float pad = 8.0f;
-        float px = popX + pad;
-        float pw = POPOVER_W - pad * 2.0f;
-        Render2DHelper.drawScaledText(context, "Liquid Glass Settings", px, popY + 7.0f,
-                SystemTheme.fade(SystemTheme.foreground(), alpha), 0.72f, false);
+        try {
+            Render2DHelper.drawGlow(context, popX, popY + 2.0f, POPOVER_W, POPOVER_H, 8.0f,
+                    SystemTheme.fade(0xFF000000, effAlpha * 0.45f));
+            Render2DHelper.drawRoundedRectFloat(context, popX, popY, POPOVER_W, POPOVER_H, 7.5f,
+                    SystemTheme.fade(SystemTheme.bg(), effAlpha * 0.96f));
+            int accent = ThemeManager.getInstance().getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
+            Render2DHelper.drawRoundedOutlineFloat(context, popX, popY, POPOVER_W, POPOVER_H, 7.5f, 1.0f,
+                    ColorUtils.withAlphaFactor(accent, effAlpha * 0.72f));
 
-        float presetY = popY + 20.0f;
-        float presetH = 16.0f;
-        float chipGap = 4.0f;
-        float chipW = (pw - chipGap * 2.0f) / 3.0f;
-        drawPresetChip(context, px, presetY, chipW, presetH, "Frosted",
-                isGlassPresetNear(1.10f, 0.012f, 0.28f, 1.15f), accent, mouseX, mouseY, alpha);
-        drawPresetChip(context, px + chipW + chipGap, presetY, chipW, presetH, "Crystal",
-                isGlassPresetNear(1.25f, 0.024f, 0.55f, 0.85f), accent, mouseX, mouseY, alpha);
-        drawPresetChip(context, px + (chipW + chipGap) * 2.0f, presetY, chipW, presetH, "Clear",
-                isGlassPresetNear(0.65f, 0.005f, 0.14f, 0.45f), accent, mouseX, mouseY, alpha);
+            float pad = 8.0f;
+            float px = popX + pad;
+            float pw = POPOVER_W - pad * 2.0f;
+            Render2DHelper.drawScaledText(context, "Liquid Glass Settings", px, popY + 7.0f,
+                    SystemTheme.fade(SystemTheme.foreground(), effAlpha), 0.72f, false);
 
-        float gridTop = presetY + presetH + 6.0f;
-        float colGap = 8.0f;
-        float cellW = (pw - colGap) * 0.5f;
-        float cellH = 19.0f;
-        float rowGap = 4.0f;
+            float presetY = popY + 20.0f;
+            float presetH = 16.0f;
+            float chipGap = 4.0f;
+            float chipW = (pw - chipGap * 2.0f) / 3.0f;
+            drawPresetChip(context, px, presetY, chipW, presetH, "Frosted",
+                    isGlassPresetNear(1.10f, 0.012f, 0.28f, 1.15f), accent, mouseX, mouseY, effAlpha);
+            drawPresetChip(context, px + chipW + chipGap, presetY, chipW, presetH, "Crystal",
+                    isGlassPresetNear(1.25f, 0.024f, 0.55f, 0.85f), accent, mouseX, mouseY, effAlpha);
+            drawPresetChip(context, px + (chipW + chipGap) * 2.0f, presetY, chipW, presetH, "Clear",
+                    isGlassPresetNear(0.65f, 0.005f, 0.14f, 0.45f), accent, mouseX, mouseY, effAlpha);
 
-        float gInt = SystemTheme.getGlassIntensity();
-        float gRef = SystemTheme.getGlassRefraction();
-        float gFre = SystemTheme.getGlassFresnel();
-        float gBlu = SystemTheme.getGlassBlur();
+            float gridTop = presetY + presetH + 6.0f;
+            float colGap = 8.0f;
+            float cellW = (pw - colGap) * 0.5f;
+            float cellH = 19.0f;
+            float rowGap = 4.0f;
 
-        drawGlassSlider(context, px, gridTop, cellW, cellH,
-                "Intensity", gInt, 0.0f, 1.5f, getGlassValueText(0, gInt), accent, mouseX, mouseY, alpha);
-        drawGlassSlider(context, px + cellW + colGap, gridTop, cellW, cellH,
-                "Refraction", gRef, 0.0f, 0.04f, getGlassValueText(1, gRef), accent, mouseX, mouseY, alpha);
-        drawGlassSlider(context, px, gridTop + cellH + rowGap, cellW, cellH,
-                "Fresnel", gFre, 0.0f, 1.0f, getGlassValueText(2, gFre), accent, mouseX, mouseY, alpha);
-        drawGlassSlider(context, px + cellW + colGap, gridTop + cellH + rowGap, cellW, cellH,
-                "Blur", gBlu, 0.0f, 1.5f, getGlassValueText(3, gBlu), accent, mouseX, mouseY, alpha);
+            float gInt = SystemTheme.getGlassIntensity();
+            float gRef = SystemTheme.getGlassRefraction();
+            float gFre = SystemTheme.getGlassFresnel();
+            float gBlu = SystemTheme.getGlassBlur();
+
+            drawGlassSlider(context, px, gridTop, cellW, cellH,
+                    "Intensity", gInt, 0.0f, 1.5f, getGlassValueText(0, gInt), accent, mouseX, mouseY, effAlpha);
+            drawGlassSlider(context, px + cellW + colGap, gridTop, cellW, cellH,
+                    "Refraction", gRef, 0.0f, 0.04f, getGlassValueText(1, gRef), accent, mouseX, mouseY, effAlpha);
+            drawGlassSlider(context, px, gridTop + cellH + rowGap, cellW, cellH,
+                    "Fresnel", gFre, 0.0f, 1.0f, getGlassValueText(2, gFre), accent, mouseX, mouseY, effAlpha);
+            drawGlassSlider(context, px + cellW + colGap, gridTop + cellH + rowGap, cellW, cellH,
+                    "Blur", gBlu, 0.0f, 1.5f, getGlassValueText(3, gBlu), accent, mouseX, mouseY, effAlpha);
+        } finally {
+            if (pushed) {
+                try {
+                    context.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+        }
     }
 
     public boolean mouseClickedOverlay(double mx, double my, int button, ClickGuiScreen host) {

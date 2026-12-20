@@ -6,6 +6,7 @@
   "client": [
     "AbstractButtonMixin",
     "AbstractClientPlayerMixin",
+    "AbstractSelectionListMixin",
     "AbstractSliderButtonMixin",
     "BlockEntityRenderDispatcherMixin",
     "BossHealthOverlayAccessor",
@@ -60,12 +61,15 @@
     "PlayerEntityMixin",
     "PlayerTabOverlayAccessor",
     "PlayerTabOverlayMixin",
+    "RecipeBookMixin",
+    "RecipeBookTabMixin",
     "RenderStatePoolMixin",
     "ScissorStackAccessor",
     "ScreenBackgroundMixin",
     "ScreenEffectRendererMixin",
     "ScreenGpsClickMixin",
     "SkyRendererMixin",
+    "SocialInteractionsScreenMixin",
     "SpriteIconButtonMixin",
     "WeatherEffectRendererMixin",
     "WindowMixin"

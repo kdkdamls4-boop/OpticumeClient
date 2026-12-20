@@ -2,6 +2,7 @@ package dev.opticumeclient.tests;
 
 import dev.opticumeclient.client.bots.BotSession;
 import dev.opticumeclient.client.combat.RotationManager;
+import dev.opticumeclient.client.hud.CustomHotbarHud;
 import dev.opticumeclient.client.hud.HudAlertBus;
 import dev.opticumeclient.client.hud.HudManager;
 import dev.opticumeclient.client.hud.WatermarkHud;
@@ -339,6 +340,42 @@ public final class ModuleBugfixRegressionTest {
                         "SpriteIconButtonMixin.java exists");
             } catch (IOException e) {
                 throw new AssertionError("Failed to verify icon mixin registration: " + e.getMessage(), e);
+            }
+        });
+
+        TestSupport.test("BetterTab zoom curve, Light-mode hotbar digits, float outlines, and new UI mixins", () -> {
+            TestSupport.assertNear(0.90f, BetterInventoryModule.computeBetterTabZoom(0.0f), 1e-4, "zoom starts at 0.90");
+            TestSupport.assertNear(1.00f, BetterInventoryModule.computeBetterTabZoom(1.0f), 1e-4, "zoom ends at 1.00");
+            TestSupport.assertTrue(BetterInventoryModule.computeBetterTabZoom(0.5f) > 0.97f, "cubic ease-out accelerates early");
+
+            int lightSel = CustomHotbarHud.resolveSlotDigitColor(false, true, true, true, 0xFF6366F1, 0xFFEC4899);
+            int lightUnsel = CustomHotbarHud.resolveSlotDigitColor(false, false, true, true, 0xFF6366F1, 0xFFEC4899);
+            int lightCorner = CustomHotbarHud.resolveSlotDigitColor(false, false, true, false, 0xFF6366F1, 0xFFEC4899);
+            int darkSel = CustomHotbarHud.resolveSlotDigitColor(true, true, true, true, 0xFF6366F1, 0xFFEC4899);
+            double lSel = (((lightSel >> 16) & 0xFF) * 0.2126 + ((lightSel >> 8) & 0xFF) * 0.7152 + (lightSel & 0xFF) * 0.0722) / 255.0;
+            double lUnsel = (((lightUnsel >> 16) & 0xFF) * 0.2126 + ((lightUnsel >> 8) & 0xFF) * 0.7152 + (lightUnsel & 0xFF) * 0.0722) / 255.0;
+            double lCorner = (((lightCorner >> 16) & 0xFF) * 0.2126 + ((lightCorner >> 8) & 0xFF) * 0.7152 + (lightCorner & 0xFF) * 0.0722) / 255.0;
+            double dSel = (((darkSel >> 16) & 0xFF) * 0.2126 + ((darkSel >> 8) & 0xFF) * 0.7152 + (darkSel & 0xFF) * 0.0722) / 255.0;
+            TestSupport.assertTrue(lSel < 0.35, "Light-mode selected digit uses dark ink");
+            TestSupport.assertTrue(lUnsel < 0.25, "Light-mode unselected digit uses dark ink");
+            TestSupport.assertTrue(lCorner < 0.25, "Light-mode corner digit uses dark ink");
+            TestSupport.assertTrue(dSel > 0.55, "Dark-mode selected digit stays bright");
+
+            try {
+                for (String rel : List.of(
+                        "src/main/java/dev/opticumeclient/client/modules/visuals/BetterInventoryModule.java",
+                        "src/main/java/dev/opticumeclient/client/modules/movement/ScaffoldModule.java",
+                        "src/main/java/dev/opticumeclient/client/modules/visuals/ItemEspModule.java")) {
+                    String src = Files.readString(Path.of(rel));
+                    TestSupport.assertFalse(src.contains("drawRoundedOutline("),
+                            rel + " must use drawRoundedOutlineFloat instead of pixelated drawRoundedOutline");
+                }
+                String mixinsJson = Files.readString(Path.of("src/main/resources/opticumeclient.mixins.json"));
+                for (String name : List.of("AbstractSelectionListMixin", "RecipeBookMixin", "RecipeBookTabMixin", "SocialInteractionsScreenMixin")) {
+                    TestSupport.assertTrue(mixinsJson.contains("\"" + name + "\""), name + " registered in opticumeclient.mixins.json");
+                }
+            } catch (IOException e) {
+                throw new AssertionError("Failed to verify UI mixin/outline invariants: " + e.getMessage(), e);
             }
         });
     }

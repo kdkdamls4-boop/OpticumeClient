@@ -1,5 +1,6 @@
 package dev.opticumeclient.client.hud;
 
+import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
@@ -220,6 +221,34 @@ public class CustomHotbarHud extends Module {
         }
     }
 
+    public static int resolveSlotDigitColor(boolean dark, boolean selected, boolean emptySlot,
+                                            boolean fullSlot, int c1, int c2) {
+        if (fullSlot) {
+            if (dark) {
+                if (selected) {
+                    return ColorUtils.withAlpha(
+                            ColorUtils.interpolateColor(0xFFFFFFFF, c2, 0.40f),
+                            emptySlot ? 190 : 120
+                    );
+                }
+                return emptySlot ? 0x76CBD5E1 : 0x42CBD5E1;
+            }
+            if (selected) {
+                return ColorUtils.withAlpha(
+                        ColorUtils.interpolateColor(0xFF141824, c2, 0.35f),
+                        emptySlot ? 225 : 155
+                );
+            }
+            return ColorUtils.rgba(24, 30, 46, emptySlot ? 165 : 105);
+        }
+        if (dark) {
+            return selected ? 0xE6F8FAFC : 0x88CBD5E1;
+        }
+        return selected
+                ? ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF0F172A, c1, 0.35f), 240)
+                : 0xC41E293B;
+    }
+
     private void renderHotbar(GuiGraphicsExtractor context, Player player,
                               float barX, float barY, float barW, float barH, int c1, int c2) {
         final float slotW = 20.0f;
@@ -238,6 +267,7 @@ public class CustomHotbarHud extends Module {
         boolean cornerDigits = slotNumbers.is("Corner");
         boolean fullSlotDigits = slotNumbers.is("Full Slot");
 
+        boolean dark = SystemTheme.isDark();
         if (fullSlotDigits) {
             for (int i = 0; i < 9; i++) {
                 ItemStack stack = player.getInventory().getItem(i);
@@ -247,15 +277,7 @@ public class CustomHotbarHud extends Module {
                 float slotCenterX = barX + 3.0f + i * slotW + 9.0f;
                 float dx = slotCenterX - textW * 0.5f;
                 float dy = barY + (barH - pxSize) * 0.5f - 0.5f;
-                int digitCol;
-                if (i == selected) {
-                    digitCol = ColorUtils.withAlpha(
-                            ColorUtils.interpolateColor(0xFFFFFFFF, c2, 0.40f),
-                            stack.isEmpty() ? 190 : 120
-                    );
-                } else {
-                    digitCol = stack.isEmpty() ? 0x76CBD5E1 : 0x42CBD5E1;
-                }
+                int digitCol = resolveSlotDigitColor(dark, i == selected, stack.isEmpty(), true, c1, c2);
                 HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_BOLD, digit, dx, dy, pxSize, digitCol);
             }
         }
@@ -269,7 +291,7 @@ public class CustomHotbarHud extends Module {
                 context.itemDecorations(mc.font, stack, ix, iy);
             }
             if (cornerDigits) {
-                int col = (i == selected) ? 0xE6F8FAFC : 0x88CBD5E1;
+                int col = resolveSlotDigitColor(dark, i == selected, stack.isEmpty(), false, c1, c2);
                 Render2DHelper.drawScaledText(context, String.valueOf(i + 1), ix + 1.0f, iy + 0.5f, col, 0.56f, false);
             }
         }
