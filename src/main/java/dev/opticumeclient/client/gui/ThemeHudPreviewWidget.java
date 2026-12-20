@@ -55,7 +55,7 @@ public final class ThemeHudPreviewWidget {
         }
     }
 
-    private boolean visible = true;
+    private boolean visible = false;
     private boolean expanded = true;
     private BackdropMode backdrop = BackdropMode.NIGHT;
     private PreviewFocus focus = PreviewFocus.ALL;
@@ -135,7 +135,7 @@ public final class ThemeHudPreviewWidget {
         boolean hdrHov = isInside(mouseX, mouseY, x, y, w, headerH);
         Render2DHelper.drawRoundedRectFloat(context, x + 5.5f, y + 6.5f, 6.0f, 6.0f, 3.0f,
                 ColorUtils.withAlphaFactor(accent, alpha));
-        String title = expanded ? "HUD Preview ▾" : "HUD Preview ▸";
+        String title = expanded ? "HUD Preview [-]" : "HUD Preview [+]";
         Render2DHelper.drawScaledText(context, title, x + 15.0f, y + 6.5f,
                 SystemTheme.fade(hdrHov ? SystemTheme.foreground() : SystemTheme.mutedFg(), alpha), 0.68f, false);
 

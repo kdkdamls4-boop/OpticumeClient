@@ -122,15 +122,15 @@ public final class ThemesPage {
     }
 
     public boolean isTyping() {
-        return typingName || editingHexKey != null;
+        return editorTab == 0 && (typingName || editingHexKey != null);
     }
 
     public boolean hasOpenOverlay() {
-        return glassPopoverOpen;
+        return glassPopoverOpen && SystemTheme.isOpticumeStyle();
     }
 
     public boolean hasVisibleOverlay() {
-        return glassPopoverOpen;
+        return glassPopoverOpen && SystemTheme.isOpticumeStyle();
     }
 
     static void computeStyleSegmentBounds(float sx, float sw, float[] out4) {
@@ -175,29 +175,34 @@ public final class ThemesPage {
         l.barY = iy + 2.0f;
         l.barH = TOP_BAR_H - 4.0f;
         boolean compact = iw < 440.0f;
+        boolean opticume = SystemTheme.isOpticumeStyle();
         float gap = compact ? 3.0f : 4.0f;
 
-        l.lightW = compact ? 38.0f : 46.0f;
-        l.darkW = compact ? 36.0f : 44.0f;
+        l.lightW = compact ? 34.0f : 40.0f;
+        l.darkW = compact ? 32.0f : 38.0f;
         l.autoSwW = compact ? 36.0f : 58.0f;
 
         l.lightX = ix + 4.0f;
-        l.darkX = l.lightX + l.lightW + gap;
-        l.autoSwX = l.darkX + l.darkW + gap;
+        l.darkX = l.lightX + l.lightW + 2.0f;
+        l.autoSwX = l.darkX + l.darkW + gap * 2.0f;
 
-        l.prevW = compact ? 42.0f : 56.0f;
-        l.glassW = compact ? 38.0f : 44.0f;
+        l.prevW = compact ? 42.0f : 50.0f;
+        l.glassW = opticume ? (compact ? 34.0f : 40.0f) : 0.0f;
         l.optW = compact ? 46.0f : 52.0f;
         l.sysW = compact ? 38.0f : 44.0f;
 
         float rx = ix + iw - 4.0f;
         rx -= l.prevW;
         l.prevX = rx;
-        rx -= gap + l.glassW;
-        l.glassX = rx;
-        rx -= gap + l.optW;
+        if (opticume) {
+            rx -= gap + l.glassW;
+            l.glassX = rx;
+        } else {
+            l.glassX = -1000.0f;
+        }
+        rx -= (opticume ? gap : gap * 2.0f) + l.optW;
         l.optX = rx;
-        rx -= gap + l.sysW;
+        rx -= 2.0f + l.sysW;
         l.sysX = rx;
 
         this.glassBtnX = l.glassX;
@@ -270,9 +275,9 @@ public final class ThemesPage {
         boolean compact = iw < 440.0f;
         float ts = compact ? 0.61f : 0.66f;
 
-        drawToneTab(context, l.lightX, l.barY, l.lightW, l.barH, "☀ Light",
+        drawToneTab(context, l.lightX, l.barY, l.lightW, l.barH, "Light",
                 selectedToneTab == Theme.ThemeTone.LIGHT, accent, ts, mouseX, mouseY, alpha);
-        drawToneTab(context, l.darkX, l.barY, l.darkW, l.barH, "☾ Dark",
+        drawToneTab(context, l.darkX, l.barY, l.darkW, l.barH, "Dark",
                 selectedToneTab == Theme.ThemeTone.DARK, accent, ts, mouseX, mouseY, alpha);
 
         boolean autoSw = tm.isAutoSwitchOnModeChange();
@@ -290,33 +295,27 @@ public final class ThemesPage {
                 l.autoSwX + (l.autoSwW - Render2DHelper.getTextWidth(asLbl, ts - 0.03f)) * 0.5f, l.barY + 6.5f,
                 SystemTheme.fade(asText, alpha), ts - 0.03f, false);
 
-        // Auto status label if space available between Auto-Switch and System button
-        float statusX = l.autoSwX + l.autoSwW + 6.0f;
-        float statusMaxW = l.sysX - statusX - 6.0f;
-        if (statusMaxW >= 46.0f) {
-            String autoName = tm.getAutoThemeName(selectedToneTab);
-            String txt = Render2DHelper.trimToWidth("Auto: " + autoName, 0.62f, statusMaxW);
-            Render2DHelper.drawScaledText(context, txt, statusX, l.barY + 6.5f,
-                    SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.62f, false);
-        }
-
         drawStyleSegment(context, l.sysX, l.barY, l.sysW, l.barH, "System", !opticume,
                 SystemTheme.primary(), ts, mouseX, mouseY, alpha);
         drawStyleSegment(context, l.optX, l.barY, l.optW, l.barH, "Opticume", opticume,
                 accent, ts, mouseX, mouseY, alpha);
 
-        boolean gHov = isInside(mouseX, mouseY, l.glassX, l.barY, l.glassW, l.barH);
-        boolean gAct = glassPopoverOpen && opticume;
-        int gBg = gAct ? ColorUtils.withAlpha(accent, 48) : (gHov ? SystemTheme.elevated() : SystemTheme.surface());
-        Render2DHelper.drawRoundedRectFloat(context, l.glassX, l.barY, l.glassW, l.barH, 4.5f,
-                ColorUtils.withAlphaFactor(gBg, alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, l.glassX, l.barY, l.glassW, l.barH, 4.5f, 0.85f,
-                ColorUtils.withAlphaFactor(gAct ? accent : SystemTheme.border(), alpha));
-        String gLbl = "Glass ▾";
-        Render2DHelper.drawScaledText(context, gLbl,
-                l.glassX + (l.glassW - Render2DHelper.getTextWidth(gLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
-                SystemTheme.fade(gAct ? accent : (opticume ? SystemTheme.foreground() : SystemTheme.mutedFg()), alpha),
-                ts - 0.02f, false);
+        if (!opticume) {
+            glassPopoverOpen = false;
+        } else {
+            boolean gHov = isInside(mouseX, mouseY, l.glassX, l.barY, l.glassW, l.barH);
+            boolean gAct = glassPopoverOpen;
+            int gBg = gAct ? ColorUtils.withAlpha(accent, 48) : (gHov ? SystemTheme.elevated() : SystemTheme.surface());
+            Render2DHelper.drawRoundedRectFloat(context, l.glassX, l.barY, l.glassW, l.barH, 4.5f,
+                    ColorUtils.withAlphaFactor(gBg, alpha));
+            Render2DHelper.drawRoundedOutlineFloat(context, l.glassX, l.barY, l.glassW, l.barH, 4.5f, 0.85f,
+                    ColorUtils.withAlphaFactor(gAct ? accent : SystemTheme.border(), alpha));
+            String gLbl = "Glass";
+            Render2DHelper.drawScaledText(context, gLbl,
+                    l.glassX + (l.glassW - Render2DHelper.getTextWidth(gLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
+                    SystemTheme.fade(gAct ? accent : SystemTheme.foreground(), alpha),
+                    ts - 0.02f, false);
+        }
 
         boolean pVis = hudPreview.isVisible();
         boolean pHov = isInside(mouseX, mouseY, l.prevX, l.barY, l.prevW, l.barH);
@@ -325,7 +324,7 @@ public final class ThemesPage {
                 ColorUtils.withAlphaFactor(pBg, alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, l.prevX, l.barY, l.prevW, l.barH, 4.5f, 0.85f,
                 ColorUtils.withAlphaFactor(pVis ? accent : SystemTheme.border(), alpha));
-        String pLbl = compact ? "Preview" : "HUD Preview";
+        String pLbl = "Preview";
         Render2DHelper.drawScaledText(context, pLbl,
                 l.prevX + (l.prevW - Render2DHelper.getTextWidth(pLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
                 SystemTheme.fade(pVis ? accent : SystemTheme.mutedFg(), alpha), ts - 0.02f, false);
@@ -585,7 +584,7 @@ public final class ThemesPage {
                     SystemTheme.fade(rhov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
             Render2DHelper.drawRoundedOutlineFloat(context, rx, ey + 7.5f, rstW, 14.0f, 3.5f, 0.75f,
                     SystemTheme.fade(rhov ? SystemTheme.WARNING : SystemTheme.border(), alpha));
-            Render2DHelper.drawCenteredText(context, "↺", rx + rstW * 0.5f, ey + 10.5f,
+            Render2DHelper.drawCenteredText(context, "R", rx + rstW * 0.5f, ey + 10.5f,
                     SystemTheme.fade(rhov ? SystemTheme.WARNING : SystemTheme.foreground(), alpha), false);
             rx -= 4.0f;
         }
@@ -626,7 +625,8 @@ public final class ThemesPage {
         drawEditorSubTab(context, ix + tabW + tabGap, subRowY, tabW, subRowH, "Shimmer", editorTab == 1, accent, mouseX, mouseY, alpha);
         drawEditorSubTab(context, ix + (tabW + tabGap) * 2.0f, subRowY, tabW, subRowH, "Font", editorTab == 2, accent, mouseX, mouseY, alpha);
 
-        // Bottom bars
+        // Bottom bars (shown only on Colors tab so Shimmer and Font get full height)
+        boolean showThemeBars = (editorTab == 0);
         float barH = 19.0f;
         float barY = ey + eh - pad - barH;
         float clipBarH = 18.0f;
@@ -635,7 +635,7 @@ public final class ThemesPage {
         float fieldW = iw - btnW - 5.0f;
 
         float listY = subRowY + subRowH + 5.0f;
-        float listBottom = clipBarY - 5.0f;
+        float listBottom = showThemeBars ? (clipBarY - 5.0f) : (ey + eh - pad);
         float listH = Math.max(16.0f, listBottom - listY);
 
         lastEditorX = ex;
@@ -646,9 +646,15 @@ public final class ThemesPage {
         if (editorTab == 0) {
             renderColorsTab(context, dt, tm, current, ix, listY, iw, listH, listBottom, mouseX, mouseY, alpha);
         } else if (editorTab == 1) {
+            typingName = false;
             renderShimmerTab(context, tm, current, ix, listY, iw, listH, mouseX, mouseY, alpha);
         } else {
+            typingName = false;
             renderFontTab(context, tm, ix, listY, iw, listH, listBottom, mouseX, mouseY, alpha);
+        }
+
+        if (!showThemeBars) {
+            return;
         }
 
         // Clipboard Copy / Paste Code row
@@ -1122,7 +1128,7 @@ public final class ThemesPage {
 
     public void renderOverlay(GuiGraphicsExtractor context, float winX, float winY, float winW, float winH,
                               int mouseX, int mouseY, float alpha) {
-        if (!glassPopoverOpen || alpha <= 0.01f) return;
+        if (!glassPopoverOpen || !SystemTheme.isOpticumeStyle() || alpha <= 0.01f) return;
 
         this.popX = Mth.clamp(glassBtnX + glassBtnW - POPOVER_W, winX + 8.0f, winX + winW - POPOVER_W - 8.0f);
         this.popY = Mth.clamp(glassBtnY + glassBtnH + 5.0f, winY + 8.0f, winY + winH - POPOVER_H - 8.0f);
@@ -1365,10 +1371,7 @@ public final class ThemesPage {
             host.showToast("Style: Opticume");
             return true;
         }
-        if (isInside(mx, my, l.glassX, l.barY, l.glassW, l.barH)) {
-            if (!SystemTheme.isOpticumeStyle()) {
-                SystemTheme.setStyle(ClickGuiStyle.OPTICUME);
-            }
+        if (SystemTheme.isOpticumeStyle() && l.glassW > 0.0f && isInside(mx, my, l.glassX, l.barY, l.glassW, l.barH)) {
             glassPopoverOpen = !glassPopoverOpen;
             host.playClick();
             return true;
@@ -1442,18 +1445,31 @@ public final class ThemesPage {
         }
         if (isInside(mx, my, eix + tabW + tabGap, subRowY, tabW, subRowH)) {
             commitOrCancelHex(true);
+            typingName = false;
             editorTab = 1;
             host.playClick();
             return true;
         }
         if (isInside(mx, my, eix + (tabW + tabGap) * 2.0f, subRowY, tabW, subRowH)) {
             commitOrCancelHex(true);
+            typingName = false;
             editorTab = 2;
             host.playClick();
             return true;
         }
 
-        // Bottom bars
+        float listY = subRowY + subRowH + 5.0f;
+        if (editorTab != 0) {
+            typingName = false;
+            float listBottom = ey + eh - ePad;
+            float listH = Math.max(16.0f, listBottom - listY);
+            if (editorTab == 1) {
+                return handleShimmerTabClick(mx, my, tm, current, eix, listY, eiw, listH, host);
+            }
+            return handleFontTabClick(mx, my, eix, listY, eiw, listBottom, host);
+        }
+
+        // Bottom bars (Colors tab only)
         float barH = 19.0f;
         float barY = ey + eh - ePad - barH;
         float clipBarH = 18.0f;
@@ -1504,16 +1520,8 @@ public final class ThemesPage {
             return true;
         }
 
-        float listY = subRowY + subRowH + 5.0f;
         float listBottom = clipBarY - 5.0f;
         float listH = Math.max(16.0f, listBottom - listY);
-
-        if (editorTab == 1) {
-            return handleShimmerTabClick(mx, my, tm, current, eix, listY, eiw, listH, host);
-        }
-        if (editorTab == 2) {
-            return handleFontTabClick(mx, my, eix, listY, eiw, listBottom, host);
-        }
 
         // Colors tab: active inline picker drag
         boolean single = current.isSingleColor();
@@ -1897,6 +1905,11 @@ public final class ThemesPage {
             return false;
         }
 
+        if (editorTab != 0) {
+            typingName = false;
+            return false;
+        }
+
         if (editingHexKey != null) {
             Minecraft mc = Minecraft.getInstance();
             if (ctrl && key == InputConstants.KEY_A) {
@@ -1981,6 +1994,10 @@ public final class ThemesPage {
             glassPopoverOpen = false;
             return true;
         }
+        if (editorTab != 0) {
+            typingName = false;
+            return false;
+        }
         if (editingHexKey != null) {
             if (key == InputConstants.KEY_BACKSPACE) {
                 if (hexSelectAll) {
@@ -2010,6 +2027,10 @@ public final class ThemesPage {
 
     public boolean charTyped(String ch) {
         if (ch == null || ch.isEmpty()) return false;
+        if (editorTab != 0) {
+            typingName = false;
+            return false;
+        }
         if (editingHexKey != null) {
             char chr = ch.charAt(0);
             if (chr == '#' || chr == 'x' || chr == 'X' || Character.digit(chr, 16) >= 0) {

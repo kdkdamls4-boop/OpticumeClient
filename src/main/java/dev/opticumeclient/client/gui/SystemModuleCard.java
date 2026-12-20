@@ -238,10 +238,11 @@ public final class SystemModuleCard {
                 int baseBorder = SystemTheme.border();
                 int activeOutline = module.isEnabled()
                         ? ColorUtils.interpolateColor(baseBorder, accent,
-                        Math.min(1.0f, 0.38f + 0.22f * cardHoverAnim + 0.20f * pressAnim))
+                        Math.min(1.0f, 0.34f + 0.20f * cardHoverAnim + 0.18f * pressAnim))
                         : ColorUtils.interpolateColor(baseBorder, SystemTheme.primary(),
                         Math.min(1.0f, cardHoverAnim * 0.28f + pressAnim * 0.42f));
-                Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, h, radius, 1.0f, SystemTheme.fade(activeOutline, alpha));
+                float borderAlpha = alpha * (0.68f + 0.32f * Math.min(1.0f, Math.max(toggleAnim, cardHoverAnim)));
+                Render2DHelper.drawRoundedOutlineFloat(context, x, y, width, h, radius, 0.9f, SystemTheme.fade(activeOutline, borderAlpha));
 
                 if (pressAnim > 0.02f) {
                     Render2DHelper.drawRoundedRectFloat(context, x + 8.0f, y + 0.8f, Math.max(0.0f, width - 16.0f), 0.8f, 0.4f,
@@ -253,8 +254,8 @@ public final class SystemModuleCard {
                 int borderAccent = pair[0];
                 int secondary = pair[1];
                 if (toggleAnim > 0.02f || cardHoverAnim > 0.02f || pressAnim > 0.02f) {
-                    int glowAlpha = Math.round((26.0f * toggleAnim + 16.0f * cardHoverAnim + 22.0f * pressAnim) * alpha);
-                    Render2DHelper.drawGlow(context, x, y, width, h, 5.5f + 1.5f * cardHoverAnim,
+                    int glowAlpha = Math.round((14.0f * toggleAnim + 10.0f * cardHoverAnim + 14.0f * pressAnim) * alpha);
+                    Render2DHelper.drawGlow(context, x, y, width, h, 5.0f + 1.2f * cardHoverAnim,
                             ColorUtils.withAlpha(borderAccent, glowAlpha));
                 }
 
@@ -265,16 +266,17 @@ public final class SystemModuleCard {
                 Render2DHelper.drawRoundedRectFloat(context, x, y, width, h, radius,
                         SystemTheme.fade(glassFill, alpha * 0.86f));
 
-                float borderMix = Math.min(1.0f, Math.max(toggleAnim * 0.72f, cardHoverAnim * 0.45f) + pressAnim * 0.35f);
+                float borderMix = Math.min(1.0f, Math.max(toggleAnim * 0.48f, cardHoverAnim * 0.36f) + pressAnim * 0.28f);
+                float borderAlpha = alpha * (0.68f + 0.32f * Math.min(1.0f, Math.max(toggleAnim, cardHoverAnim)));
                 int baseBorder = SystemTheme.border();
-                int colTL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, borderAccent, borderMix), alpha);
-                int colBL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, borderAccent, borderMix * 0.85f), alpha);
-                int colBR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix), alpha);
-                int colTR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix * 0.85f), alpha);
-                Render2DHelper.drawGradientRoundedOutlineFloat(context, x, y, width, h, radius, 1.0f, colTL, colBL, colBR, colTR);
+                int colTL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, borderAccent, borderMix), borderAlpha);
+                int colBL = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, borderAccent, borderMix * 0.85f), borderAlpha);
+                int colBR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix), borderAlpha);
+                int colTR = SystemTheme.fade(ColorUtils.interpolateColor(baseBorder, secondary, borderMix * 0.85f), borderAlpha);
+                Render2DHelper.drawGradientRoundedOutlineFloat(context, x, y, width, h, radius, 0.85f, colTL, colBL, colBR, colTR);
 
-                if (cardHoverAnim > 0.02f || toggleAnim > 0.02f || pressAnim > 0.02f) {
-                    int specAlpha = Math.round((14.0f * toggleAnim + 18.0f * cardHoverAnim + 28.0f * pressAnim) * alpha);
+                if (cardHoverAnim > 0.02f || pressAnim > 0.02f) {
+                    int specAlpha = Math.round((16.0f * cardHoverAnim + 24.0f * pressAnim) * alpha);
                     Render2DHelper.drawRoundedRectFloat(context, x + 10.0f, y + 0.9f, Math.max(0.0f, width - 20.0f),
                             0.9f, 0.45f, ColorUtils.withAlpha(0xFFFFFFFF, specAlpha));
                 }
@@ -408,13 +410,15 @@ public final class SystemModuleCard {
         float starSize = 10.5f;
         float starX = switchX - 5.0f - starSize;
         float starY = y + (HEADER_HEIGHT - starSize) * 0.5f;
-        float starAlpha = isFavorite ? 1.0f : (0.18f + 0.55f * hoverAnim);
-        int starColor = isFavorite
-                ? SystemTheme.fade(SystemTheme.FAVORITE_GOLD, alpha * starAlpha)
-                : SystemTheme.fade(SystemTheme.mutedFg(), alpha * starAlpha);
-        Render2DHelper.drawTextureFloat(context,
-                isFavorite ? TextureAssets.ICON_STAR_FILLED : TextureAssets.ICON_FAVORITES,
-                starX, starY, starSize, starSize, starColor);
+        float starAlpha = isFavorite ? 1.0f : (0.72f * hoverAnim);
+        if (isFavorite || hoverAnim > 0.02f) {
+            int starColor = isFavorite
+                    ? SystemTheme.fade(SystemTheme.FAVORITE_GOLD, alpha * starAlpha)
+                    : SystemTheme.fade(SystemTheme.mutedFg(), alpha * starAlpha);
+            Render2DHelper.drawTextureFloat(context,
+                    isFavorite ? TextureAssets.ICON_STAR_FILLED : TextureAssets.ICON_FAVORITES,
+                    starX, starY, starSize, starSize, starColor);
+        }
 
         float rightCursor = starX - 4.0f;
         boolean showBind = isBinding || module.getKeyBind() > 0 || hoverAnim > 0.15f;

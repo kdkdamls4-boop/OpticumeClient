@@ -116,7 +116,6 @@ public class ClickGuiScreen extends Screen {
             @Override
             public boolean isEntryActive(ClickGuiSidebar.SideEntry e) {
                 if (e.hudEditor()) return hudEditorMode;
-                if (e.searchBtn()) return searchModal.isOpen();
                 if (e.page() == NavPage.CATEGORY) return activePage == NavPage.CATEGORY && selectedCategory == e.category();
                 return activePage == e.page();
             }
@@ -125,8 +124,6 @@ public class ClickGuiScreen extends Screen {
             public void onEntrySelected(ClickGuiSidebar.SideEntry entry) {
                 if (entry.hudEditor()) {
                     hudEditorMode = true;
-                } else if (entry.searchBtn()) {
-                    searchModal.open();
                 } else if (entry.page() == NavPage.CATEGORY) {
                     activePage = NavPage.CATEGORY;
                     selectedCategory = entry.category();
@@ -223,16 +220,6 @@ public class ClickGuiScreen extends Screen {
             }
 
             @Override
-            public String getSizePresetLabel() {
-                return windowController.getSizePresetLabel();
-            }
-
-            @Override
-            public void cycleSizePreset() {
-                showToast("GUI Size: " + windowController.cycleSizePreset());
-            }
-
-            @Override
             public void startWindowDrag(double mx, double my) {
                 windowController.startDrag(mx, my);
             }
@@ -276,8 +263,13 @@ public class ClickGuiScreen extends Screen {
         return winY + ClickGuiTopBar.TOPBAR_H + 1.0f;
     }
 
-    private static float getContentH(float winH) {
-        return Math.max(40.0f, winH - ClickGuiTopBar.TOPBAR_H - 1.0f - KeyHintBar.BAR_HEIGHT - 1.0f);
+    private boolean shouldShowKeyHintBar() {
+        return bindingModule != null || activeBindingSetting != null || searchModal.isOpen();
+    }
+
+    private float getContentH(float winH) {
+        float hintReserve = shouldShowKeyHintBar() ? (KeyHintBar.BAR_HEIGHT + 1.0f) : 0.0f;
+        return Math.max(40.0f, winH - ClickGuiTopBar.TOPBAR_H - 1.0f - hintReserve);
     }
 
     private double toLocalMouseX(double screenX) {
@@ -425,10 +417,12 @@ public class ClickGuiScreen extends Screen {
                 context.disableScissor();
             }
 
-            Render2DHelper.drawRect(context, rightX, contentY + contentH, rightW, 1.0f,
-                    SystemTheme.fade(SystemTheme.border(), alpha * 0.85f));
-            boolean bindingActive = (bindingModule != null || activeBindingSetting != null);
-            KeyHintBar.render(context, rightX, hintBarY, rightW, bindingActive, searchModal.isOpen(), isModulePage(), alpha);
+            if (shouldShowKeyHintBar()) {
+                Render2DHelper.drawRect(context, rightX, contentY + contentH, rightW, 1.0f,
+                        SystemTheme.fade(SystemTheme.border(), alpha * 0.85f));
+                boolean bindingActive = (bindingModule != null || activeBindingSetting != null);
+                KeyHintBar.render(context, rightX, hintBarY, rightW, bindingActive, searchModal.isOpen(), isModulePage(), alpha);
+            }
 
             windowController.renderShellChrome(context, winX, winY, winW, winH, localMouseX, localMouseY, alpha, hoverTarget);
 
@@ -571,7 +565,7 @@ public class ClickGuiScreen extends Screen {
 
         float contentY = getContentY(winY);
         float contentH = getContentH(winH);
-        if (my > contentY + contentH) {
+        if (shouldShowKeyHintBar() && my > contentY + contentH) {
             // Clicked on KeyHintBar area: consume safely without clicking cards behind
             return true;
         }

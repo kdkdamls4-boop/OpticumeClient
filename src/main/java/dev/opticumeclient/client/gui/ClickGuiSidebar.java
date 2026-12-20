@@ -25,9 +25,13 @@ import java.util.List;
 final class ClickGuiSidebar {
     static final float SIDEBAR_EXPANDED_W = 136.0f;
     static final float SIDEBAR_COLLAPSED_W = 42.0f;
+    private static final float EXPANDED_ITEM_H = 17.0f;
+    private static final float EXPANDED_STEP = 18.5f;
+    private static final float SECTION_HEADER_H = 13.0f;
+    private static final float DOCK_DIVIDER_GAP = 3.5f;
 
     record SideEntry(String label, Identifier icon, ClickGuiScreen.NavPage page, Category category,
-                     boolean hudEditor, boolean searchBtn, boolean dividerAfter) {
+                     boolean hudEditor, String sectionHeader, boolean dockDividerBefore) {
     }
 
     interface Host {
@@ -48,7 +52,7 @@ final class ClickGuiSidebar {
     private final float[] dockScaleAnims;
     private final float[] rowHoverAnims;
     private final UiSpring activeIndicatorY = new UiSpring(0.0f, 420.0f, 0.86f);
-    private final UiSpring activeIndicatorH = new UiSpring(18.0f, 420.0f, 0.86f);
+    private final UiSpring activeIndicatorH = new UiSpring(EXPANDED_ITEM_H, 420.0f, 0.86f);
     private final UiSpring dockIndicatorY = new UiSpring(0.0f, 420.0f, 0.86f);
     private boolean indicatorInitialized = false;
     private boolean dockIndicatorInitialized = false;
@@ -64,8 +68,8 @@ final class ClickGuiSidebar {
         this.host = host;
         this.sidebarWidth = sidebarCollapsed ? SIDEBAR_COLLAPSED_W : SIDEBAR_EXPANDED_W;
 
-        sideEntries.add(new SideEntry("All Modules", TextureAssets.ICON_ALL, ClickGuiScreen.NavPage.ALL_MODULES, null, false, false, false));
-        sideEntries.add(new SideEntry("Favorites", TextureAssets.ICON_FAVORITES, ClickGuiScreen.NavPage.FAVORITES, null, false, false, true));
+        sideEntries.add(new SideEntry("All Modules", TextureAssets.ICON_ALL, ClickGuiScreen.NavPage.ALL_MODULES, null, false, null, false));
+        sideEntries.add(new SideEntry("Favorites", TextureAssets.ICON_FAVORITES, ClickGuiScreen.NavPage.FAVORITES, null, false, null, false));
 
         List<Category> cats = new ArrayList<>();
         for (Category c : Category.values()) {
@@ -74,18 +78,17 @@ final class ClickGuiSidebar {
         for (int i = 0; i < cats.size(); i++) {
             Category cat = cats.get(i);
             sideEntries.add(new SideEntry(cat.getDisplayName(), getCategoryIcon(cat), ClickGuiScreen.NavPage.CATEGORY, cat,
-                    false, false, i == cats.size() - 1));
+                    false, i == 0 ? "CATEGORIES" : null, i == 0));
         }
 
-        sideEntries.add(new SideEntry("Themes", TextureAssets.DESIRE_GUI_PALETTE, ClickGuiScreen.NavPage.THEMES, null, false, false, false));
-        sideEntries.add(new SideEntry("Events", TextureAssets.DESIRE_GUI_EVENTS, ClickGuiScreen.NavPage.EVENTS, null, false, false, false));
-        sideEntries.add(new SideEntry("AutoBuy", TextureAssets.DESIRE_GUI_AUTOBUY, ClickGuiScreen.NavPage.AUTOBUY, null, false, false, false));
-        sideEntries.add(new SideEntry("Neuro GRU", TextureAssets.DESIRE_HUD_BOLT, ClickGuiScreen.NavPage.NEURO, null, false, false, true));
-        sideEntries.add(new SideEntry("Configs", TextureAssets.ICON_CONFIGS, ClickGuiScreen.NavPage.CONFIGS, null, false, false, false));
-        sideEntries.add(new SideEntry("Friends", TextureAssets.ICON_FRIENDS, ClickGuiScreen.NavPage.FRIENDS, null, false, false, false));
-        sideEntries.add(new SideEntry("Scripts", TextureAssets.DESIRE_GUI_PENCIL, ClickGuiScreen.NavPage.SCRIPTS, null, false, false, false));
-        sideEntries.add(new SideEntry("HUD Editor", TextureAssets.ICON_HUD_EDITOR, null, null, true, false, true));
-        sideEntries.add(new SideEntry("Search (Ctrl+F)", TextureAssets.ICON_SEARCH, null, null, false, true, false));
+        sideEntries.add(new SideEntry("Themes", TextureAssets.DESIRE_GUI_PALETTE, ClickGuiScreen.NavPage.THEMES, null, false, "TOOLS", true));
+        sideEntries.add(new SideEntry("Events", TextureAssets.DESIRE_GUI_EVENTS, ClickGuiScreen.NavPage.EVENTS, null, false, null, false));
+        sideEntries.add(new SideEntry("AutoBuy", TextureAssets.DESIRE_GUI_AUTOBUY, ClickGuiScreen.NavPage.AUTOBUY, null, false, null, false));
+        sideEntries.add(new SideEntry("Neuro GRU", TextureAssets.DESIRE_HUD_BOLT, ClickGuiScreen.NavPage.NEURO, null, false, null, false));
+        sideEntries.add(new SideEntry("Configs", TextureAssets.ICON_CONFIGS, ClickGuiScreen.NavPage.CONFIGS, null, false, "SYSTEM", true));
+        sideEntries.add(new SideEntry("Friends", TextureAssets.ICON_FRIENDS, ClickGuiScreen.NavPage.FRIENDS, null, false, null, false));
+        sideEntries.add(new SideEntry("Scripts", TextureAssets.DESIRE_GUI_PENCIL, ClickGuiScreen.NavPage.SCRIPTS, null, false, null, false));
+        sideEntries.add(new SideEntry("HUD Editor", TextureAssets.ICON_HUD_EDITOR, null, null, true, null, false));
 
         dockScaleAnims = new float[sideEntries.size()];
         rowHoverAnims = new float[sideEntries.size()];
@@ -175,18 +178,18 @@ final class ClickGuiSidebar {
 
             if (opticume) {
                 Render2DHelper.drawGlow(context, navX, navY + 2.0f, navW, navH, 6.0f,
-                        SystemTheme.fade(0xFF000000, alpha * 0.32f));
+                        SystemTheme.fade(0xFF000000, alpha * 0.22f));
             }
             Render2DHelper.drawRoundedRectFloat(context, navX, navY, navW, navH, navRadius,
                     SystemTheme.fade(SystemTheme.bg(), alpha * (opticume ? Mth.lerp(expandRatio, 0.84f, 0.72f) : Mth.lerp(expandRatio, 0.95f, 0.92f))));
             if (opticume) {
                 int borderBase = SystemTheme.border();
-                int cTL = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, accent, 0.30f), alpha * 0.92f);
-                int cBR = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, secondary, 0.30f), alpha * 0.92f);
-                Render2DHelper.drawGradientRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.9f, cTL, cTL, cBR, cBR);
+                int cTL = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, accent, 0.24f), alpha * 0.78f);
+                int cBR = SystemTheme.fade(ColorUtils.interpolateColor(borderBase, secondary, 0.24f), alpha * 0.78f);
+                Render2DHelper.drawGradientRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.85f, cTL, cTL, cBR, cBR);
             } else {
-                Render2DHelper.drawRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.9f,
-                        SystemTheme.fade(SystemTheme.border(), alpha * 0.95f));
+                Render2DHelper.drawRoundedOutlineFloat(context, navX, navY, navW, navH, navRadius, 0.85f,
+                        SystemTheme.fade(SystemTheme.border(), alpha * 0.78f));
             }
 
             float dockAlpha = alpha * Mth.clamp(1.0f - expandRatio * 1.8f, 0.0f, 1.0f);
@@ -236,8 +239,8 @@ final class ClickGuiSidebar {
 
         context.enableScissor(Math.round(navX + 1.0f), Math.round(listTop), Math.round(navX + navW - 1.0f), Math.round(listBot));
         try {
-            float itemH = 18.0f;
-            float step = 19.5f;
+            float itemH = EXPANDED_ITEM_H;
+            float step = EXPANDED_STEP;
             float ix = navX + 4.0f;
             float iw = Math.max(12.0f, navW - 8.0f);
             float slideX = (1.0f - expandRatio) * -8.0f;
@@ -248,6 +251,9 @@ final class ClickGuiSidebar {
             float relY = 0.0f;
             for (int i = 0; i < sideEntries.size(); i++) {
                 SideEntry entry = sideEntries.get(i);
+                if (entry.sectionHeader() != null) {
+                    relY += SECTION_HEADER_H;
+                }
                 float curY = listTop + relY - sidebarScroll;
                 boolean active = host.isEntryActive(entry);
                 if (active && !foundActive) {
@@ -259,9 +265,6 @@ final class ClickGuiSidebar {
                         && mouseY >= listTop && mouseY <= listBot;
                 rowHoverAnims[i] += ((hov ? 1.0f : 0.0f) - rowHoverAnims[i]) * hoverRate;
                 relY += step;
-                if (entry.dividerAfter()) {
-                    relY += 6.5f;
-                }
             }
 
             if (foundActive) {
@@ -299,6 +302,11 @@ final class ClickGuiSidebar {
             int activeTextCol = opticume ? accent : SystemTheme.primary();
             for (int i = 0; i < sideEntries.size(); i++) {
                 SideEntry entry = sideEntries.get(i);
+                if (entry.sectionHeader() != null) {
+                    Render2DHelper.drawScaledText(context, entry.sectionHeader(), ix + 5.5f + slideX, curY + 4.0f,
+                            SystemTheme.fade(SystemTheme.mutedFg(), alpha * 0.72f), 0.56f, false);
+                    curY += SECTION_HEADER_H;
+                }
                 boolean active = host.isEntryActive(entry);
                 float hAnim = rowHoverAnims[i];
 
@@ -312,18 +320,12 @@ final class ClickGuiSidebar {
                 float iconOffset = active ? 7.0f : (5.5f + hAnim * 1.2f);
                 float textOffset = active ? 21.5f : (20.0f + hAnim * 1.2f);
 
-                Render2DHelper.drawTextureFloat(context, entry.icon(), ix + iconOffset + slideX, curY + 4.0f, 10.0f, 10.0f,
+                Render2DHelper.drawTextureFloat(context, entry.icon(), ix + iconOffset + slideX, curY + 3.5f, 10.0f, 10.0f,
                         ColorUtils.withAlphaFactor(col, alpha));
-                Render2DHelper.drawScaledText(context, entry.label(), ix + textOffset + slideX, curY + 5.5f,
+                Render2DHelper.drawScaledText(context, entry.label(), ix + textOffset + slideX, curY + 5.0f,
                         ColorUtils.withAlphaFactor(col, alpha), 0.78f, false);
 
                 curY += step;
-                if (entry.dividerAfter()) {
-                    curY += 2.0f;
-                    Render2DHelper.drawRect(context, navX + 6.0f, curY, navW - 12.0f, 1.0f,
-                            SystemTheme.fade(SystemTheme.border(), alpha * 0.65f));
-                    curY += 4.5f;
-                }
             }
         } finally {
             context.disableScissor();
@@ -351,15 +353,15 @@ final class ClickGuiSidebar {
             boolean foundActive = false;
             float activeDockCyRel = 0.0f;
             for (SideEntry entry : sideEntries) {
+                if (entry.dockDividerBefore()) {
+                    relY += DOCK_DIVIDER_GAP;
+                }
                 if (host.isEntryActive(entry)) {
                     foundActive = true;
                     activeDockCyRel = relY + slotStep * 0.5f;
                     break;
                 }
                 relY += slotStep;
-                if (entry.dividerAfter()) {
-                    relY += 3.5f;
-                }
             }
 
             if (foundActive) {
@@ -386,6 +388,11 @@ final class ClickGuiSidebar {
             Matrix3x2fStack pose = context.pose();
             for (int i = 0; i < sideEntries.size(); i++) {
                 SideEntry entry = sideEntries.get(i);
+                if (entry.dockDividerBefore()) {
+                    Render2DHelper.drawRect(context, dockX + 6.0f, curY + 1.5f, dockW - 12.0f, 1.0f,
+                            SystemTheme.fade(SystemTheme.border(), alpha * 0.55f));
+                    curY += DOCK_DIVIDER_GAP;
+                }
                 boolean active = host.isEntryActive(entry);
                 float cy = curY + slotStep * 0.5f;
 
@@ -431,11 +438,6 @@ final class ClickGuiSidebar {
                 pose.popMatrix();
 
                 curY += slotStep;
-                if (entry.dividerAfter()) {
-                    curY += 3.5f;
-                    Render2DHelper.drawRect(context, dockX + 6.0f, curY - 2.0f, dockW - 12.0f, 1.0f,
-                            SystemTheme.fade(SystemTheme.border(), alpha * 0.55f));
-                }
             }
         } finally {
             context.disableScissor();
@@ -461,22 +463,26 @@ final class ClickGuiSidebar {
             float navBot = sy + sh - 7.0f - (25.0f + 7.0f);
             listTop = navY + 5.0f;
             listBot = navBot - 5.0f;
-            step = 19.5f;
+            step = EXPANDED_STEP;
             curY = listTop - sidebarScroll;
         }
 
         if (my < listTop || my > listBot) return false;
 
         for (SideEntry entry : sideEntries) {
-            float itemH = dockMode ? step : 18.0f;
+            if (dockMode) {
+                if (entry.dockDividerBefore()) {
+                    curY += DOCK_DIVIDER_GAP;
+                }
+            } else if (entry.sectionHeader() != null) {
+                curY += SECTION_HEADER_H;
+            }
+            float itemH = dockMode ? step : EXPANDED_ITEM_H;
             if (my >= curY && my <= curY + itemH) {
                 host.onEntrySelected(entry);
                 return true;
             }
             curY += step;
-            if (entry.dividerAfter()) {
-                curY += dockMode ? 3.5f : 6.5f;
-            }
         }
         return false;
     }
@@ -488,8 +494,8 @@ final class ClickGuiSidebar {
     private float computeExpandedSidebarHeight() {
         float h = 0.0f;
         for (SideEntry e : sideEntries) {
-            h += 19.5f;
-            if (e.dividerAfter()) h += 6.5f;
+            if (e.sectionHeader() != null) h += SECTION_HEADER_H;
+            h += EXPANDED_STEP;
         }
         return h;
     }
@@ -497,18 +503,18 @@ final class ClickGuiSidebar {
     private float computeDockStep(float availH) {
         int dividers = 0;
         for (SideEntry e : sideEntries) {
-            if (e.dividerAfter()) dividers++;
+            if (e.dockDividerBefore()) dividers++;
         }
-        float rawStep = (availH - dividers * 3.5f) / Math.max(1, sideEntries.size());
+        float rawStep = (availH - dividers * DOCK_DIVIDER_GAP) / Math.max(1, sideEntries.size());
         return Mth.clamp(rawStep, 16.5f, 22.0f);
     }
 
     private float computeDockContentHeight() {
         int dividers = 0;
         for (SideEntry e : sideEntries) {
-            if (e.dividerAfter()) dividers++;
+            if (e.dockDividerBefore()) dividers++;
         }
-        return sideEntries.size() * 17.5f + dividers * 3.5f;
+        return sideEntries.size() * 17.5f + dividers * DOCK_DIVIDER_GAP;
     }
 
     private static Identifier getCategoryIcon(Category cat) {

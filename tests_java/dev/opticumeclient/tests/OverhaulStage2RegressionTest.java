@@ -3,6 +3,7 @@ package dev.opticumeclient.tests;
 import dev.opticumeclient.client.config.ConfigSerializer;
 import dev.opticumeclient.client.gui.ClickGuiStyle;
 import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.gui.ThemeHudPreviewWidget;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.modules.optimization.EntityCullingModule;
 import dev.opticumeclient.client.modules.optimization.MemoryCleanerModule;
@@ -183,6 +184,23 @@ public final class OverhaulStage2RegressionTest {
                         TestSupport.assertTrue(ps >= 3.0, t.getName() + " cross-tone dark primary/surface >= 3.0 (got " + ps + ")");
                     }
                 }
+            }
+        });
+        TestSupport.test("ClickGUI simplification invariants (collapsed preview, no dup Search, tab guard, contextual KeyHintBar)", () -> {
+            TestSupport.assertFalse(new ThemeHudPreviewWidget().isVisible(),
+                    "ThemeHudPreviewWidget should default to hidden");
+            try {
+                String sidebar = Files.readString(Path.of("src/main/java/dev/opticumeclient/client/gui/ClickGuiSidebar.java"));
+                String themes = Files.readString(Path.of("src/main/java/dev/opticumeclient/client/gui/ThemesPage.java"));
+                String screen = Files.readString(Path.of("src/main/java/dev/opticumeclient/client/gui/ClickGuiScreen.java"));
+                TestSupport.assertFalse(sidebar.contains("\"Search (Ctrl+F)\""),
+                        "ClickGuiSidebar must not duplicate Search (Ctrl+F)");
+                TestSupport.assertTrue(themes.contains("return editorTab == 0 && (typingName || editingHexKey != null);"),
+                        "ThemesPage.isTyping() must guard editorTab == 0");
+                TestSupport.assertTrue(screen.contains("shouldShowKeyHintBar()"),
+                        "ClickGuiScreen must gate KeyHintBar with shouldShowKeyHintBar()");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to read GUI sources: " + e.getMessage(), e);
             }
         });
     }

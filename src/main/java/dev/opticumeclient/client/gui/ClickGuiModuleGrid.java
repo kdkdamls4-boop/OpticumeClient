@@ -168,8 +168,8 @@ final class ClickGuiModuleGrid {
                 boolean searchOpen, Module bindingModule, ClickGuiScreen host, ClickGuiScreen.HoverTarget hoverTarget) {
         List<Module> modules = getDisplayedModules(page, category);
         int modCount = modules.size();
-        float pad = 8.5f;
-        float gap = 6.5f;
+        float pad = 10.0f;
+        float gap = 7.5f;
         int cols = cw >= 440.0f ? 3 : 2;
         float colW = (cw - pad * 2.0f - gap * (cols - 1)) / cols;
         if (colHeightsBuf.length < cols) {
@@ -242,10 +242,12 @@ final class ClickGuiModuleGrid {
         }
 
         if (maxScroll > 1.0f) {
-            float trackH = ch - 12.0f;
+            float trackTop = 6.0f;
+            float trackBot = 14.0f;
+            float trackH = Math.max(22.0f, ch - trackTop - trackBot);
             float viewRatio = ch / (ch + maxScroll);
             float thumbH = Math.max(22.0f, trackH * viewRatio);
-            float thumbY = cy + 6.0f + (currentScroll / maxScroll) * (trackH - thumbH);
+            float thumbY = cy + trackTop + (currentScroll / maxScroll) * (trackH - thumbH);
             float sbX = cx + cw - 5.0f;
             Render2DHelper.drawRoundedRectFloat(context, sbX, thumbY, 2.5f, thumbH, 1.2f,
                     SystemTheme.fade(SystemTheme.border(), alpha));
@@ -254,7 +256,8 @@ final class ClickGuiModuleGrid {
 
     boolean handleClick(double mx, double my, int button, float rightX, float contentY, float rightW, float contentH,
                         ClickGuiScreen.NavPage page, Category category, ClickGuiScreen host) {
-        if (ClickGuiTooltipRenderer.isInside(mx, my, rightX + rightW - 10.0f, contentY, 10.0f, contentH) && maxScroll > 1.0f) {
+        float sbHitH = Math.max(0.0f, contentH - 14.0f);
+        if (ClickGuiTooltipRenderer.isInside(mx, my, rightX + rightW - 10.0f, contentY, 10.0f, sbHitH) && maxScroll > 1.0f) {
             draggingScrollbar = true;
             updateScrollbarDrag(my, contentY, contentH);
             return true;
@@ -273,7 +276,7 @@ final class ClickGuiModuleGrid {
 
     private void updateScrollbarDrag(double my, float cy, float ch) {
         if (maxScroll <= 1.0f) return;
-        float frac = Mth.clamp((float) ((my - cy - 12.0) / Math.max(1.0f, ch - 24.0f)), 0.0f, 1.0f);
+        float frac = Mth.clamp((float) ((my - cy - 10.0) / Math.max(1.0f, ch - 26.0f)), 0.0f, 1.0f);
         targetScroll = frac * maxScroll;
         currentScroll = targetScroll;
     }
