@@ -16,6 +16,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -90,17 +91,26 @@ public abstract class ScreenBackgroundMixin {
     }
 
     private void opticume$renderThemedBackdrop(GuiGraphicsExtractor context, int x, int y, int width, int height) {
+        boolean container = (Object) this instanceof AbstractContainerScreen<?>;
         boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        int accent = SystemTheme.primary();
+        if (container) {
+            int topCol = ColorUtils.interpolateColor(0xFF0A0D16, accent, 0.06f);
+            int botCol = ColorUtils.interpolateColor(0xFF060810, accent, 0.08f);
+            int topA = dark ? 112 : 68;
+            int botA = dark ? 146 : 96;
+            context.fillGradient(x, y, x + width, y + height,
+                    ColorUtils.withAlpha(topCol, topA), ColorUtils.withAlpha(botCol, botA));
+            return;
+        }
         if (dark) {
             int themeBg = SystemTheme.bg();
-            int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF0A0D16, themeBg, 0.35f), 168);
-            int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF060810, themeBg, 0.35f), 198);
+            int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF0A0D16, themeBg, 0.35f), 148);
+            int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF060810, themeBg, 0.35f), 182);
             context.fillGradient(x, y, x + width, y + height, top, bot);
         } else {
-            int themeBg = SystemTheme.bg();
-            int accent = SystemTheme.primary();
-            int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFF4F7FC, themeBg, 0.55f), 132);
-            int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFFE9EFF8, accent, 0.06f), 162);
+            int top = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF141824, accent, 0.08f), 88);
+            int bot = ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF0E121C, accent, 0.10f), 118);
             context.fillGradient(x, y, x + width, y + height, top, bot);
         }
     }

@@ -125,8 +125,8 @@ public class BetterInventoryModule extends Module {
             float pad = 4.0f * openProgress;
             Render2DHelper.drawGlow(graphics, leftPos - pad, topPos - pad, imageWidth + pad * 2.0f, imageHeight + pad * 2.0f,
                     8.0f, ColorUtils.withAlpha(accent, Math.round(52.0f * openProgress)));
-            Render2DHelper.drawRoundedOutlineFloat(graphics, leftPos - 1.5f, topPos - 1.5f, imageWidth + 3.0f, imageHeight + 3.0f,
-                    6.0f, 1.0f, ColorUtils.withAlpha(accent, Math.round(145.0f * openProgress)));
+            Render2DHelper.drawRoundedOutlineFloat(graphics, leftPos - 1.0f, topPos - 1.0f, imageWidth + 2.0f, imageHeight + 2.0f,
+                    3.5f, 1.0f, ColorUtils.withAlpha(accent, Math.round(145.0f * openProgress)));
         }
     }
 

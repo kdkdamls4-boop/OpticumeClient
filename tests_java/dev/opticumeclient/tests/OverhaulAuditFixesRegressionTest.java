@@ -234,6 +234,9 @@ public final class OverhaulAuditFixesRegressionTest {
                 TestSupport.assertTrue(bgMixin.contains("extractMenuBackground")
                                 && bgMixin.contains("opticume$renderThemedBackdrop"),
                         "ScreenBackgroundMixin injects extractMenuBackground via shared helper");
+                TestSupport.assertTrue(bgMixin.contains("AbstractContainerScreen")
+                                && !bgMixin.contains("0xFFF4F7FC"),
+                        "ScreenBackgroundMixin handles container screens without milky white washout");
 
                 String btnMixin = Files.readString(
                         Path.of("src/main/java/dev/opticumeclient/mixin/AbstractButtonMixin.java"));
