@@ -266,5 +266,23 @@ public final class ModuleBugfixRegressionTest {
                 throw new AssertionError("Failed to read BetterInventory sources: " + e.getMessage(), e);
             }
         });
+
+        TestSupport.test("BetterInventory CustomUI is enabled by default and container mixins are registered", () -> {
+            BetterInventoryModule bi = new BetterInventoryModule();
+            TestSupport.assertTrue(bi.isCustomUiEnabled(), "CustomUI setting must default to true");
+            try {
+                String mixinsJson = Files.readString(Path.of("src/main/resources/opticumeclient.mixins.json"));
+                TestSupport.assertTrue(mixinsJson.contains("\"CustomContainerUiMixin\""),
+                        "CustomContainerUiMixin must be registered in opticumeclient.mixins.json");
+                TestSupport.assertTrue(mixinsJson.contains("\"InventoryScreenLabelsMixin\""),
+                        "InventoryScreenLabelsMixin must be registered in opticumeclient.mixins.json");
+                TestSupport.assertTrue(Files.exists(Path.of("src/main/java/dev/opticumeclient/mixin/CustomContainerUiMixin.java")),
+                        "CustomContainerUiMixin.java exists");
+                TestSupport.assertTrue(Files.exists(Path.of("src/main/java/dev/opticumeclient/mixin/InventoryScreenLabelsMixin.java")),
+                        "InventoryScreenLabelsMixin.java exists");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to verify CustomUI mixin registration: " + e.getMessage(), e);
+            }
+        });
     }
 }

@@ -1,16 +1,24 @@
 package dev.opticumeclient.client.modules.visuals;
 
+import dev.opticumeclient.client.gui.SystemTheme;
+import dev.opticumeclient.client.hud.HudPanelRenderer;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
+import dev.opticumeclient.client.render.font.OpticumeFonts;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import dev.opticumeclient.client.setting.NumberSetting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.ContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CraftingScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,6 +30,7 @@ import java.lang.ref.WeakReference;
 
 /**
  * Container & Inventory UX enhancements:
+ * - Custom Liquid Glass container UI matching CustomHotbarHud (Inventory, Chest, Crafting, Shulker)
  * - Smooth opening animation & glass themed container backdrop
  * - Glowing accent border on hovered slot
  * - Compact durability percentage overlay on damaged gear
@@ -30,6 +39,7 @@ import java.lang.ref.WeakReference;
 public class BetterInventoryModule extends Module {
     private static BetterInventoryModule INSTANCE;
 
+    private final BooleanSetting customUi = new BooleanSetting("CustomUI", "Стеклянный кастомный интерфейс инвентаря и сундуков в стиле CustomHotbar", true);
     private final BooleanSetting openAnimation = new BooleanSetting("OpenAnimation", "Плавная анимация открытия контейнера", true);
     private final NumberSetting animSpeed = (NumberSetting) new NumberSetting("AnimSpeed", "Скорость анимации открытия", 0.22, 0.08, 0.50, 0.02)
             .visibleWhen(openAnimation::isEnabled);
@@ -45,14 +55,30 @@ public class BetterInventoryModule extends Module {
     private GuiGraphicsExtractor pushedGraphics = null;
 
     public BetterInventoryModule() {
-        super("BetterInventory", "Плавное открытие инвентаря, проценты прочности, подсветка слота и подсказка апгрейда брони", Category.VISUALS);
+        super("BetterInventory", "Кастомный Liquid Glass инвентарь, плавное открытие, прочность, подсветка слота и подсказка брони", Category.VISUALS);
         INSTANCE = this;
+        addSetting(customUi);
         addSetting(openAnimation);
         addSetting(animSpeed);
         addSetting(glassBackdrop);
         addSetting(slotHighlight);
         addSetting(durabilityPercent);
         addSetting(armorUpgradeHint);
+    }
+
+    public static boolean isSupportedCustomScreen(AbstractContainerScreen<?> screen) {
+        return screen instanceof InventoryScreen
+                || screen instanceof ContainerScreen
+                || screen instanceof CraftingScreen
+                || screen instanceof ShulkerBoxScreen;
+    }
+
+    public boolean isCustomUiEnabled() {
+        return customUi.isEnabled();
+    }
+
+    public boolean isCustomUiActiveFor(AbstractContainerScreen<?> screen) {
+        return isEnabled() && customUi.isEnabled() && isSupportedCustomScreen(screen);
     }
 
     public static BetterInventoryModule getInstance() {
@@ -120,13 +146,126 @@ public class BetterInventoryModule extends Module {
             pushedGraphics = graphics;
         }
 
-        if (glassBackdrop.isEnabled()) {
+        if (glassBackdrop.isEnabled() && !isCustomUiActiveFor(screen)) {
             int accent = ThemeManager.getInstance().getAccentColor(0);
             float pad = 4.0f * openProgress;
             Render2DHelper.drawGlow(graphics, leftPos - pad, topPos - pad, imageWidth + pad * 2.0f, imageHeight + pad * 2.0f,
                     8.0f, ColorUtils.withAlpha(accent, Math.round(52.0f * openProgress)));
             Render2DHelper.drawRoundedOutlineFloat(graphics, leftPos - 1.0f, topPos - 1.0f, imageWidth + 2.0f, imageHeight + 2.0f,
                     3.5f, 1.0f, ColorUtils.withAlpha(accent, Math.round(145.0f * openProgress)));
+        }
+    }
+
+    public void renderCustomContainerBackground(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
+                                                int leftPos, int topPos, int imageWidth, int imageHeight,
+                                                int mouseX, int mouseY) {
+        if (screen == null || graphics == null || !isCustomUiActiveFor(screen)) return;
+
+        int[] pair = new int[2];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        int c1 = pair[0];
+        int c2 = pair[1];
+        boolean dark = SystemTheme.isDark();
+
+        HudPanelRenderer.beginWidget("BetterInventory");
+        try {
+            // Outer Liquid Glass container surface matching CustomHotbarHud
+            float panelX = leftPos - 2.0f;
+            float panelY = topPos - 2.0f;
+            float panelW = imageWidth + 4.0f;
+            float panelH = imageHeight + 4.0f;
+            HudPanelRenderer.drawSurface(graphics, "BetterInventory", panelX, panelY, panelW, panelH, 8.0f, 232, 42);
+
+            // Subtle theme accent rim around the container
+            Render2DHelper.drawRoundedOutlineFloat(graphics, panelX, panelY, panelW, panelH, 8.0f, 0.9f,
+                    ColorUtils.withAlpha(ColorUtils.interpolateColor(c1, c2, 0.5f), dark ? 115 : 135));
+
+            // Player preview card inside InventoryScreen
+            if (screen instanceof InventoryScreen) {
+                float cardX = leftPos + 25.0f;
+                float cardY = topPos + 7.0f;
+                float cardW = 51.0f;
+                float cardH = 72.0f;
+                int cardFill = dark ? ColorUtils.rgba(10, 12, 18, 125) : ColorUtils.rgba(18, 22, 32, 42);
+                int cardBorder = dark ? ColorUtils.rgba(255, 255, 255, 34) : ColorUtils.withAlpha(c1, 78);
+                Render2DHelper.drawRoundedRectFloat(graphics, cardX, cardY, cardW, cardH, 6.0f, cardFill);
+                Render2DHelper.drawRoundedOutlineFloat(graphics, cardX, cardY, cardW, cardH, 6.0f, 0.8f, cardBorder);
+                if (mc.player != null) {
+                    InventoryScreen.extractEntityInInventoryFollowsMouse(graphics,
+                            leftPos + 26, topPos + 8, leftPos + 75, topPos + 78,
+                            30, 0.0625f, (float) mouseX, (float) mouseY, mc.player);
+                }
+            }
+
+            // Subtle vector crafting arrow in theme accent
+            if (screen instanceof InventoryScreen) {
+                drawCraftingArrow(graphics, leftPos + 135.5f, topPos + 31.0f, c1, dark);
+            } else if (screen instanceof CraftingScreen) {
+                drawCraftingArrow(graphics, leftPos + 90.0f, topPos + 37.0f, c1, dark);
+            }
+
+            // Subtle 1px section divider above player inventory slots
+            if (mc.player != null && (screen instanceof ContainerScreen
+                    || screen instanceof ShulkerBoxScreen
+                    || screen instanceof CraftingScreen)) {
+                Inventory inv = mc.player.getInventory();
+                int minInvY = Integer.MAX_VALUE;
+                for (Slot slot : screen.getMenu().slots) {
+                    if (slot.isActive() && slot.container == inv && slot.getContainerSlot() >= 9 && slot.getContainerSlot() < 36) {
+                        minInvY = Math.min(minInvY, slot.y);
+                    }
+                }
+                if (minInvY < Integer.MAX_VALUE) {
+                    int divCol = dark ? ColorUtils.rgba(255, 255, 255, 28) : ColorUtils.rgba(20, 24, 34, 36);
+                    Render2DHelper.drawRect(graphics, leftPos + 8.0f, topPos + minInvY - 12.5f, imageWidth - 16.0f, 1.0f, divCol);
+                }
+            }
+
+            // Rounded glass slot wells matching CustomHotbarHud
+            int slotFill = dark ? ColorUtils.rgba(255, 255, 255, 18) : ColorUtils.rgba(255, 255, 255, 108);
+            int slotBorder = dark ? ColorUtils.rgba(255, 255, 255, 34) : ColorUtils.rgba(25, 30, 42, 42);
+            int hoverFill = ColorUtils.withAlpha(c1, 52);
+            int hoverBorder = ColorUtils.withAlpha(c2, 200);
+
+            for (Slot slot : screen.getMenu().slots) {
+                if (!slot.isActive()) continue;
+                float sx = leftPos + slot.x - 0.5f;
+                float sy = topPos + slot.y - 0.5f;
+                boolean hovered = mouseX >= leftPos + slot.x - 1 && mouseX < leftPos + slot.x + 17
+                        && mouseY >= topPos + slot.y - 1 && mouseY < topPos + slot.y + 17;
+                Render2DHelper.drawRoundedRectFloat(graphics, sx, sy, 17.0f, 17.0f, 3.5f, hovered ? hoverFill : slotFill);
+                Render2DHelper.drawRoundedOutlineFloat(graphics, sx, sy, 17.0f, 17.0f, 3.5f, hovered ? 0.95f : 0.65f,
+                        hovered ? hoverBorder : slotBorder);
+            }
+        } finally {
+            HudPanelRenderer.endWidget();
+        }
+    }
+
+    private static void drawCraftingArrow(GuiGraphicsExtractor graphics, float x, float cy, int accent, boolean dark) {
+        int col = ColorUtils.withAlpha(accent, dark ? 210 : 195);
+        Render2DHelper.drawRoundedRectFloat(graphics, x, cy - 1.2f, 11.5f, 2.4f, 1.0f, col);
+        Render2DHelper.drawRect(graphics, x + 8.5f, cy - 3.6f, 2.0f, 1.6f, col);
+        Render2DHelper.drawRect(graphics, x + 10.0f, cy - 2.4f, 2.0f, 1.6f, col);
+        Render2DHelper.drawRect(graphics, x + 11.2f, cy - 0.8f, 1.6f, 1.6f, col);
+        Render2DHelper.drawRect(graphics, x + 10.0f, cy + 0.8f, 2.0f, 1.6f, col);
+        Render2DHelper.drawRect(graphics, x + 8.5f, cy + 2.0f, 2.0f, 1.6f, col);
+    }
+
+    public void renderCustomLabels(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
+                                   Component title, int titleX, int titleY,
+                                   Component invTitle, int invX, int invY,
+                                   boolean drawInvTitle) {
+        if (screen == null || graphics == null || !isCustomUiActiveFor(screen)) return;
+        int textCol = HudPanelRenderer.hudTextColor(0.96f);
+        int mutedCol = HudPanelRenderer.hudMutedColor(0.88f);
+        if (title != null) {
+            HudPanelRenderer.drawHudText(graphics, OpticumeFonts.KEY_HUD_SEMIBOLD, title.getString(),
+                    titleX, titleY - 0.5f, 8.0f, textCol);
+        }
+        if (drawInvTitle && invTitle != null) {
+            HudPanelRenderer.drawHudText(graphics, OpticumeFonts.KEY_HUD_MEDIUM, invTitle.getString(),
+                    invX, invY - 0.5f, 7.6f, mutedCol);
         }
     }
 

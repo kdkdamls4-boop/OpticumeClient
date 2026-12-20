@@ -11,6 +11,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,11 @@ public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extend
     @Shadow protected int topPos;
     @Shadow @Final protected int imageWidth;
     @Shadow @Final protected int imageHeight;
+    @Shadow protected int titleLabelX;
+    @Shadow protected int titleLabelY;
+    @Shadow protected int inventoryLabelX;
+    @Shadow protected int inventoryLabelY;
+    @Shadow @Final protected Component playerInventoryTitle;
     @Shadow protected Slot hoveredSlot;
 
     protected HandledScreenMixin(Component title) {
@@ -47,6 +53,18 @@ public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extend
     @Override
     public int opticume$getTopPos() {
         return topPos;
+    }
+
+    @Inject(method = "extractLabels", at = @At("HEAD"), cancellable = true)
+    private void opticume$extractCustomContainerLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY, CallbackInfo ci) {
+        BetterInventoryModule inv = BetterInventoryModule.getInstance();
+        AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
+        if (inv != null && inv.isCustomUiActiveFor(self)) {
+            inv.renderCustomLabels(self, graphics, this.title, this.titleLabelX, this.titleLabelY,
+                    this.playerInventoryTitle, this.inventoryLabelX, this.inventoryLabelY,
+                    !(self instanceof InventoryScreen));
+            ci.cancel();
+        }
     }
 
     @Inject(method = "extractContents", at = @At("HEAD"))
