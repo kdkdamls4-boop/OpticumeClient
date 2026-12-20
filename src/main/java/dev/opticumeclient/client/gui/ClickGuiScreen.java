@@ -177,12 +177,6 @@ public class ClickGuiScreen extends Screen {
             }
 
             @Override
-            public void toggleStyle() {
-                ClickGuiStyle next = SystemTheme.toggleStyle();
-                showToast("Style: " + next.getDisplayName());
-            }
-
-            @Override
             public void openSearch() {
                 unfocusAllInputs();
                 searchModal.open();
@@ -221,23 +215,6 @@ public class ClickGuiScreen extends Screen {
             @Override
             public int getDisplayedModuleCount() {
                 return moduleGrid.getDisplayedModules(activePage, selectedCategory).size();
-            }
-
-            @Override
-            public boolean isThemesPage() {
-                return activePage == NavPage.THEMES;
-            }
-
-            @Override
-            public void openThemesPage() {
-                unfocusAllInputs();
-                activePage = NavPage.THEMES;
-            }
-
-            @Override
-            public void cycleTheme() {
-                ThemeManager.getInstance().nextTheme();
-                showToast("Accent: " + ThemeManager.getInstance().getCurrentTheme().getName());
             }
 
             @Override

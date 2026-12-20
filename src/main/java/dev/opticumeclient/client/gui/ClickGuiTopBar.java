@@ -13,7 +13,7 @@ import net.minecraft.util.Mth;
 /**
  * Renders and handles clicks for the top bar of {@link ClickGuiScreen},
  * including page title, animated toast notifications, module count badge,
- * adaptive search pill, style switcher, theme/accent/size/filter pills.
+ * adaptive search pill, theme mode, size, and filter pills.
  */
 final class ClickGuiTopBar {
     static final float TOPBAR_H = 34.0f;
@@ -26,7 +26,6 @@ final class ClickGuiTopBar {
         boolean isSidebarCollapsed();
         void toggleSidebar();
         void toggleDarkTheme();
-        void toggleStyle();
         void openSearch();
         void toggleExpandAll();
         boolean isBoundOnly();
@@ -34,9 +33,6 @@ final class ClickGuiTopBar {
         String getCurrentPageTitle();
         boolean isModulePage();
         int getDisplayedModuleCount();
-        boolean isThemesPage();
-        void openThemesPage();
-        void cycleTheme();
         boolean hasAnyExpandedDisplayed();
         String getSizePresetLabel();
         void cycleSizePreset();
@@ -51,14 +47,10 @@ final class ClickGuiTopBar {
         float themeBtnX;
         float collapseBtnX;
         float boundBtnX;
-        float styleBtnX;
-        float accentBtnX;
         float sizeBtnX;
         float searchBtnX;
 
         float boundPillW;
-        float stylePillW;
-        float accentPillW;
         float sizePillW;
         float searchPillW;
         int searchMode; // 0=hidden, 1=icon(20), 2=Search(50), 3=Search Ctrl+F(82)
@@ -82,31 +74,25 @@ final class ClickGuiTopBar {
         this.toastStartNs = System.nanoTime();
     }
 
-    private void computeLayout(float tx, float ty, float tw, float th,
-                               String themeName, String sizeLabel, String styleLabel) {
+    private void computeLayout(float tx, float ty, float tw, float th, String sizeLabel) {
         Layout l = this.layout;
         l.btnSize = 20.0f;
         l.btnY = ty + (th - l.btnSize) * 0.5f;
         l.sideBtnX = tx + 10.0f;
 
         l.boundPillW = 40.0f;
-        l.stylePillW = Math.max(46.0f, Render2DHelper.getTextWidth(styleLabel, 0.70f) + 12.0f);
-        float maxAccentW = tw >= 480.0f ? 96.0f : 82.0f;
-        l.accentPillW = Math.min(maxAccentW, Render2DHelper.getTextWidth(themeName, 0.70f) + 18.0f);
         l.sizePillW = Math.max(42.0f, Render2DHelper.getTextWidth(sizeLabel, 0.70f) + 12.0f);
 
         float gap = 4.0f;
         l.themeBtnX = tx + tw - 10.0f - l.btnSize;
         l.collapseBtnX = l.themeBtnX - (l.btnSize + gap);
         l.boundBtnX = l.collapseBtnX - (l.boundPillW + gap);
-        l.styleBtnX = l.boundBtnX - (l.stylePillW + gap);
-        l.accentBtnX = l.styleBtnX - (l.accentPillW + gap);
-        l.sizeBtnX = l.accentBtnX - (l.sizePillW + gap);
+        l.sizeBtnX = l.boundBtnX - (l.sizePillW + gap);
 
         l.titleX = l.sideBtnX + l.btnSize + 8.0f;
         float minTitleReserve = 66.0f;
         l.showSizePill = tw >= 440.0f && l.sizeBtnX >= l.titleX + minTitleReserve;
-        float rightMostAfterSize = l.showSizePill ? l.sizeBtnX : l.accentBtnX;
+        float rightMostAfterSize = l.showSizePill ? l.sizeBtnX : l.boundBtnX;
         float freeForSearchAndTitle = rightMostAfterSize - l.titleX - gap;
 
         if (freeForSearchAndTitle >= minTitleReserve + 86.0f) {
@@ -130,13 +116,10 @@ final class ClickGuiTopBar {
 
     void render(GuiGraphicsExtractor context, float tx, float ty, float tw, float th,
                 int mouseX, int mouseY, float alpha, ClickGuiScreen.HoverTarget hoverTarget) {
-        String themeName = ThemeManager.getInstance().getCurrentTheme().getName();
         String sizeLabel = host.getSizePresetLabel();
-        ClickGuiStyle curStyle = SystemTheme.style();
-        String styleLabel = curStyle.getDisplayName();
-        boolean opticume = (curStyle == ClickGuiStyle.OPTICUME);
+        boolean opticume = (SystemTheme.style() == ClickGuiStyle.OPTICUME);
 
-        computeLayout(tx, ty, tw, th, themeName, sizeLabel, styleLabel);
+        computeLayout(tx, ty, tw, th, sizeLabel);
         Layout l = this.layout;
 
         context.enableScissor(Math.round(tx), Math.round(ty), Math.round(tx + tw), Math.round(ty + th));
@@ -156,7 +139,7 @@ final class ClickGuiTopBar {
                         SystemTheme.fade(SystemTheme.foreground(), alpha), 1.02f, false);
 
                 float badgeX = l.titleX + Render2DHelper.getTextWidth(shownTitle, 1.02f) + 8.0f;
-                float badgeMaxW = (l.searchMode > 0 ? l.searchBtnX : (l.showSizePill ? l.sizeBtnX : l.accentBtnX)) - badgeX - 6.0f;
+                float badgeMaxW = (l.searchMode > 0 ? l.searchBtnX : (l.showSizePill ? l.sizeBtnX : l.boundBtnX)) - badgeX - 6.0f;
 
                 float toastAlpha = 0.0f;
                 float toastSlideY = 0.0f;
@@ -250,36 +233,7 @@ final class ClickGuiTopBar {
                 hoverTarget.description = "Show only modules with an assigned hotkey";
             }
 
-            // 4. Style Switcher Pill (System / Opticume)
-            boolean stHov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, l.styleBtnX, l.btnY, l.stylePillW, l.btnSize);
-            int stBg = opticume ? ColorUtils.interpolateColor(pillBg, accent, stHov ? 0.24f : 0.14f) : (stHov ? pillHover : pillBg);
-            int stBorder = opticume ? ColorUtils.withAlphaFactor(accent, alpha * 0.65f) : pillBorder;
-            Render2DHelper.drawRoundedRectFloat(context, l.styleBtnX, l.btnY, l.stylePillW, l.btnSize, 5.5f, stBg);
-            Render2DHelper.drawRoundedOutlineFloat(context, l.styleBtnX, l.btnY, l.stylePillW, l.btnSize, 5.5f, 0.9f, stBorder);
-            float stTw = Render2DHelper.getTextWidth(styleLabel, 0.70f);
-            Render2DHelper.drawScaledText(context, styleLabel, l.styleBtnX + (l.stylePillW - stTw) * 0.5f, l.btnY + 7.0f,
-                    SystemTheme.fade(opticume ? SystemTheme.foreground() : SystemTheme.primary(), alpha), 0.70f, false);
-            if (stHov) {
-                hoverTarget.title = "ClickGUI Style: " + styleLabel;
-                hoverTarget.description = "Switch between System (Shadcn) and Opticume (Liquid Glass)";
-            }
-
-            // 5. Accent Theme Pill
-            boolean aHov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, l.accentBtnX, l.btnY, l.accentPillW, l.btnSize);
-            Render2DHelper.drawRoundedRectFloat(context, l.accentBtnX, l.btnY, l.accentPillW, l.btnSize, 5.5f,
-                    aHov ? pillHover : pillBg);
-            Render2DHelper.drawRoundedOutlineFloat(context, l.accentBtnX, l.btnY, l.accentPillW, l.btnSize, 5.5f, 0.9f,
-                    host.isThemesPage() ? ColorUtils.withAlphaFactor(accent, alpha * 0.9f) : pillBorder);
-            Render2DHelper.drawRoundedRectFloat(context, l.accentBtnX + 5.5f, l.btnY + (l.btnSize - 6.5f) * 0.5f, 6.5f, 6.5f, 3.25f,
-                    ColorUtils.withAlphaFactor(accent, alpha));
-            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(themeName, 0.70f, l.accentPillW - 18.0f),
-                    l.accentBtnX + 14.5f, l.btnY + 7.0f, SystemTheme.fade(SystemTheme.foreground(), alpha), 0.70f, false);
-            if (aHov) {
-                hoverTarget.title = "Theme: " + themeName;
-                hoverTarget.description = "LMB cycle theme accent · RMB open Themes Editor";
-            }
-
-            // 6. Window Size Pill
+            // 4. Window Size Pill
             if (l.showSizePill) {
                 boolean szHov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, l.sizeBtnX, l.btnY, l.sizePillW, l.btnSize);
                 Render2DHelper.drawRoundedRectFloat(context, l.sizeBtnX, l.btnY, l.sizePillW, l.btnSize, 5.5f,
@@ -294,7 +248,7 @@ final class ClickGuiTopBar {
                 }
             }
 
-            // 7. Adaptive Clickable Search Pill
+            // 5. Adaptive Clickable Search Pill
             if (l.searchMode > 0) {
                 boolean srHov = ClickGuiTooltipRenderer.isInside(mouseX, mouseY, l.searchBtnX, l.btnY, l.searchPillW, l.btnSize);
                 Render2DHelper.drawRoundedRectFloat(context, l.searchBtnX, l.btnY, l.searchPillW, l.btnSize, 5.5f,
@@ -325,10 +279,8 @@ final class ClickGuiTopBar {
     }
 
     boolean handleClick(double mx, double my, int button, float rightX, float winY, float rightW) {
-        String themeName = ThemeManager.getInstance().getCurrentTheme().getName();
         String sizeLabel = host.getSizePresetLabel();
-        String styleLabel = SystemTheme.style().getDisplayName();
-        computeLayout(rightX, winY, rightW, TOPBAR_H, themeName, sizeLabel, styleLabel);
+        computeLayout(rightX, winY, rightW, TOPBAR_H, sizeLabel);
         Layout l = this.layout;
 
         if (ClickGuiTooltipRenderer.isInside(mx, my, l.sideBtnX, l.btnY, l.btnSize, l.btnSize)) {
@@ -349,20 +301,6 @@ final class ClickGuiTopBar {
         if (ClickGuiTooltipRenderer.isInside(mx, my, l.boundBtnX, l.btnY, l.boundPillW, l.btnSize)) {
             host.playClick();
             host.toggleBoundOnly();
-            return true;
-        }
-        if (ClickGuiTooltipRenderer.isInside(mx, my, l.styleBtnX, l.btnY, l.stylePillW, l.btnSize)) {
-            host.playClick();
-            host.toggleStyle();
-            return true;
-        }
-        if (ClickGuiTooltipRenderer.isInside(mx, my, l.accentBtnX, l.btnY, l.accentPillW, l.btnSize)) {
-            host.playClick();
-            if (button == 1) {
-                host.openThemesPage();
-            } else {
-                host.cycleTheme();
-            }
             return true;
         }
         if (l.showSizePill && ClickGuiTooltipRenderer.isInside(mx, my, l.sizeBtnX, l.btnY, l.sizePillW, l.btnSize)) {
