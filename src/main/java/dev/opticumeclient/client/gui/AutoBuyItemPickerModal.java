@@ -79,7 +79,7 @@ public final class AutoBuyItemPickerModal {
     private float listMaxScroll = 0.0f;
 
     private String selectedItemId = "minecraft:diamond";
-    private ItemStack selectedIcon = new ItemStack(Items.DIAMOND);
+    private ItemStack selectedIcon = ItemStack.EMPTY;
     private String priceInput = "";
     private String nameInput = "";
     private boolean matchDisplayName = false;

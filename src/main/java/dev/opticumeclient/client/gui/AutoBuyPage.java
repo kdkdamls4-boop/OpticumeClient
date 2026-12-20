@@ -60,11 +60,31 @@ public final class AutoBuyPage {
         RESOURCES("Ресурсы", Items.NETHERITE_INGOT);
 
         final String label;
-        final ItemStack icon;
+        private final Item iconItem;
+        private ItemStack iconCache;
 
         Section(String label, Item icon) {
             this.label = label;
-            this.icon = new ItemStack(icon);
+            this.iconItem = icon;
+        }
+
+        ItemStack getIcon() {
+            if (iconCache != null && !iconCache.isEmpty()) {
+                return iconCache;
+            }
+            if (iconItem == null) {
+                return ItemStack.EMPTY;
+            }
+            try {
+                ItemStack created = new ItemStack(iconItem);
+                if (!created.isEmpty()) {
+                    iconCache = created;
+                    return created;
+                }
+            } catch (Throwable ignored) {
+                // DataComponents may not be bound yet while still on the Main Menu before joining a world
+            }
+            return ItemStack.EMPTY;
         }
 
         static Section of(ItemEntry e) {
@@ -327,7 +347,10 @@ public final class AutoBuyPage {
             }
 
             float iconSize = Math.min(10.5f, rowH - 4.0f);
-            drawScaledItem(context, s.icon, x + 4.5f, ry + (rowH - iconSize) * 0.5f, iconSize);
+            ItemStack iconStack = s.getIcon();
+            if (!iconStack.isEmpty()) {
+                drawScaledItem(context, iconStack, x + 4.5f, ry + (rowH - iconSize) * 0.5f, iconSize);
+            }
 
             int textCol = s == section ? SystemTheme.foreground() : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
             Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(s.label, 0.66f, w - 42.0f),
@@ -1219,7 +1242,9 @@ public final class AutoBuyPage {
     private ItemStack getStack(ItemEntry entry) {
         if (entry == null) return ItemStack.EMPTY;
         String key = (entry.itemId != null ? entry.itemId : "") + "#" + entry.matchAnySword + "#" + entry.requireCustom;
-        return iconCache.computeIfAbsent(key, k -> {
+        ItemStack cached = iconCache.get(key);
+        if (cached != null && !cached.isEmpty()) return cached;
+        try {
             ItemStack stack = new ItemStack(Items.CHEST);
             if (entry.matchAnySword) {
                 stack = new ItemStack(Items.NETHERITE_SWORD);
@@ -1233,8 +1258,11 @@ public final class AutoBuyPage {
             if (entry.requireCustom) {
                 stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
             }
+            iconCache.put(key, stack);
             return stack;
-        });
+        } catch (Throwable ignored) {
+            return ItemStack.EMPTY;
+        }
     }
 
     private static void drawScaledItem(GuiGraphicsExtractor context, ItemStack stack, float x, float y, float size) {

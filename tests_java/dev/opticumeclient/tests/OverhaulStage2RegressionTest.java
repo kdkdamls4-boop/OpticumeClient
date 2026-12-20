@@ -55,8 +55,14 @@ public final class OverhaulStage2RegressionTest {
                     String src = Files.readString(Path.of(p));
                     TestSupport.assertFalse(src.contains("\u21A9"), p + " must not contain unsupported U+21A9 glyph");
                 }
+                String abSrc = Files.readString(Path.of("src/main/java/dev/opticumeclient/client/gui/AutoBuyPage.java"));
+                TestSupport.assertFalse(abSrc.contains("this.icon = new ItemStack(icon);"),
+                        "AutoBuyPage.Section must initialize ItemStack lazily (Components not bound yet in Main Menu)");
+                String btnSrc = Files.readString(Path.of("src/main/java/dev/opticumeclient/client/ui/menu/OpticumeButtonStyle.java"));
+                TestSupport.assertTrue(btnSrc.contains("resolveDirectFace(OpticumeFonts.KEY_ETERNAL_HEAVEN)"),
+                        "drawScriptTitle must use resolveDirectFace for Vanilla orb fallback");
             } catch (IOException e) {
-                throw new AssertionError("Failed reading AutoBuy modal source: " + e.getMessage(), e);
+                throw new AssertionError("Failed reading UI source: " + e.getMessage(), e);
             }
         });
 

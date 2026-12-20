@@ -878,8 +878,8 @@ public final class ThemesPage {
         FontPreferences.FontFamily active = FontPreferences.getFamily();
 
         float cy = listY;
-        float cardH = 22.0f;
-        float cardGap = 3.0f;
+        float cardGap = 2.0f;
+        float cardH = Math.min(18.0f, Math.max(13.0f, (listH - 54.0f - cardGap * 4.0f) / 5.0f));
         FontPreferences.FontFamily[] families = FontPreferences.FontFamily.values();
         context.enableScissor(Math.round(ix - 2), Math.round(listY - 1), Math.round(ix + iw + 2), Math.round(listBottom));
         try {
@@ -888,22 +888,23 @@ public final class ThemesPage {
                 boolean hov = isInside(mouseX, mouseY, ix, cy, iw, cardH) && mouseY >= listY && mouseY < listBottom;
                 int bg = sel ? ColorUtils.withAlpha(accent, Math.round(34 * alpha))
                         : SystemTheme.fade(hov ? SystemTheme.elevated() : SystemTheme.surface(), alpha);
-                Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, cardH, 4.5f, bg);
-                Render2DHelper.drawRoundedOutlineFloat(context, ix, cy, iw, cardH, 4.5f, sel ? 1.0f : 0.75f,
+                Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, cardH, 4.0f, bg);
+                Render2DHelper.drawRoundedOutlineFloat(context, ix, cy, iw, cardH, 4.0f, sel ? 1.0f : 0.75f,
                         ColorUtils.withAlphaFactor(sel ? accent : SystemTheme.border(), alpha));
 
                 String sample = fam.getDisplayName() + "  ·  Привет 144";
                 int txtCol = SystemTheme.fade(sel ? uiAccent : SystemTheme.foreground(), alpha);
+                float txtY = cy + (cardH - 7.0f) * 0.5f;
                 boolean drewCustom = fam != FontPreferences.FontFamily.VANILLA
-                        && OpticumeFonts.drawWithFamily(context, fam, sample, ix + 6.0f, cy + 7.0f, 7.2f, txtCol, false);
+                        && OpticumeFonts.drawWithFamily(context, fam, sample, ix + 6.0f, txtY, 6.8f, txtCol, false);
                 if (!drewCustom) {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc != null && mc.font != null) {
                         var m = context.pose();
                         m.pushMatrix();
                         try {
-                            m.translate(ix + 6.0f, cy + 7.5f);
-                            m.scale(0.76f, 0.76f);
+                            m.translate(ix + 6.0f, txtY + 0.5f);
+                            m.scale(0.72f, 0.72f);
                             context.text(mc.font, sample, 0, 0, txtCol, false);
                         } finally {
                             m.popMatrix();
@@ -912,38 +913,38 @@ public final class ThemesPage {
                 }
                 if (sel) {
                     Render2DHelper.drawScaledText(context, "ACTIVE",
-                            ix + iw - 6.0f - Render2DHelper.getTextWidth("ACTIVE", 0.50f), cy + 8.0f,
-                            SystemTheme.fade(uiAccent, alpha), 0.50f, false);
+                            ix + iw - 6.0f - Render2DHelper.getTextWidth("ACTIVE", 0.48f), cy + (cardH - 5.0f) * 0.5f,
+                            SystemTheme.fade(uiAccent, alpha), 0.48f, false);
                 }
                 cy += cardH + cardGap;
             }
 
             // Scale slider + 1.0x reset
-            cy += 2.0f;
-            float slH = 19.0f;
+            cy += 1.0f;
+            float slH = 16.5f;
             fontSliderX = ix + 4.0f;
             fontSliderW = Math.max(40.0f, iw - 36.0f);
             float rawScale = FontPreferences.getRawScale();
-            Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, slH, 4.5f, SystemTheme.fade(SystemTheme.surface(), alpha));
+            Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, slH, 4.0f, SystemTheme.fade(SystemTheme.surface(), alpha));
             Render2DHelper.drawScaledText(context, String.format(Locale.US, "Scale: %.2fx", rawScale),
-                    ix + 6.0f, cy + 3.0f, SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.58f, false);
-            float trackY = cy + 12.5f;
+                    ix + 6.0f, cy + 2.2f, SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.54f, false);
+            float trackY = cy + 11.2f;
             float norm = Mth.clamp((rawScale - FontPreferences.MIN_SCALE) / (FontPreferences.MAX_SCALE - FontPreferences.MIN_SCALE), 0.0f, 1.0f);
-            Render2DHelper.drawRoundedRectFloat(context, fontSliderX, trackY, fontSliderW, 3.0f, 1.5f, SystemTheme.fade(SystemTheme.elevated(), alpha));
-            Render2DHelper.drawRoundedRectFloat(context, fontSliderX, trackY, Math.max(4.0f, fontSliderW * norm), 3.0f, 1.5f, ColorUtils.withAlphaFactor(accent, alpha));
-            Render2DHelper.drawGlowingDot(context, fontSliderX + fontSliderW * norm, trackY + 1.5f, 2.5f, 4.5f, ColorUtils.withAlphaFactor(accent, alpha));
+            Render2DHelper.drawRoundedRectFloat(context, fontSliderX, trackY, fontSliderW, 2.8f, 1.4f, SystemTheme.fade(SystemTheme.elevated(), alpha));
+            Render2DHelper.drawRoundedRectFloat(context, fontSliderX, trackY, Math.max(4.0f, fontSliderW * norm), 2.8f, 1.4f, ColorUtils.withAlphaFactor(accent, alpha));
+            Render2DHelper.drawGlowingDot(context, fontSliderX + fontSliderW * norm, trackY + 1.4f, 2.2f, 4.0f, ColorUtils.withAlphaFactor(accent, alpha));
             float chipW = 24.0f;
             float chipX = ix + iw - chipW - 4.0f;
-            boolean cHov = isInside(mouseX, mouseY, chipX, cy + 3.0f, chipW, 12.0f);
-            Render2DHelper.drawRoundedRectFloat(context, chipX, cy + 3.0f, chipW, 12.0f, 3.0f,
+            boolean cHov = isInside(mouseX, mouseY, chipX, cy + 2.2f, chipW, 11.0f);
+            Render2DHelper.drawRoundedRectFloat(context, chipX, cy + 2.2f, chipW, 11.0f, 3.0f,
                     SystemTheme.fade(cHov ? SystemTheme.elevated() : SystemTheme.bg(), alpha));
-            Render2DHelper.drawScaledText(context, "1.0x", chipX + 4.5f, cy + 5.8f,
-                    SystemTheme.fade(SystemTheme.foreground(), alpha), 0.54f, false);
+            Render2DHelper.drawScaledText(context, "1.0x", chipX + 4.5f, cy + 4.6f,
+                    SystemTheme.fade(SystemTheme.foreground(), alpha), 0.52f, false);
             cy += slH + cardGap;
 
             // Shadow + Vanilla UI toggles
             float togW = (iw - cardGap) * 0.5f;
-            float togH = 16.0f;
+            float togH = 14.5f;
             boolean shOn = FontPreferences.isShadowEnabled();
             boolean vnOn = FontPreferences.isApplyToVanillaUi();
             drawFontToggleChip(context, ix, cy, togW, togH, "Shadow", shOn, accent, uiAccent, mouseX, mouseY, alpha);
@@ -951,16 +952,16 @@ public final class ThemesPage {
             cy += togH + cardGap;
 
             // Reset font defaults button
-            float rstH = 15.0f;
+            float rstH = 13.5f;
             boolean rHov = isInside(mouseX, mouseY, ix, cy, iw, rstH);
-            Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, rstH, 4.0f,
+            Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, rstH, 3.5f,
                     SystemTheme.fade(rHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
-            Render2DHelper.drawRoundedOutlineFloat(context, ix, cy, iw, rstH, 4.0f, 0.75f,
+            Render2DHelper.drawRoundedOutlineFloat(context, ix, cy, iw, rstH, 3.5f, 0.75f,
                     SystemTheme.fade(rHov ? accent : SystemTheme.border(), alpha));
             String rTxt = "Reset Font";
             Render2DHelper.drawScaledText(context, rTxt,
-                    ix + (iw - Render2DHelper.getTextWidth(rTxt, 0.58f)) * 0.5f, cy + 4.5f,
-                    SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.58f, false);
+                    ix + (iw - Render2DHelper.getTextWidth(rTxt, 0.54f)) * 0.5f, cy + 3.8f,
+                    SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.54f, false);
         } finally {
             context.disableScissor();
         }
@@ -1601,9 +1602,10 @@ public final class ThemesPage {
 
     private boolean handleFontTabClick(double mx, double my, float ix, float listY, float iw, float listBottom, ClickGuiScreen host) {
         if (my < listY || my >= listBottom) return false;
+        float listH = Math.max(16.0f, listBottom - listY);
         float cy = listY;
-        float cardH = 22.0f;
-        float cardGap = 3.0f;
+        float cardGap = 2.0f;
+        float cardH = Math.min(18.0f, Math.max(13.0f, (listH - 54.0f - cardGap * 4.0f) / 5.0f));
         for (FontPreferences.FontFamily fam : FontPreferences.FontFamily.values()) {
             if (isInside(mx, my, ix, cy, iw, cardH)) {
                 FontPreferences.setFamily(fam);
@@ -1613,11 +1615,11 @@ public final class ThemesPage {
             }
             cy += cardH + cardGap;
         }
-        cy += 2.0f;
-        float slH = 19.0f;
+        cy += 1.0f;
+        float slH = 16.5f;
         float chipW = 24.0f;
         float chipX = ix + iw - chipW - 4.0f;
-        if (isInside(mx, my, chipX, cy + 3.0f, chipW, 12.0f)) {
+        if (isInside(mx, my, chipX, cy + 2.2f, chipW, 11.0f)) {
             FontPreferences.setScale(FontPreferences.DEFAULT_SCALE);
             host.playClick();
             return true;
@@ -1631,7 +1633,7 @@ public final class ThemesPage {
         }
         cy += slH + cardGap;
         float togW = (iw - cardGap) * 0.5f;
-        float togH = 16.0f;
+        float togH = 14.5f;
         if (isInside(mx, my, ix, cy, togW, togH)) {
             boolean next = !FontPreferences.isShadowEnabled();
             FontPreferences.setShadowEnabled(next);
@@ -1645,7 +1647,7 @@ public final class ThemesPage {
             return true;
         }
         cy += togH + cardGap;
-        float rstH = 15.0f;
+        float rstH = 13.5f;
         if (isInside(mx, my, ix, cy, iw, rstH)) {
             FontPreferences.resetDefaults();
             host.playClick();

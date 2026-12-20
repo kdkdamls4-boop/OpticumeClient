@@ -753,7 +753,7 @@ public final class OpticumeButtonStyle {
     ) {
         if (context == null || text == null || text.isEmpty() || alpha <= 0.01f) return;
 
-        var scriptFace = OpticumeFonts.getDirectFace(OpticumeFonts.KEY_ETERNAL_HEAVEN);
+        var scriptFace = OpticumeFonts.resolveDirectFace(OpticumeFonts.KEY_ETERNAL_HEAVEN);
         boolean canScript = scriptFace != null;
         if (!canScript) {
             drawUiText(context, text, x, y + pxSize * 0.25f, pxSize * 0.55f,
