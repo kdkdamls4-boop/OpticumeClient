@@ -51,6 +51,7 @@ public final class TestRunner {
         TestSupport.runSuite("DesignAuditFixesRegressionTest", DesignAuditFixesRegressionTest::runAll);
         TestSupport.runSuite("OverhaulAuditFixesRegressionTest", OverhaulAuditFixesRegressionTest::runAll);
         TestSupport.runSuite("OverhaulStage2RegressionTest", OverhaulStage2RegressionTest::runAll);
+        TestSupport.runSuite("DynamicIslandAndAudioTest", DynamicIslandAndAudioTest::runAll);
 
         int passed = TestSupport.getTotalPassed();
         int failed = TestSupport.getTotalFailed();

@@ -28,9 +28,22 @@ import java.util.Objects;
 public class WatermarkHud extends Module {
     private final BooleanSetting autoCenter = new BooleanSetting(
             "Auto Center", "Всегда центрировать ватермарку по горизонтали экрана", true);
+    private final BooleanSetting avoidIsland = new BooleanSetting(
+            "Avoid Island", "Плавно отодвигаться вниз от DynamicIsland при его раскрытии", true);
+    private final BooleanSetting showUser = new BooleanSetting(
+            "Show User", "Показывать ник игрока", true);
+    private final BooleanSetting showFps = new BooleanSetting(
+            "Show FPS", "Показывать FPS", true);
+    private final BooleanSetting showPing = new BooleanSetting(
+            "Show Ping", "Показывать пинг", true);
+    private final BooleanSetting showTime = new BooleanSetting(
+            "Show Time", "Показывать время", true);
+    private final BooleanSetting showServer = new BooleanSetting(
+            "Show Server", "Показывать адрес сервера", true);
     private final NumberSetting posX = new NumberSetting("PosX", "X позиция", 396.0, 0.0, 1920.0, 1.0);
     private final NumberSetting posY = new NumberSetting("PosY", "Y позиция", 44.0, 0.0, 1080.0, 1.0);
     private final HudManager.DraggableWidget dragWidget;
+    private final float[] islandBoundsBuf = new float[4];
 
     private String cachedFpsStr = "0 FPS";
     private String cachedFpsVal = "0";
@@ -61,6 +74,7 @@ public class WatermarkHud extends Module {
     private float cachedTotalW = 270.0f;
     private String lastModernFontStyle;
     private float lastModernFontScale = Float.NaN;
+    private boolean lastModUser = true, lastModFps = true, lastModPing = true;
 
     private String relicLastFontStyle;
     private float relicLastFontScale = Float.NaN;
@@ -78,6 +92,12 @@ public class WatermarkHud extends Module {
     public WatermarkHud() {
         super("Watermark", "Ватермарка клиента (ник, FPS, пинг, сервер, координаты)", Category.HUD);
         addSetting(autoCenter);
+        addSetting(avoidIsland);
+        addSetting(showUser);
+        addSetting(showFps);
+        addSetting(showPing);
+        addSetting(showTime);
+        addSetting(showServer);
         addSetting(posX);
         addSetting(posY);
         setEnabled(false);
@@ -184,9 +204,16 @@ public class WatermarkHud extends Module {
 
         String fontStyle = FontPreferences.getStyleName();
         float fontScale = FontPreferences.getScale();
-        if (textChanged || !Objects.equals(fontStyle, lastModernFontStyle) || fontScale != lastModernFontScale) {
+        boolean sUser = showUser.isEnabled();
+        boolean sFps = showFps.isEnabled();
+        boolean sPing = showPing.isEnabled();
+        if (textChanged || !Objects.equals(fontStyle, lastModernFontStyle) || fontScale != lastModernFontScale
+                || sUser != lastModUser || sFps != lastModFps || sPing != lastModPing) {
             lastModernFontStyle = fontStyle;
             lastModernFontScale = fontScale;
+            lastModUser = sUser;
+            lastModFps = sFps;
+            lastModPing = sPing;
             float wmScale = 0.78f;
             cachedTitleW = Render2DHelper.getTextWidth("OpticumeClient", 0.82f);
             cachedUserW = Render2DHelper.getTextWidth(cachedUser, wmScale);
@@ -194,8 +221,12 @@ public class WatermarkHud extends Module {
             cachedPingW = Render2DHelper.getTextWidth(cachedPingStr, wmScale);
             cachedBpsW = Render2DHelper.getTextWidth(cachedBpsStr, wmScale);
             cachedXyzW = Render2DHelper.getTextWidth(cachedXyzStr, wmScale);
-            cachedTotalW = 24.0f + cachedTitleW + 14.0f + cachedUserW + 22.0f + cachedFpsW + 22.0f
-                    + cachedPingW + 22.0f + cachedBpsW + 22.0f + cachedXyzW + 12.0f;
+            cachedTotalW = 24.0f + cachedTitleW + 14.0f
+                    + (sUser ? cachedUserW + 13.0f : 0.0f)
+                    + (sFps ? 13.0f + cachedFpsW + 13.0f : 0.0f)
+                    + (sPing ? 13.0f + cachedPingW + 13.0f : 0.0f)
+                    + 13.0f + cachedBpsW + 13.0f
+                    + 13.0f + cachedXyzW + 8.0f;
         }
     }
 
@@ -233,7 +264,12 @@ public class WatermarkHud extends Module {
         dragWidget.setBounds(cachedTotalW, h);
         applyHorizontalAlignment();
         float x = dragWidget.getX();
-        float y = dragWidget.getY();
+        float rawY = dragWidget.getY();
+        float targetShift = dragWidget.isDragging() ? 0.0f
+                : Math.max(computeBossBarShift(x, cachedTotalW, rawY), computeDynamicIslandShift(x, cachedTotalW, rawY));
+        wmBossShift += (targetShift - wmBossShift) * 0.16f;
+        if (wmBossShift < 0.05f) wmBossShift = 0.0f;
+        float y = rawY + wmBossShift;
 
         HudPanelRenderer.drawSurface(context, "Watermark", x, y, cachedTotalW, h, 6.0f, 225, 44);
 
@@ -251,24 +287,28 @@ public class WatermarkHud extends Module {
         drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
         curX += 6.0f;
 
-        Render2DHelper.drawScaledText(context, cachedUser, curX, y + 7.0f, textCol, scale, false);
-        curX += cachedUserW + 6.0f;
-        drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
-        curX += 6.0f;
-
-        Render2DHelper.drawTextureFloat(context, TextureAssets.FPS_ICON, curX, y + 5.5f, 10.0f, 10.0f, c2);
-        curX += 13.0f;
-        Render2DHelper.drawScaledText(context, cachedFpsStr, curX, y + 7.0f, textCol, scale, false);
-        curX += cachedFpsW + 6.0f;
-        drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
-        curX += 6.0f;
-
-        Render2DHelper.drawTextureFloat(context, TextureAssets.PING_ICON, curX, y + 5.5f, 10.0f, 10.0f, c1);
-        curX += 13.0f;
-        Render2DHelper.drawScaledText(context, cachedPingStr, curX, y + 7.0f, textCol, scale, false);
-        curX += cachedPingW + 6.0f;
-        drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
-        curX += 6.0f;
+        if (showUser.isEnabled()) {
+            Render2DHelper.drawScaledText(context, cachedUser, curX, y + 7.0f, textCol, scale, false);
+            curX += cachedUserW + 6.0f;
+            drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
+            curX += 6.0f;
+        }
+        if (showFps.isEnabled()) {
+            Render2DHelper.drawTextureFloat(context, TextureAssets.FPS_ICON, curX, y + 5.5f, 10.0f, 10.0f, c2);
+            curX += 13.0f;
+            Render2DHelper.drawScaledText(context, cachedFpsStr, curX, y + 7.0f, textCol, scale, false);
+            curX += cachedFpsW + 6.0f;
+            drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
+            curX += 6.0f;
+        }
+        if (showPing.isEnabled()) {
+            Render2DHelper.drawTextureFloat(context, TextureAssets.PING_ICON, curX, y + 5.5f, 10.0f, 10.0f, c1);
+            curX += 13.0f;
+            Render2DHelper.drawScaledText(context, cachedPingStr, curX, y + 7.0f, textCol, scale, false);
+            curX += cachedPingW + 6.0f;
+            drawDivider(context, curX, y + 5.0f, h - 10.0f, c1);
+            curX += 6.0f;
+        }
 
         Render2DHelper.drawTextureFloat(context, TextureAssets.SPEED_ICON, curX, y + 5.5f, 10.0f, 10.0f, c2);
         curX += 13.0f;
@@ -375,87 +415,154 @@ public class WatermarkHud extends Module {
         float hourW = relicHourW;
         float colonW = relicColonW;
 
+        boolean rUser = showUser.isEnabled();
+        boolean rFps = showFps.isEnabled();
+        boolean rTime = showTime.isEnabled();
+        boolean rServer = showServer.isEnabled();
+        boolean rPing = showPing.isEnabled();
+
         float iconS = 7.2f;
         float sepGap = 6.5f;
-        float w1 = 8.0f + iconS + 4.5f + nameW + sepGap + 1.5f + sepGap
-                + iconS + 4.0f + fpsValW + 2.0f + fpsSubW + sepGap + 1.5f + sepGap
-                + iconS + 4.0f + timeW + 8.0f;
+        int row1Count = 0;
+        float w1Inner = 0.0f;
+        if (rUser) {
+            w1Inner += iconS + 4.5f + nameW;
+            row1Count++;
+        }
+        if (rFps) {
+            if (row1Count > 0) w1Inner += sepGap + 1.5f + sepGap;
+            w1Inner += iconS + 4.0f + fpsValW + 2.0f + fpsSubW;
+            row1Count++;
+        }
+        if (rTime) {
+            if (row1Count > 0) w1Inner += sepGap + 1.5f + sepGap;
+            w1Inner += iconS + 4.0f + timeW;
+            row1Count++;
+        }
+        float w1 = row1Count > 0 ? (8.0f + w1Inner + 8.0f) : 0.0f;
 
         float domW = relicDomW;
         float pingValW = relicPingValW;
         float pingSubW = relicPingSubW;
-        float w2 = 7.5f + iconS + 4.0f + domW + sepGap + 1.5f + sepGap
-                + iconS + 4.0f + pingValW + 2.0f + pingSubW + 7.5f;
+        int row2Count = 0;
+        float w2Inner = 0.0f;
+        if (rServer) {
+            w2Inner += iconS + 4.0f + domW;
+            row2Count++;
+        }
+        if (rPing) {
+            if (row2Count > 0) w2Inner += sepGap + 1.5f + sepGap;
+            w2Inner += iconS + 4.0f + pingValW + 2.0f + pingSubW;
+            row2Count++;
+        }
+        float w2 = row2Count > 0 ? (7.5f + w2Inner + 7.5f) : 0.0f;
 
-        float rowW = h + logoGap + w1;
-        float totalH = h + rowGap + h;
+        float rowW = row1Count > 0 ? (h + logoGap + w1) : h;
+        float totalH = row2Count > 0 ? (h + rowGap + h) : h;
         dragWidget.setBounds(rowW, totalH);
         applyHorizontalAlignment();
 
         float x = dragWidget.getX();
         float rawY = dragWidget.getY();
-        float targetShift = dragWidget.isDragging() ? 0.0f : computeBossBarShift(x, rowW, rawY);
+        float targetShift = dragWidget.isDragging() ? 0.0f
+                : Math.max(computeBossBarShift(x, rowW, rawY), computeDynamicIslandShift(x, rowW, rawY));
         wmBossShift += (targetShift - wmBossShift) * 0.16f;
         if (wmBossShift < 0.05f) wmBossShift = 0.0f;
         float y = rawY + wmBossShift;
 
-        float x2 = x + (rowW - w2) * 0.5f;
-        float y2 = y + h + rowGap;
-
         HudPanelRenderer.drawSurface(context, "Watermark", x, y, h, h, 5.5f, 232, 42);
-        HudPanelRenderer.drawSurface(context, "Watermark", x + h + logoGap, y, w1, h, 5.5f, 232, 34);
-        HudPanelRenderer.drawSurface(context, "Watermark", x2, y2, w2, h, 5.5f, 232, 34);
-
         float cy1 = y + h * 0.5f;
         HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_BOLT, x + (h - 10.5f) * 0.5f, cy1, 10.5f, c1, 1.0f);
 
-        float cx = x + h + logoGap + 8.0f;
-        HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_USER, cx, cy1, iconS, c1, 1.0f);
-        cx += iconS + 4.5f;
-        HudPanelRenderer.drawHudText(context, fontKey, username, cx, cy1 - textSize * 0.5f, textSize, textCol);
-        cx += nameW + sepGap;
-        Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
-        cx += 1.5f + sepGap;
-
-        HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_GAUGE, cx, cy1, iconS, c1, 1.0f);
-        cx += iconS + 4.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, fpsVal, cx, cy1 - textSize * 0.5f, textSize, textCol);
-        cx += fpsValW + 2.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, "FPS", cx, cy1 - subSize * 0.35f, subSize, mutedCol);
-        cx += fpsSubW + sepGap;
-        Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
-        cx += 1.5f + sepGap;
-
-        HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_CLOCK, cx, cy1, iconS, c1, 1.0f);
-        cx += iconS + 4.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, hourStr, cx, cy1 - textSize * 0.5f, textSize, textCol);
-        cx += hourW;
-        HudPanelRenderer.drawHudText(context, fontKey, ":", cx, cy1 - textSize * 0.5f, textSize, c1);
-        cx += colonW;
-        HudPanelRenderer.drawHudText(context, fontKey, minStr, cx, cy1 - textSize * 0.5f, textSize, textCol);
-
-        float cy2 = y2 + h * 0.5f;
-        cx = x2 + 7.5f;
-        HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_HOME, cx, cy2, iconS, c1, 1.0f);
-        cx += iconS + 4.0f;
-        if (!domPart0.isEmpty()) {
-            HudPanelRenderer.drawHudText(context, fontKey, domPart0, cx, cy2 - textSize * 0.5f, textSize, c1);
-            cx += relicDomW0;
+        if (row1Count > 0) {
+            HudPanelRenderer.drawSurface(context, "Watermark", x + h + logoGap, y, w1, h, 5.5f, 232, 34);
+            float cx = x + h + logoGap + 8.0f;
+            int drawn = 0;
+            if (rUser) {
+                HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_USER, cx, cy1, iconS, c1, 1.0f);
+                cx += iconS + 4.5f;
+                HudPanelRenderer.drawHudText(context, fontKey, username, cx, cy1 - textSize * 0.5f, textSize, textCol);
+                cx += nameW;
+                drawn++;
+            }
+            if (rFps) {
+                if (drawn > 0) {
+                    cx += sepGap;
+                    Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
+                    cx += 1.5f + sepGap;
+                }
+                HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_GAUGE, cx, cy1, iconS, c1, 1.0f);
+                cx += iconS + 4.0f;
+                HudPanelRenderer.drawHudText(context, fontKey, fpsVal, cx, cy1 - textSize * 0.5f, textSize, textCol);
+                cx += fpsValW + 2.0f;
+                HudPanelRenderer.drawHudText(context, fontKey, "FPS", cx, cy1 - subSize * 0.35f, subSize, mutedCol);
+                cx += fpsSubW;
+                drawn++;
+            }
+            if (rTime) {
+                if (drawn > 0) {
+                    cx += sepGap;
+                    Render2DHelper.drawRoundedRectFloat(context, cx, cy1 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
+                    cx += 1.5f + sepGap;
+                }
+                HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_CLOCK, cx, cy1, iconS, c1, 1.0f);
+                cx += iconS + 4.0f;
+                HudPanelRenderer.drawHudText(context, fontKey, hourStr, cx, cy1 - textSize * 0.5f, textSize, textCol);
+                cx += hourW;
+                HudPanelRenderer.drawHudText(context, fontKey, ":", cx, cy1 - textSize * 0.5f, textSize, c1);
+                cx += colonW;
+                HudPanelRenderer.drawHudText(context, fontKey, minStr, cx, cy1 - textSize * 0.5f, textSize, textCol);
+            }
         }
-        HudPanelRenderer.drawHudText(context, fontKey, domPart1, cx, cy2 - textSize * 0.5f, textSize, textCol);
-        cx += relicDomW1;
-        if (!domPart2.isEmpty()) {
-            HudPanelRenderer.drawHudText(context, fontKey, domPart2, cx, cy2 - textSize * 0.5f, textSize, c2);
-        }
-        cx = x2 + 7.5f + iconS + 4.0f + domW + sepGap;
-        Render2DHelper.drawRoundedRectFloat(context, cx, cy2 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
-        cx += 1.5f + sepGap;
 
-        HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_GLOBE, cx, cy2, iconS, c1, 1.0f);
-        cx += iconS + 4.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, pingVal, cx, cy2 - textSize * 0.5f, textSize, textCol);
-        cx += pingValW + 2.0f;
-        HudPanelRenderer.drawHudText(context, fontKey, "MS", cx, cy2 - subSize * 0.35f, subSize, mutedCol);
+        if (row2Count > 0) {
+            float x2 = x + (rowW - w2) * 0.5f;
+            float y2 = y + h + rowGap;
+            HudPanelRenderer.drawSurface(context, "Watermark", x2, y2, w2, h, 5.5f, 232, 34);
+            float cy2 = y2 + h * 0.5f;
+            float cx = x2 + 7.5f;
+            int drawn2 = 0;
+            if (rServer) {
+                HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_HOME, cx, cy2, iconS, c1, 1.0f);
+                cx += iconS + 4.0f;
+                if (!domPart0.isEmpty()) {
+                    HudPanelRenderer.drawHudText(context, fontKey, domPart0, cx, cy2 - textSize * 0.5f, textSize, c1);
+                    cx += relicDomW0;
+                }
+                HudPanelRenderer.drawHudText(context, fontKey, domPart1, cx, cy2 - textSize * 0.5f, textSize, textCol);
+                cx += relicDomW1;
+                if (!domPart2.isEmpty()) {
+                    HudPanelRenderer.drawHudText(context, fontKey, domPart2, cx, cy2 - textSize * 0.5f, textSize, c2);
+                }
+                cx = x2 + 7.5f + iconS + 4.0f + domW;
+                drawn2++;
+            }
+            if (rPing) {
+                if (drawn2 > 0) {
+                    cx += sepGap;
+                    Render2DHelper.drawRoundedRectFloat(context, cx, cy2 - 2.5f, 1.5f, 5.0f, 0.75f, sepCol);
+                    cx += 1.5f + sepGap;
+                }
+                HudPanelRenderer.drawGlowIcon(context, TextureAssets.DESIRE_HUD_GLOBE, cx, cy2, iconS, c1, 1.0f);
+                cx += iconS + 4.0f;
+                HudPanelRenderer.drawHudText(context, fontKey, pingVal, cx, cy2 - textSize * 0.5f, textSize, textCol);
+                cx += pingValW + 2.0f;
+                HudPanelRenderer.drawHudText(context, fontKey, "MS", cx, cy2 - subSize * 0.35f, subSize, mutedCol);
+            }
+        }
+    }
+
+    static float computeOverlapShift(float x, float w, float rawY, float islX, float islY, float islW, float islH) {
+        if (x >= islX + islW + 6.0f || x + w <= islX - 6.0f) return 0.0f;
+        if (rawY < islY - 4.0f || rawY >= islY + islH + 5.0f) return 0.0f;
+        return Math.max(0.0f, (islY + islH + 5.0f) - rawY);
+    }
+
+    private float computeDynamicIslandShift(float x, float width, float rawY) {
+        if (!avoidIsland.isEnabled()) return 0.0f;
+        if (!DynamicIslandHud.getCurrentBounds(islandBoundsBuf)) return 0.0f;
+        return computeOverlapShift(x, width, rawY,
+                islandBoundsBuf[0], islandBoundsBuf[1], islandBoundsBuf[2], islandBoundsBuf[3]);
     }
 
     private float computeBossBarShift(float x, float width, float y) {

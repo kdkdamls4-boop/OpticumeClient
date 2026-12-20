@@ -167,6 +167,7 @@ public class OpticumeClient implements ClientModInitializer {
             }
             try {
                 dev.opticumeclient.client.services.media.SmtcBridge.getInstance().shutdown();
+                dev.opticumeclient.client.services.media.AudioSpectrumBridge.getInstance().shutdown();
                 dev.opticumeclient.client.services.media.CoverArtManager.getInstance().releaseOnMainThread();
                 dev.opticumeclient.client.services.DiscordRpcService.getInstance().stop();
             } catch (Throwable ignored) {
