@@ -22,8 +22,10 @@ import net.minecraft.client.gui.screens.ChatScreen;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 
@@ -40,6 +42,8 @@ public class HudManager {
     private final List<HudSnapEngine.GuideState> guideStates = new ArrayList<>();
     private final List<HudSnapEngine.RectBounds> snapOthersBuf = new ArrayList<>();
     private final HudEditorOverlay editorOverlay = new HudEditorOverlay();
+    private final Map<Module, Float> moduleAnimProgress = new IdentityHashMap<>();
+    private final float[] animTransformBuf = new float[4];
 
     private DraggableWidget draggedWidget = null;
     private float dragStartX = 0.0f;
@@ -480,24 +484,73 @@ public class HudManager {
             wasMouseDown = false;
         }
 
-        // Render all enabled HUD modules
+        // Render all enabled HUD modules with configurable global entrance animation
+        InterfaceModule ifaceAnim = InterfaceModule.getInstance();
+        String animStyle = ifaceAnim != null ? ifaceAnim.getHudAnimStyle() : "Scale Pop";
+        float animSpeed = ifaceAnim != null ? ifaceAnim.getHudAnimSpeed() : 1.0f;
+        boolean animOff = "Off".equalsIgnoreCase(animStyle);
+
         for (Module m : hudModules) {
-            if (!m.isEnabled()) continue;
+            boolean enabled = m.isEnabled();
+            float prevP = moduleAnimProgress.getOrDefault(m, enabled ? 0.0f : 0.0f);
+            float p;
+            if (animOff) {
+                p = enabled ? 1.0f : 0.0f;
+            } else {
+                float targetP = enabled ? 1.0f : 0.0f;
+                float step = dt * 9.5f * animSpeed;
+                if (prevP < targetP) {
+                    p = Math.min(targetP, prevP + step);
+                } else {
+                    p = Math.max(targetP, prevP - step * 1.4f);
+                }
+            }
+            moduleAnimProgress.put(m, p);
+            if (!enabled || p <= 0.01f) continue;
+
+            computeHudAnimTransform(animStyle, p, animTransformBuf);
+            float animScale = animTransformBuf[0];
+            float animDx = animTransformBuf[1];
+            float animDy = animTransformBuf[2];
+            float animAlpha = animTransformBuf[3];
+
             DraggableWidget w = getWidgetForModule(m);
             float sc = (w != null) ? w.getScale() : 1.0f;
-            if (w != null && Math.abs(sc - 1.0f) > 0.005f) {
-                var pose = context.pose();
-                pose.pushMatrix();
-                pose.translate(w.getX(), w.getY());
-                pose.scale(sc, sc);
-                pose.translate(-w.getX(), -w.getY());
-                try {
+            boolean needTransform = w != null && (Math.abs(sc - 1.0f) > 0.005f
+                    || Math.abs(animScale - 1.0f) > 0.003f
+                    || Math.abs(animDx) > 0.05f
+                    || Math.abs(animDy) > 0.05f);
+
+            HudPanelRenderer.setWidgetAnimAlpha(animAlpha);
+            try {
+                if (needTransform) {
+                    float cx = w.getX() + w.getScaledWidth() * 0.5f;
+                    float cy = w.getY() + w.getScaledHeight() * 0.5f;
+                    var pose = context.pose();
+                    pose.pushMatrix();
+                    if (Math.abs(animDx) > 0.05f || Math.abs(animDy) > 0.05f) {
+                        pose.translate(animDx, animDy);
+                    }
+                    if (Math.abs(animScale - 1.0f) > 0.003f) {
+                        pose.translate(cx, cy);
+                        pose.scale(animScale, animScale);
+                        pose.translate(-cx, -cy);
+                    }
+                    if (Math.abs(sc - 1.0f) > 0.005f) {
+                        pose.translate(w.getX(), w.getY());
+                        pose.scale(sc, sc);
+                        pose.translate(-w.getX(), -w.getY());
+                    }
+                    try {
+                        m.onRender2D(context, tickDelta);
+                    } finally {
+                        pose.popMatrix();
+                    }
+                } else {
                     m.onRender2D(context, tickDelta);
-                } finally {
-                    pose.popMatrix();
                 }
-            } else {
-                m.onRender2D(context, tickDelta);
+            } finally {
+                HudPanelRenderer.setWidgetAnimAlpha(1.0f);
             }
         }
 
@@ -619,12 +672,13 @@ public class HudManager {
         }
 
         if (editorOverlay.isOpen()) {
-            if (button == 0) {
-                if (editorOverlay.isPointInside(mx, my)) {
+            if (editorOverlay.isPointInside(mx, my)) {
+                if (button == 0 || button == 1) {
                     editorOverlay.handleMousePress(mx, my, button, screenW, screenH, this);
-                } else {
-                    editorOverlay.close();
                 }
+                return;
+            } else if (button == 0) {
+                editorOverlay.close();
                 return;
             }
         }
@@ -666,6 +720,7 @@ public class HudManager {
         if (inGui && !inHudEditorMode && ClickGuiScreen.isMouseOverWindow(mx, my)) return false;
 
         if (editorOverlay.isOpen() && editorOverlay.isPointInside(mx, my)) {
+            editorOverlay.handleMouseScroll(verticalAmount);
             return true;
         }
 
@@ -678,6 +733,66 @@ public class HudManager {
             }
         }
         return false;
+    }
+
+    /**
+     * Pure-Java HUD entrance animation transform helper.
+     * Writes {@code [scale, dx, dy, alpha]} into {@code out4}.
+     */
+    public static void computeHudAnimTransform(String style, float progress, float[] out4) {
+        if (out4 == null || out4.length < 4) return;
+        float p = Math.max(0.0f, Math.min(1.0f, progress));
+        String mode = style != null ? style : "Scale Pop";
+        switch (mode) {
+            case "Off" -> {
+                out4[0] = 1.0f;
+                out4[1] = 0.0f;
+                out4[2] = 0.0f;
+                out4[3] = p > 0.5f ? 1.0f : 0.0f;
+            }
+            case "Bounce" -> {
+                float c1 = 1.70158f;
+                float c3 = c1 + 1.0f;
+                float pm1 = p - 1.0f;
+                float e = 1.0f + c3 * pm1 * pm1 * pm1 + c1 * pm1 * pm1;
+                out4[0] = 0.72f + (1.0f - 0.72f) * e;
+                out4[1] = 0.0f;
+                out4[2] = 0.0f;
+                out4[3] = Math.max(0.0f, Math.min(1.0f, p * 1.4f));
+            }
+            case "Slide Up" -> {
+                float inv = 1.0f - p;
+                float e = 1.0f - inv * inv * inv;
+                out4[0] = 0.94f + 0.06f * e;
+                out4[1] = 0.0f;
+                out4[2] = (1.0f - e) * 14.0f;
+                out4[3] = e;
+            }
+            case "Slide Down" -> {
+                float inv = 1.0f - p;
+                float e = 1.0f - inv * inv * inv;
+                out4[0] = 0.94f + 0.06f * e;
+                out4[1] = 0.0f;
+                out4[2] = -(1.0f - e) * 14.0f;
+                out4[3] = e;
+            }
+            case "Fade" -> {
+                float inv = 1.0f - p;
+                float e = 1.0f - inv * inv * inv;
+                out4[0] = 0.96f + 0.04f * e;
+                out4[1] = 0.0f;
+                out4[2] = 0.0f;
+                out4[3] = e;
+            }
+            default -> { // Scale Pop
+                float inv = 1.0f - p;
+                float e = 1.0f - inv * inv * inv;
+                out4[0] = 0.78f + 0.22f * e;
+                out4[1] = 0.0f;
+                out4[2] = 0.0f;
+                out4[3] = e;
+            }
+        }
     }
 
     public List<Module> getHudModules() {

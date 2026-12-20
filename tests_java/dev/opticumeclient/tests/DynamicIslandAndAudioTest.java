@@ -1,10 +1,16 @@
 package dev.opticumeclient.tests;
 
 import dev.opticumeclient.client.hud.DynamicIslandHud;
+import dev.opticumeclient.client.hud.HudEditorOverlay;
+import dev.opticumeclient.client.hud.HudManager;
 import dev.opticumeclient.client.hud.WatermarkHud;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.services.media.AudioSpectrumBridge;
+import dev.opticumeclient.client.services.media.CoverArtManager;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 import java.lang.reflect.Method;
 
 /**
@@ -111,6 +117,51 @@ public final class DynamicIslandAndAudioTest {
             } finally {
                 island.setEnabled(prev);
             }
+        });
+
+        TestSupport.test("DynamicIslandHud.computeCompactWidth shrinks dynamically when stats are disabled", () -> {
+            float fullW = DynamicIslandHud.computeCompactWidth(false, true, true, 14.0f, 3, 120.0f, 24.0f);
+            float tinyW = DynamicIslandHud.computeCompactWidth(false, true, true, 14.0f, 0, 0.0f, 0.0f);
+            TestSupport.assertTrue(tinyW < 70.0f, "logo+viz only island shrinks below 70px (got " + tinyW + ")");
+            TestSupport.assertTrue(fullW > tinyW + 80.0f, "full island expands significantly wider than minimal island");
+        });
+
+        TestSupport.test("CoverArtManager.roundImageCorners produces transparent corners and opaque center", () -> {
+            BufferedImage src = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = src.createGraphics();
+            g.setColor(Color.MAGENTA);
+            g.fillRect(0, 0, 64, 64);
+            g.dispose();
+
+            BufferedImage rounded = CoverArtManager.roundImageCorners(src, 0.18f);
+            int cornerAlpha = (rounded.getRGB(0, 0) >>> 24) & 0xFF;
+            int centerAlpha = (rounded.getRGB(32, 32) >>> 24) & 0xFF;
+            TestSupport.assertEquals(0, cornerAlpha, "top-left corner is fully transparent");
+            TestSupport.assertEquals(255, centerAlpha, "center pixel stays fully opaque");
+        });
+
+        TestSupport.test("HudManager.computeHudAnimTransform covers all 6 HUD entrance styles", () -> {
+            float[] out = new float[4];
+            String[] styles = {"Scale Pop", "Bounce", "Slide Up", "Slide Down", "Fade", "Off"};
+            for (String s : styles) {
+                HudManager.computeHudAnimTransform(s, 1.0f, out);
+                TestSupport.assertNear(1.0f, out[0], 1e-3, s + " p=1 scale=1");
+                TestSupport.assertNear(0.0f, out[1], 1e-3, s + " p=1 dx=0");
+                TestSupport.assertNear(0.0f, out[2], 1e-3, s + " p=1 dy=0");
+                TestSupport.assertNear(1.0f, out[3], 1e-3, s + " p=1 alpha=1");
+            }
+            HudManager.computeHudAnimTransform("Slide Up", 0.0f, out);
+            TestSupport.assertTrue(out[2] > 10.0f, "Slide Up starts below target");
+            HudManager.computeHudAnimTransform("Slide Down", 0.0f, out);
+            TestSupport.assertTrue(out[2] < -10.0f, "Slide Down starts above target");
+        });
+
+        TestSupport.test("HudEditorOverlay.computeFullOverlayHeight expands for settings and clamps to viewport", () -> {
+            float base = HudEditorOverlay.computeOverlayHeight("DynamicIsland");
+            float withSettings = HudEditorOverlay.computeFullOverlayHeight("DynamicIsland", 6, 540.0f);
+            float clamped = HudEditorOverlay.computeFullOverlayHeight("DynamicIsland", 20, 260.0f);
+            TestSupport.assertTrue(withSettings > base + 80.0f, "overlay grows for module settings");
+            TestSupport.assertTrue(clamped <= 236.0f + 1e-3, "overlay clamps safely inside short viewport");
         });
     }
 

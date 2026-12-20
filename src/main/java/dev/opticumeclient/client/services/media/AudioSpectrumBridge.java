@@ -44,8 +44,10 @@ public final class AudioSpectrumBridge {
                 private const int eConsole = 0;
                 private const int AUDCLNT_SHAREMODE_SHARED = 0;
                 private const uint AUDCLNT_STREAMFLAGS_LOOPBACK = 0x00020000;
-                private const int RING_SIZE = 512;
+                private const int RING_SIZE = 1024;
                 private static readonly float[] FREQS = { 85f, 320f, 1200f, 4200f };
+                private static readonly float[] BAND_GAINS = { 1.15f, 1.05f, 1.15f, 1.30f };
+                private static readonly byte[] _f4 = new byte[4];
 
                 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
                 private class MMDeviceEnumerator {}
@@ -101,7 +103,7 @@ public final class AudioSpectrumBridge {
                 private static readonly float[] _ring = new float[RING_SIZE];
                 private static int _ringIdx = 0;
                 private static readonly float[] _smooth = new float[4];
-                private static readonly float[] _agc = { 0.12f, 0.10f, 0.08f, 0.06f };
+                private static readonly float[] _agc = { 0.08f, 0.07f, 0.06f, 0.04f };
 
                 public static bool Init() {
                     Dispose();
@@ -128,9 +130,9 @@ public final class AudioSpectrumBridge {
                                 IntPtr pFmt;
                                 if (_audioClient.GetMixFormat(out pFmt) == 0 && pFmt != IntPtr.Zero) {
                                     _formatTag = Marshal.ReadInt16(pFmt, 0) & 0xFFFF;
-                                    _channels = Math.Max(1, Marshal.ReadInt16(pFmt, 2));
+                                    _channels = Math.Max(1, (int)Marshal.ReadInt16(pFmt, 2));
                                     _sampleRate = Math.Max(8000, Marshal.ReadInt32(pFmt, 4));
-                                    _bitsPerSample = Marshal.ReadInt16(pFmt, 14);
+                                    _bitsPerSample = (int)Marshal.ReadInt16(pFmt, 14);
                                     int hr = _audioClient.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 500000L, 0L, pFmt, IntPtr.Zero);
                                     Marshal.FreeCoTaskMem(pFmt);
                                     if (hr == 0) {
@@ -169,10 +171,9 @@ public final class AudioSpectrumBridge {
                                     if (!silent) {
                                         int baseOff = (int)(f * frameBytes);
                                         if ((_formatTag == 3 || _formatTag == 0xFFFE) && _bitsPerSample == 32) {
-                                            byte[] buf = new byte[4];
                                             for (int ch = 0; ch < _channels; ch++) {
-                                                Marshal.Copy(IntPtr.Add(pData, baseOff + ch * 4), buf, 0, 4);
-                                                mono += BitConverter.ToSingle(buf, 0);
+                                                Marshal.Copy(IntPtr.Add(pData, baseOff + ch * 4), _f4, 0, 4);
+                                                mono += BitConverter.ToSingle(_f4, 0);
                                             }
                                             mono /= _channels;
                                         } else if (_formatTag == 1 && _bitsPerSample == 16) {
@@ -234,12 +235,15 @@ public final class AudioSpectrumBridge {
                         float power = s1 * s1 + s2 * s2 - coeff * s1 * s2;
                         float mag = power > 0f ? (float)Math.Sqrt(power) / (RING_SIZE * 0.5f) : 0f;
                         if (mag > _agc[b]) {
-                            _agc[b] = _agc[b] * 0.65f + mag * 0.35f;
+                            _agc[b] = _agc[b] * 0.55f + mag * 0.45f;
                         } else {
-                            _agc[b] = Math.Max(0.015f, _agc[b] * 0.992f);
+                            _agc[b] = Math.Max(0.008f, _agc[b] * 0.985f);
                         }
-                        float norm = mag < 0.0025f ? 0f : Math.Min(1f, Math.Max(0f, mag / _agc[b]));
-                        float rate = norm > _smooth[b] ? 0.62f : 0.22f;
+                        float norm = mag < 0.0012f ? 0f : Math.Min(1f, Math.Max(0f, mag / _agc[b]));
+                        if (norm > 0f) {
+                            norm = Math.Min(1f, (float)Math.Pow(norm, 0.72) * BAND_GAINS[b]);
+                        }
+                        float rate = norm > _smooth[b] ? 0.72f : 0.24f;
                         _smooth[b] += (norm - _smooth[b]) * rate;
                     }
                 }

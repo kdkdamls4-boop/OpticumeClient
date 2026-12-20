@@ -39,6 +39,10 @@ public class InterfaceModule extends Module {
             2.0, 1.0, 4.0, 1.0);
     private final NumberSetting blurOffset = new NumberSetting("BlurRadius", "Радиус размытия жидкого стекла",
             2.0, 0.5, 4.0, 0.25);
+    private final ModeSetting hudAnimStyle = new ModeSetting("HUD Anim", "Анимация появления и скрытия HUD-виджетов",
+            "Scale Pop", "Scale Pop", "Bounce", "Slide Up", "Slide Down", "Fade", "Off");
+    private final NumberSetting hudAnimSpeed = new NumberSetting("Anim Speed", "Скорость анимации HUD",
+            1.0, 0.5, 2.0, 0.1);
     private final BooleanSetting rightClickMenu = new BooleanSetting("WidgetMenu", "ПКМ по виджету в чате открывает настройки фона", true);
 
     private final BooleanSetting globalMcTheme = new BooleanSetting("MC Theme", "Глобальная темизация всего интерфейса Minecraft",
@@ -90,6 +94,8 @@ public class InterfaceModule extends Module {
         addSetting(glassOpacity);
         addSetting(blurPasses);
         addSetting(blurOffset);
+        addSetting(hudAnimStyle);
+        addSetting(hudAnimSpeed);
         addSetting(rightClickMenu);
         addSetting(globalMcTheme);
         addSetting(buttonMode);
@@ -209,5 +215,13 @@ public class InterfaceModule extends Module {
 
     public String getButtonHoverFx() {
         return buttonHoverFx.getMode();
+    }
+
+    public String getHudAnimStyle() {
+        return isEnabled() ? hudAnimStyle.getMode() : "Off";
+    }
+
+    public float getHudAnimSpeed() {
+        return Math.max(0.5f, Math.min(2.0f, hudAnimSpeed.getFloatValue()));
     }
 }

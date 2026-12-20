@@ -13,6 +13,10 @@ import net.minecraft.util.Mth;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
+import java.awt.AlphaComposite;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -320,6 +324,7 @@ public final class CoverArtManager {
                 }
                 BufferedImage img = reader.read(0);
                 if (img == null) return null;
+                img = roundImageCorners(img, 0.18f);
                 ByteArrayOutputStream baos = new ByteArrayOutputStream();
                 ImageIO.write(img, "PNG", baos);
                 return baos.toByteArray();
@@ -329,5 +334,31 @@ public final class CoverArtManager {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    /**
+     * Applies crisp antialiased rounded corners to album cover artwork so DynamicIsland,
+     * MediaPlayer, and main menu widgets render smooth rounded thumbnails with zero extra shaders.
+     */
+    public static BufferedImage roundImageCorners(BufferedImage src, float radiusRatio) {
+        if (src == null) return null;
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w <= 0 || h <= 0) return src;
+        float clamped = Math.max(0.0f, Math.min(0.5f, radiusRatio));
+        float arc = Math.min(w, h) * clamped * 2.0f;
+        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g2 = out.createGraphics();
+        try {
+            g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g2.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g2.fill(new RoundRectangle2D.Float(0.0f, 0.0f, w, h, arc, arc));
+            g2.setComposite(AlphaComposite.SrcIn);
+            g2.drawImage(src, 0, 0, w, h, null);
+        } finally {
+            g2.dispose();
+        }
+        return out;
     }
 }

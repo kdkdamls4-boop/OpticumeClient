@@ -3,7 +3,9 @@ package dev.opticumeclient.client.ui.menu;
 import dev.opticumeclient.OpticumeClient;
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.FireRingRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.services.media.AudioSpectrumBridge;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.render.ThemeShimmerScope;
@@ -282,11 +284,18 @@ final class DesireMenuView {
         int accent1 = orbPair[0];
         int accent2 = orbPair[1];
 
-        float pulseScale = 1.0f + beat * 0.055f + hv * 0.045f;
+        float pulseScale = 1.0f + beat * 0.065f + hv * 0.045f;
         float r = layout.orbRadius * pulseScale;
         float x = layout.orbCx - r;
         float y = layout.orbCy - r;
         float d = r * 2.0f;
+
+        float[] orbBands = new float[4];
+        AudioSpectrumBridge.getInstance().getBands(orbBands);
+        orbBands[0] = Math.max(orbBands[0], beat * 0.65f);
+        orbBands[1] = Math.max(orbBands[1], beat * 0.45f);
+        FireRingRenderer.renderFireRing(context, layout.orbCx, layout.orbCy, r * 1.06f, time, orbBands,
+                accent1, accent2, alpha * 0.92f, false);
 
         Render2DHelper.drawGlow(context, x, y, d, d, 18.0f * u,
                 ColorUtils.withAlpha(accent1, Math.round((55.0f + beat * 45.0f + hv * 55.0f) * alpha)));

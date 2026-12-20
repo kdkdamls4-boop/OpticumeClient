@@ -3,7 +3,9 @@ package dev.opticumeclient.client.ui.menu;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.FireRingRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.services.media.AudioSpectrumBridge;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.render.ThemeShimmerScope;
@@ -503,14 +505,32 @@ final class OsuLazerMenuView {
         float d = r * 2.0f;
         Matrix3x2fStack pose = context.pose();
 
+        // 0. Organic Fire Ring plasma behind osu! logo driven by real WASAPI audio
+        float[] osuBands = new float[4];
+        AudioSpectrumBridge audioBridge = AudioSpectrumBridge.getInstance();
+        audioBridge.getBands(osuBands);
+        boolean liveAudio = audioBridge.isWorkerAlive() && audioBridge.getPeak() > 0.015f;
+        osuBands[0] = Math.max(osuBands[0], beat * 0.55f);
+        osuBands[1] = Math.max(osuBands[1], beat * 0.35f);
+        FireRingRenderer.renderFireRing(context, cx, cy, r * 1.08f, time, osuBands, accent1, accent2, alpha * 0.90f, false);
+
         // 1. Radial 360-degree visualizer bars around logo
         int timeBucket = (int) Math.floor(time * 8.0f);
-        float lerpK = 1.0f - (float) Math.exp(-16.0f * dt);
+        float lerpK = 1.0f - (float) Math.exp(-20.0f * dt);
         float lenScale = u * (r / Math.max(1.0f, LOGO_R_TOP * u));
-        int barCol = ColorUtils.withAlpha(0xFFFFFFFF, Math.round(51.0f * alpha));
+        int barCol = ColorUtils.withAlpha(0xFFFFFFFF, Math.round((liveAudio ? 92.0f : 51.0f) * alpha));
         for (int i = 0; i < VIS_BARS; i++) {
             float targetAmp;
-            if (playing) {
+            if (liveAudio) {
+                float pos = (float) i / (float) VIS_BARS;
+                float tri = pos < 0.5f ? (pos * 2.0f) : ((1.0f - pos) * 2.0f);
+                float bf = tri * 3.0f;
+                int b0 = Math.min(3, (int) bf);
+                int b1 = Math.min(3, b0 + 1);
+                float frac = bf - b0;
+                float spec = Mth.lerp(frac, osuBands[b0], osuBands[b1]);
+                targetAmp = spec * (0.65f + 0.35f * barNoise(i, timeBucket));
+            } else if (playing) {
                 float h = barNoise(i, timeBucket);
                 targetAmp = beat * (0.45f + 0.55f * h);
             } else {

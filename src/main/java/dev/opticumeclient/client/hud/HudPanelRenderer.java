@@ -21,8 +21,17 @@ import net.minecraft.resources.Identifier;
  */
 public final class HudPanelRenderer {
     private static String currentWidgetScope = null;
+    private static float widgetAnimAlpha = 1.0f;
 
     private HudPanelRenderer() {
+    }
+
+    public static void setWidgetAnimAlpha(float alpha) {
+        widgetAnimAlpha = Math.max(0.0f, Math.min(1.0f, alpha));
+    }
+
+    public static float getWidgetAnimAlpha() {
+        return widgetAnimAlpha;
     }
 
     public static void beginWidget(String widgetName) {
@@ -59,7 +68,7 @@ public final class HudPanelRenderer {
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
         int accent1 = pair[0];
         int accent2 = pair[1];
-        float alphaFrac = Math.max(0.0f, Math.min(1.0f, baseAlpha / 235.0f));
+        float alphaFrac = Math.max(0.0f, Math.min(1.0f, (baseAlpha / 235.0f) * widgetAnimAlpha));
         if (alphaFrac <= 0.01f) return;
 
         boolean dark = SystemTheme.isDark();
@@ -176,7 +185,7 @@ public final class HudPanelRenderer {
     }
 
     public static int hudTextColor(float alpha) {
-        float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
+        float clamped = Math.max(0.0f, Math.min(1.0f, alpha * widgetAnimAlpha));
         if (!SystemTheme.isOpticumeStyle()) {
             return SystemTheme.fade(SystemTheme.foreground(), clamped);
         }
@@ -189,7 +198,7 @@ public final class HudPanelRenderer {
     }
 
     public static int hudMutedColor(float alpha) {
-        float clamped = Math.max(0.0f, Math.min(1.0f, alpha));
+        float clamped = Math.max(0.0f, Math.min(1.0f, alpha * widgetAnimAlpha));
         if (!SystemTheme.isOpticumeStyle()) {
             return SystemTheme.fade(SystemTheme.mutedFg(), clamped);
         }
@@ -203,11 +212,12 @@ public final class HudPanelRenderer {
 
     public static void drawGlowIcon(GuiGraphicsExtractor context, Identifier tex, float x, float centerY, float size,
                                     int accentColor, float alpha) {
+        float eff = Math.max(0.0f, Math.min(1.0f, alpha * widgetAnimAlpha));
         Render2DHelper.drawTextureFloat(context, TextureAssets.DESIRE_GLOW,
                 x - size * 0.55f, centerY - size * 0.9f, size * 2.1f, size * 1.8f,
-                ColorUtils.withAlpha(accentColor, Math.round(44.0f * alpha)));
+                ColorUtils.withAlpha(accentColor, Math.round(44.0f * eff)));
         Render2DHelper.drawTextureFloat(context, tex, x, centerY - size * 0.5f, size, size,
-                ColorUtils.withAlphaFactor(accentColor, alpha));
+                ColorUtils.withAlphaFactor(accentColor, eff));
     }
 
     public static float measureHud(String fontKey, String text, float pxSize) {

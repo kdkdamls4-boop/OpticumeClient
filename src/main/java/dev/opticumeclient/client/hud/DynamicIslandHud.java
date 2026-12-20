@@ -5,6 +5,7 @@ import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.FireRingRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
@@ -31,7 +32,8 @@ import java.util.Date;
  * and audio-reactive visualizer (Bars, Dots, Ring, Wave) powered by {@link AudioSpectrumBridge}.
  */
 public class DynamicIslandHud extends Module {
-    private static final float COMPACT_BASE_W = 148.0f;
+    private static final float COMPACT_MIN_W = 26.0f;
+    private static final float COMPACT_INIT_W = 68.0f;
     private static final float COMPACT_H = 22.0f;
     private static final float MUSIC_H = 27.0f;
     private static final float EXPANDED_H = 30.0f;
@@ -55,7 +57,7 @@ public class DynamicIslandHud extends Module {
     private final BooleanSetting showVisualizer = new BooleanSetting(
             "Show Visualizer", "Показывать визуализатор звука/эквалайзер", true);
     private final ModeSetting visualizerStyle = new ModeSetting(
-            "Visualizer Style", "Вид визуализатора", "Bars", "Bars", "Dots", "Ring", "Wave")
+            "Visualizer Style", "Вид визуализатора", "Bars", "Bars", "Dots", "Ring", "Fire Ring", "Wave")
             .visibleWhen(showVisualizer::isEnabled);
     private final BooleanSetting audioReactive = new BooleanSetting(
             "Audio Reactive", "Реагировать на реальный системный звук Windows (WASAPI Loopback)", true)
@@ -83,7 +85,7 @@ public class DynamicIslandHud extends Module {
 
     private final HudManager.DraggableWidget dragWidget;
 
-    private float curW = COMPACT_BASE_W;
+    private float curW = COMPACT_INIT_W;
     private float curH = COMPACT_H;
     private float expandBlend = 0.0f;
     private long lastFrameNanos = System.nanoTime();
@@ -129,7 +131,7 @@ public class DynamicIslandHud extends Module {
                 "DynamicIsland",
                 posX.getFloatValue(),
                 posY.getFloatValue(),
-                COMPACT_BASE_W,
+                COMPACT_INIT_W,
                 COMPACT_H,
                 this::isEnabled,
                 this::onWidgetMoved
@@ -173,10 +175,10 @@ public class DynamicIslandHud extends Module {
             float screenW = (mc != null && mc.getWindow() != null) ? mc.getWindow().getGuiScaledWidth() : 960.0f;
             if (Math.abs(newCenterX - screenW * 0.5f) > 14.0f) {
                 autoCenter.setValue(false);
-                posX.setValue((double) Math.round(newCenterX - COMPACT_BASE_W * sc * 0.5f));
+                posX.setValue((double) Math.round(newCenterX - COMPACT_INIT_W * sc * 0.5f));
             }
         } else if (!autoCenter.isEnabled()) {
-            posX.setValue((double) Math.round(newCenterX - COMPACT_BASE_W * sc * 0.5f));
+            posX.setValue((double) Math.round(newCenterX - COMPACT_INIT_W * sc * 0.5f));
         }
     }
 
@@ -208,8 +210,8 @@ public class DynamicIslandHud extends Module {
             AudioSpectrumBridge bridge = AudioSpectrumBridge.getInstance();
             bridge.getBands(rawBands);
             boolean alive = bridge.isWorkerAlive();
-            float attack = Math.min(1.0f, dt * 28.0f);
-            float decay = Math.min(1.0f, dt * 9.0f);
+            float attack = Math.min(1.0f, dt * 36.0f);
+            float decay = Math.min(1.0f, dt * 11.0f);
             for (int i = 0; i < 4; i++) {
                 float target;
                 if (alive) {
@@ -233,37 +235,81 @@ public class DynamicIslandHud extends Module {
 
     private float getVisualizerWidth() {
         if (!showVisualizer.isEnabled()) return 0.0f;
-        return visualizerStyle.is("Ring") ? 12.0f : 14.0f;
+        if (visualizerStyle.is("Fire Ring")) return 16.0f;
+        return visualizerStyle.is("Ring") ? 13.0f : 14.0f;
+    }
+
+    /**
+     * Pure-Java compact width calculation allowing the island to shrink dynamically
+     * when optional stats (user, server, time, FPS, ping) are disabled.
+     */
+    public static float computeCompactWidth(boolean blocksMode, boolean showLogo, boolean showViz, float vizW,
+                                            int segCount, float segsTotalW, float sepTotalW) {
+        if (blocksMode) {
+            float sum = 0.0f;
+            int blockCount = 0;
+            if (showLogo) {
+                sum += COMPACT_H;
+                blockCount++;
+            }
+            if (showViz) {
+                if (blockCount > 0) sum += BLOCK_GAP;
+                sum += vizW + 12.0f;
+                blockCount++;
+            }
+            if (segCount > 0) {
+                if (blockCount > 0) sum += BLOCK_GAP;
+                sum += segsTotalW + (segCount - 1) * BLOCK_GAP + segCount * 13.0f;
+                blockCount++;
+            }
+            return Math.max(COMPACT_MIN_W, blockCount > 0 ? sum : COMPACT_H);
+        }
+
+        float leftW = 9.0f;
+        if (showLogo) leftW += 9.5f + 5.5f;
+        if (showViz) leftW += vizW + 6.5f;
+        if (segCount == 0) {
+            return Math.max(COMPACT_MIN_W, (showLogo || showViz) ? (leftW + 12.0f) : 28.0f);
+        }
+        return Math.max(COMPACT_MIN_W, leftW + segsTotalW + sepTotalW + 17.0f);
     }
 
     private void drawVisualizer(GuiGraphicsExtractor context, float vx, float centerY, float vizW,
                                 int c1, int c2, float expandAlpha, float alpha) {
         if (!showVisualizer.isEnabled()) return;
-        float maxH = Mth.lerp(expandAlpha, 6.6f, 9.8f);
-        if (visualizerStyle.is("Dots")) {
+        float maxH = Mth.lerp(expandAlpha, 6.8f, 10.0f);
+        if (visualizerStyle.is("Fire Ring")) {
+            float timeSec = (float) ((System.currentTimeMillis() % 3_600_000L) / 1000.0);
+            FireRingRenderer.renderFireRing(context, vx + vizW * 0.5f, centerY, 4.4f, timeSec, smoothBands, c1, c2, alpha, true);
+        } else if (visualizerStyle.is("Dots")) {
             float spacing = 3.6f;
             float startX = vx + (vizW - spacing * 3.0f) * 0.5f;
             for (int i = 0; i < 4; i++) {
                 float level = smoothBands[i];
-                float r = 1.05f + level * 1.35f;
-                float bounce = -level * 1.6f;
+                float r = 1.05f + level * 1.45f;
+                float bounce = -level * 1.8f;
                 int col = ColorUtils.withAlphaFactor(ColorUtils.interpolateColor(c1, c2, i / 3.0f), alpha);
                 Render2DHelper.drawCircle(context, startX + i * spacing, centerY + bounce, r, col);
             }
         } else if (visualizerStyle.is("Ring")) {
             float bass = smoothBands[0];
             float mid = smoothBands[1];
+            float treble = smoothBands[3];
             float cx = vx + vizW * 0.5f;
-            float outerR = 3.1f + bass * 2.2f;
+            float outerR = 3.0f + bass * 2.5f;
+            float waveR = outerR + 1.6f + mid * 2.4f;
             int ringCol = ColorUtils.interpolateColor(c1, c2, mid);
-            Render2DHelper.drawCircle(context, cx, centerY, outerR + 1.4f,
-                    ColorUtils.withAlpha(ringCol, Math.round((48.0f + 72.0f * bass) * alpha)));
+            // Soft blurred outer wave aura
+            Render2DHelper.drawGlow(context, cx - waveR, centerY - waveR, waveR * 2.0f, waveR * 2.0f, 3.6f,
+                    ColorUtils.withAlpha(ringCol, Math.round((34.0f + 78.0f * bass) * alpha)));
+            Render2DHelper.drawCircle(context, cx, centerY, waveR,
+                    ColorUtils.withAlpha(c2, Math.round((20.0f + 42.0f * mid) * alpha)));
             Render2DHelper.drawCircle(context, cx, centerY, outerR,
                     ColorUtils.withAlpha(ringCol, Math.round(235.0f * alpha)));
-            Render2DHelper.drawCircle(context, cx, centerY, Math.max(1.2f, outerR - 1.35f),
-                    ColorUtils.withAlpha(SystemTheme.bg(), Math.round(220.0f * alpha)));
-            Render2DHelper.drawCircle(context, cx, centerY, 0.9f + mid * 1.1f,
-                    ColorUtils.withAlpha(c2, Math.round(240.0f * alpha)));
+            Render2DHelper.drawCircle(context, cx, centerY, Math.max(1.2f, outerR - 1.3f),
+                    ColorUtils.withAlpha(SystemTheme.bg(), Math.round(218.0f * alpha)));
+            Render2DHelper.drawCircle(context, cx, centerY, 0.9f + treble * 1.3f,
+                    ColorUtils.withAlpha(c2, Math.round(245.0f * alpha)));
         } else if (visualizerStyle.is("Wave")) {
             float b0 = smoothBands[0];
             float b1 = smoothBands[1];
@@ -394,50 +440,15 @@ public class DynamicIslandHud extends Module {
         float sepGap = separatorStyle.is("None") ? 0.0f : 5.5f;
         float blockPadX = 6.5f;
 
-        float compactContentW;
-        if (blocksMode) {
-            float sum = 0.0f;
-            int blockCount = 0;
-            if (showLogo.isEnabled()) {
-                sum += COMPACT_H;
-                blockCount++;
-            }
-            if (showVisualizer.isEnabled()) {
-                if (blockCount > 0) sum += BLOCK_GAP;
-                sum += vizW + 12.0f;
-                blockCount++;
-            }
-            for (int i = 0; i < segCount; i++) {
-                if (blockCount > 0) sum += BLOCK_GAP;
-                sum += segContentW[i] + blockPadX * 2.0f;
-                blockCount++;
-            }
-            compactContentW = blockCount > 0 ? sum : COMPACT_H;
-        } else {
-            float leftW = 9.0f;
-            boolean hasLead = false;
-            if (showLogo.isEnabled()) {
-                leftW += logoS + 5.5f;
-                hasLead = true;
-            }
-            if (showVisualizer.isEnabled()) {
-                leftW += vizW + 6.5f;
-                hasLead = true;
-            }
-            float segsW = 0.0f;
-            for (int i = 0; i < segCount; i++) {
-                if (i > 0) {
-                    segsW += sepGap + sepWidth + sepGap;
-                }
-                segsW += segContentW[i];
-            }
-            if (!hasLead && segCount == 0) {
-                compactContentW = 28.0f;
-            } else {
-                compactContentW = leftW + segsW + 16.0f;
-            }
+        float segsTotalW = 0.0f;
+        for (int i = 0; i < segCount; i++) {
+            segsTotalW += segContentW[i];
         }
-        float compactTargetW = blocksMode ? compactContentW : Math.max(COMPACT_BASE_W, compactContentW);
+        float sepTotalW = segCount > 1 ? (segCount - 1) * (sepGap + sepWidth + sepGap) : 0.0f;
+        float compactTargetW = computeCompactWidth(
+                blocksMode, showLogo.isEnabled(), showVisualizer.isEnabled(), vizW,
+                segCount, segsTotalW, sepTotalW
+        );
 
         float leadOffset = 9.0f + (showLogo.isEnabled() ? logoS + 5.5f : 0.0f) + (showVisualizer.isEnabled() ? vizW + 6.5f : 0.0f);
 
@@ -458,7 +469,7 @@ public class DynamicIslandHud extends Module {
             musicTargetW = Mth.clamp(leadOffset + 22.0f + Math.max(mTitleW, mSubW) + 18.0f, 178.0f, 260.0f);
         }
 
-        float expandedTargetW = Math.max(COMPACT_BASE_W, compactTargetW) + 32.0f;
+        float expandedTargetW = Math.max(COMPACT_INIT_W + 40.0f, compactTargetW + 32.0f);
         if (lastAlert != null) {
             String alertTitle = lastAlert.getTitle();
             String alertDesc = lastAlert.getBody() + lastAlert.getTag();
@@ -495,7 +506,7 @@ public class DynamicIslandHud extends Module {
         // Invariant horizontal center anchor guarantees strictly symmetrical expansion/contraction on both left and right sides
         float anchorCenterX = autoCenter.isEnabled()
                 ? (screenW * 0.5f)
-                : (posX.getFloatValue() + COMPACT_BASE_W * sc * 0.5f);
+                : (posX.getFloatValue() + COMPACT_INIT_W * sc * 0.5f);
 
         float drawX = Mth.clamp(anchorCenterX - scaledW * 0.5f, 4.0f, Math.max(4.0f, screenW - scaledW - 4.0f));
         float drawY = Mth.clamp(posY.getFloatValue(), 2.0f, Math.max(2.0f, screenH - scaledH - 2.0f));

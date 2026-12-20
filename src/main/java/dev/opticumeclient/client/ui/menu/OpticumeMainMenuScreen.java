@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import dev.opticumeclient.client.gui.ClickGuiScreen;
 import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.TextureAssets;
+import dev.opticumeclient.client.services.media.AudioSpectrumBridge;
 import dev.opticumeclient.client.services.media.SmtcBridge;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -54,6 +55,8 @@ public class OpticumeMainMenuScreen extends Screen {
     private volatile String serversHint = "";
 
     private float time = 0.0f;
+    private final float[] menuAudioBands = new float[4];
+    private float smoothMenuBeat = 0.0f;
     private int wallpaperFrom = 0;
     private int wallpaperShown = 0;
     private float wallpaperFade = 1.0f;
@@ -280,9 +283,20 @@ public class OpticumeMainMenuScreen extends Screen {
             pose.scale(fixToGui, fixToGui);
 
             boolean musicPlaying = SmtcBridge.getInstance().getSnapshot().playing();
-            float beat = musicPlaying
-                    ? (float) Math.pow(Math.max(0.0, Math.sin(time * 6.7)), 6.0)
-                    : (0.5f + 0.5f * (float) Math.sin(time * 1.6)) * 0.35f;
+            AudioSpectrumBridge audioBridge = AudioSpectrumBridge.getInstance();
+            audioBridge.notifyConsumerActive();
+            float beat;
+            if (audioBridge.isWorkerAlive()) {
+                audioBridge.getBands(menuAudioBands);
+                float rawBeat = Mth.clamp(menuAudioBands[0] * 0.72f + menuAudioBands[1] * 0.38f, 0.0f, 1.0f);
+                float k = rawBeat > smoothMenuBeat ? Math.min(1.0f, dt * 32.0f) : Math.min(1.0f, dt * 10.0f);
+                smoothMenuBeat += (rawBeat - smoothMenuBeat) * k;
+                beat = Math.max(smoothMenuBeat, musicPlaying ? 0.06f : 0.0f);
+            } else {
+                beat = musicPlaying
+                        ? (float) Math.pow(Math.max(0.0, Math.sin(time * 6.7)), 6.0)
+                        : (0.5f + 0.5f * (float) Math.sin(time * 1.6)) * 0.18f;
+            }
 
             if (menuFade > 0.004f) {
                 if (activeMode == MenuLayoutPreferences.MenuLayoutMode.OSU_LAZER) {
