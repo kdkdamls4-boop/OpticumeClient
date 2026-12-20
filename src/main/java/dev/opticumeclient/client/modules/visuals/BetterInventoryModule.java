@@ -42,6 +42,7 @@ public class BetterInventoryModule extends Module {
     private float openProgress = 1.0f;
     private long lastRenderNs = 0L;
     private boolean posePushed = false;
+    private GuiGraphicsExtractor pushedGraphics = null;
 
     public BetterInventoryModule() {
         super("BetterInventory", "Плавное открытие инвентаря, проценты прочности, подсветка слота и подсказка апгрейда брони", Category.VISUALS);
@@ -63,6 +64,21 @@ public class BetterInventoryModule extends Module {
         lastScreenRef = null;
         openProgress = 1.0f;
         lastRenderNs = 0L;
+        posePushed = false;
+        pushedGraphics = null;
+    }
+
+    private void safePopIfSameFrame(GuiGraphicsExtractor graphics) {
+        if (posePushed) {
+            if (graphics != null && graphics == pushedGraphics) {
+                try {
+                    graphics.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+            posePushed = false;
+            pushedGraphics = null;
+        }
     }
 
     public boolean hasCachedScreenForTest() {
@@ -76,10 +92,7 @@ public class BetterInventoryModule extends Module {
 
     public void onScreenRenderPre(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                   int leftPos, int topPos, int imageWidth, int imageHeight) {
-        if (posePushed && graphics != null) {
-            graphics.pose().popMatrix();
-            posePushed = false;
-        }
+        safePopIfSameFrame(graphics);
         if (!isEnabled() || graphics == null) return;
         AbstractContainerScreen<?> prev = lastScreenRef != null ? lastScreenRef.get() : null;
         long nowNs = System.nanoTime();
@@ -104,6 +117,7 @@ public class BetterInventoryModule extends Module {
             graphics.pose().scale(openProgress, openProgress);
             graphics.pose().translate(-cx, -cy);
             posePushed = true;
+            pushedGraphics = graphics;
         }
 
         if (glassBackdrop.isEnabled()) {
@@ -118,10 +132,7 @@ public class BetterInventoryModule extends Module {
 
     public void onScreenRenderPost(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                    Slot hoveredSlot, int leftPos, int topPos) {
-        if (posePushed && graphics != null) {
-            graphics.pose().popMatrix();
-            posePushed = false;
-        }
+        safePopIfSameFrame(graphics);
         if (!isEnabled() || graphics == null || screen == null || mc.player == null) return;
 
         int accent = ThemeManager.getInstance().getAccentColor(0);

@@ -57,13 +57,17 @@ public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extend
         }
     }
 
+    @Inject(method = "extractContents", at = @At("TAIL"))
+    private void opticume$renderBetterInventoryPost(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        BetterInventoryModule inv = BetterInventoryModule.getInstance();
+        if (inv != null) {
+            inv.onScreenRenderPost((AbstractContainerScreen<?>) (Object) this, graphics, this.hoveredSlot, leftPos, topPos);
+        }
+    }
+
     @Inject(method = "extractRenderState", at = @At("TAIL"))
     private void opticume$renderAutoBuyOverlay(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         AbstractContainerScreen<?> self = (AbstractContainerScreen<?>) (Object) this;
-        BetterInventoryModule inv = BetterInventoryModule.getInstance();
-        if (inv != null && inv.isEnabled()) {
-            inv.onScreenRenderPost(self, graphics, this.hoveredSlot, leftPos, topPos);
-        }
         AuctionHelperModule ah = AuctionHelperModule.getInstance();
         if (ah != null && ah.isEnabled()) {
             ah.renderContainerOverlay(self, graphics, leftPos, topPos);

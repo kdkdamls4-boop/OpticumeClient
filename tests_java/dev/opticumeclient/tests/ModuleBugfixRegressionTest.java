@@ -21,6 +21,9 @@ import dev.opticumeclient.client.modules.visuals.NoFovModule;
 import net.minecraft.network.PacketProcessor;
 import net.minecraft.network.protocol.common.ServerboundResourcePackPacket;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -240,6 +243,28 @@ public final class ModuleBugfixRegressionTest {
             ServerboundResourcePackPacket rp = new ServerboundResourcePackPacket(
                     UUID.randomUUID(), ServerboundResourcePackPacket.Action.ACCEPTED);
             TestSupport.assertFalse(blink.onOutgoingPacket(null, rp), "resource pack packet must bypass Blink");
+        });
+
+        TestSupport.test("BetterInventory pairs pre/post on extractContents and guards matrix pop", () -> {
+            try {
+                String mixin = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/HandledScreenMixin.java"));
+                TestSupport.assertTrue(mixin.contains("@Inject(method = \"extractContents\", at = @At(\"HEAD\"))")
+                                && mixin.contains("opticume$renderBetterInventoryPre"),
+                        "HandledScreenMixin injects BetterInventory pre on extractContents HEAD");
+                TestSupport.assertTrue(mixin.contains("@Inject(method = \"extractContents\", at = @At(\"TAIL\"))")
+                                && mixin.contains("opticume$renderBetterInventoryPost"),
+                        "HandledScreenMixin injects BetterInventory post on extractContents TAIL");
+                int renderStateIdx = mixin.indexOf("@Inject(method = \"extractRenderState\", at = @At(\"TAIL\"))");
+                TestSupport.assertTrue(renderStateIdx > 0
+                                && !mixin.substring(renderStateIdx).contains("onScreenRenderPost"),
+                        "onScreenRenderPost must not sit on extractRenderState TAIL");
+
+                String bi = Files.readString(Path.of("src/main/java/dev/opticumeclient/client/modules/visuals/BetterInventoryModule.java"));
+                TestSupport.assertTrue(bi.contains("pushedGraphics") && bi.contains("safePopIfSameFrame"),
+                        "BetterInventoryModule tracks pushedGraphics and guards cross-frame popMatrix");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to read BetterInventory sources: " + e.getMessage(), e);
+            }
         });
     }
 }
