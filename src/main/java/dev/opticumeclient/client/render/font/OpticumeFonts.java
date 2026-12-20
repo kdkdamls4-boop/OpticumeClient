@@ -45,7 +45,26 @@ public final class OpticumeFonts {
     }
 
     public static boolean isCustomStyle(String style) {
-        return "Modern".equalsIgnoreCase(style) || "Smooth".equalsIgnoreCase(style);
+        if (style == null || style.isBlank() || "Vanilla".equalsIgnoreCase(style)) {
+            return false;
+        }
+        return "Modern".equalsIgnoreCase(style)
+                || "SF Pro".equalsIgnoreCase(style)
+                || "Smooth".equalsIgnoreCase(style)
+                || "Product Sans".equalsIgnoreCase(style)
+                || "Inter".equalsIgnoreCase(style)
+                || "Dreamline".equalsIgnoreCase(style)
+                || "Dreamline SF".equalsIgnoreCase(style);
+    }
+
+    public static void trimWidthCaches() {
+        MsdfFontFace m = modernFace;
+        if (m != null) m.clearWidthCache();
+        MsdfFontFace s = smoothFace;
+        if (s != null) s.clearWidthCache();
+        for (MsdfFontFace f : EXTRA_FACES.values()) {
+            if (f != null) f.clearWidthCache();
+        }
     }
 
     /**
@@ -54,7 +73,7 @@ public final class OpticumeFonts {
      */
     public static void prewarm() {
         String[] directKeys = {
-                KEY_HUD_MEDIUM, KEY_HUD_SEMIBOLD, KEY_MENU_INTER, KEY_ETERNAL_HEAVEN
+                KEY_HUD_MEDIUM, KEY_HUD_SEMIBOLD, KEY_HUD_BOLD, KEY_MENU_INTER, KEY_DREAMLINE_SF, KEY_ETERNAL_HEAVEN
         };
         for (String key : directKeys) {
             try {
@@ -78,8 +97,44 @@ public final class OpticumeFonts {
         }
     }
 
+    public static MsdfFontFace getFace(FontPreferences.FontFamily family) {
+        if (family == null || family == FontPreferences.FontFamily.VANILLA) {
+            return null;
+        }
+        return switch (family) {
+            case SF_PRO -> getFace("Modern");
+            case PRODUCT_SANS -> getFace("Smooth");
+            case INTER -> getDirectFace(KEY_MENU_INTER);
+            case DREAMLINE -> getDirectFace(KEY_DREAMLINE_SF);
+            case VANILLA -> null;
+        };
+    }
+
+    /**
+     * Single Font Gate for all direct HUD/GUI/menu callers:
+     * returns {@code null} when Vanilla is selected, dedicated weights when SF Pro is active,
+     * and the chosen family face uniformly when Product Sans / Inter / Dreamline SF is active.
+     */
+    public static MsdfFontFace resolveDirectFace(String key) {
+        if (key == null) return null;
+        FontPreferences.FontFamily active = FontPreferences.getFamily();
+        if (active == FontPreferences.FontFamily.VANILLA) {
+            return null;
+        }
+        if (KEY_ETERNAL_HEAVEN.equals(key)) {
+            return getDirectFace(KEY_ETERNAL_HEAVEN);
+        }
+        if (active == FontPreferences.FontFamily.SF_PRO) {
+            return getDirectFace(key);
+        }
+        return getFace(active);
+    }
+
     public static MsdfFontFace getFace(String style) {
-        if ("Modern".equalsIgnoreCase(style)) {
+        if (style == null || "Vanilla".equalsIgnoreCase(style)) {
+            return null;
+        }
+        if ("Modern".equalsIgnoreCase(style) || "SF Pro".equalsIgnoreCase(style)) {
             if (!modernAttempted) {
                 synchronized (OpticumeFonts.class) {
                     if (!modernAttempted) {
@@ -90,7 +145,7 @@ public final class OpticumeFonts {
             }
             return modernFace;
         }
-        if ("Smooth".equalsIgnoreCase(style)) {
+        if ("Smooth".equalsIgnoreCase(style) || "Product Sans".equalsIgnoreCase(style)) {
             if (!smoothAttempted) {
                 synchronized (OpticumeFonts.class) {
                     if (!smoothAttempted) {
@@ -100,6 +155,12 @@ public final class OpticumeFonts {
                 }
             }
             return smoothFace;
+        }
+        if ("Inter".equalsIgnoreCase(style)) {
+            return getDirectFace(KEY_MENU_INTER);
+        }
+        if ("Dreamline".equalsIgnoreCase(style) || "Dreamline SF".equalsIgnoreCase(style)) {
+            return getDirectFace(KEY_DREAMLINE_SF);
         }
         return null;
     }
@@ -195,9 +256,10 @@ public final class OpticumeFonts {
 
     public static float getDirectWidth(String key, String text, float pxSize) {
         if (text == null || text.isEmpty()) return 0.0f;
-        MsdfFontFace face = getDirectFace(key);
+        MsdfFontFace face = resolveDirectFace(key);
         if (face == null || !face.supportsText(text)) return 0.0f;
-        return face.getWidth(text, pxSize);
+        float effPx = KEY_ETERNAL_HEAVEN.equals(key) ? pxSize : pxSize * FontPreferences.getScale();
+        return face.getWidth(text, effPx);
     }
 
     public static boolean drawDirect(
@@ -228,28 +290,59 @@ public final class OpticumeFonts {
         if (context == null || text == null || text.isEmpty() || (((color1 >>> 24) & 0xFF) == 0)) {
             return false;
         }
-        MsdfFontFace face = getDirectFace(key);
+        MsdfFontFace face = resolveDirectFace(key);
         if (face == null || !face.supportsText(text)) return false;
         GpuTextureView texView = face.getTextureView();
         if (texView == null || texView.isClosed()) return false;
         if (!isPipelineReady(face)) return false;
         if (!(((Object) context) instanceof OpticumeGuiContext guiCtx)) return false;
 
+        boolean actualShadow = shadow && FontPreferences.isShadowEnabled();
+        float effPx = KEY_ETERNAL_HEAVEN.equals(key) ? pxSize : pxSize * FontPreferences.getScale();
         CustomFontRenderState state = new CustomFontRenderState(
                 face,
                 texView,
                 text,
                 x,
                 y,
-                pxSize,
+                effPx,
                 color1,
                 color2,
                 gradientOffset,
                 gradientPeriod,
                 true,
-                shadow,
+                actualShadow,
                 new Matrix3x2f(context.pose()),
                 guiCtx.opticume$peekScissor()
+        );
+        guiCtx.opticume$submitElement(state);
+        return true;
+    }
+
+    public static boolean drawWithFamily(
+            GuiGraphicsExtractor context,
+            FontPreferences.FontFamily family,
+            String text,
+            float x,
+            float y,
+            float pxSize,
+            int color,
+            boolean shadow
+    ) {
+        if (context == null || text == null || text.isEmpty() || family == null
+                || family == FontPreferences.FontFamily.VANILLA) {
+            return false;
+        }
+        MsdfFontFace face = getFace(family);
+        if (face == null || !face.supportsText(text)) return false;
+        GpuTextureView texView = face.getTextureView();
+        if (texView == null || texView.isClosed()) return false;
+        if (!isPipelineReady(face)) return false;
+        if (!(((Object) context) instanceof OpticumeGuiContext guiCtx)) return false;
+        if (((color >>> 24) & 0xFF) == 0) return true;
+        CustomFontRenderState state = new CustomFontRenderState(
+                face, texView, text, x, y, pxSize, color, shadow,
+                new Matrix3x2f(context.pose()), guiCtx.opticume$peekScissor()
         );
         guiCtx.opticume$submitElement(state);
         return true;

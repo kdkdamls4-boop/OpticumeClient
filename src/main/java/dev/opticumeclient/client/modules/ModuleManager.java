@@ -97,7 +97,6 @@ public class ModuleManager {
         register(new TrailsModule());
         register(new CrosshairModule());
         register(new SwingAnimationsModule());
-        register(new CustomFontModule());
         register(new ToggleSoundsModule());
         register(new NoRenderModule());
         register(new ZoomModule());
@@ -129,7 +128,6 @@ public class ModuleManager {
         register(new BetterChatModule());
 
         // Optimization
-        register(new LowFireModule());
         register(new MemoryCleanerModule());
         register(new EntityCullingModule());
         register(new FrameSyncModule());

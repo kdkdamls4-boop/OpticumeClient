@@ -24,6 +24,7 @@ public abstract class BlockEntityRenderDispatcherMixin {
             E blockEntity, float partialTick, ModelFeatureRenderer.CrumblingOverlay crumbling, boolean flag,
             CallbackInfoReturnable<S> cir) {
         if (OptimizationCoordinator.shouldCullBlockEntity(blockEntity)) {
+            OptimizationCoordinator.recordCulledBlockEntity();
             cir.setReturnValue(null);
         }
     }
@@ -41,13 +42,17 @@ public abstract class BlockEntityRenderDispatcherMixin {
         if (!OptimizationCoordinator.isPoolingBlockEntityStates() || !(blockEntity instanceof IRenderStatePool pool)) {
             return renderer.createRenderState();
         }
-        if (pool.opticume$pooledState(renderer) instanceof BlockEntityRenderState cached) {
+        Object pooled = pool.opticume$pooledState(renderer);
+        if (pooled != null && pooled.getClass() == BlockEntityRenderState.class) {
+            BlockEntityRenderState cached = (BlockEntityRenderState) pooled;
             cached.breakProgress = null;
             cached.lightCoords = 0;
             return cached;
         }
         BlockEntityRenderState state = renderer.createRenderState();
-        pool.opticume$poolState(renderer, state);
+        if (state != null && state.getClass() == BlockEntityRenderState.class) {
+            pool.opticume$poolState(renderer, state);
+        }
         return state;
     }
 }

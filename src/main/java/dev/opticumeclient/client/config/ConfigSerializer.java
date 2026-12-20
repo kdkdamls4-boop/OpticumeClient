@@ -144,6 +144,21 @@ public final class ConfigSerializer {
                 if (isPre121) {
                     ConfigMigrator.migratePre121Modules(modulesObj);
                 }
+                if (!dev.opticumeclient.client.render.font.FontPreferences.hasPersistedChoice()
+                        && modulesObj.has("CustomFont") && modulesObj.get("CustomFont").isJsonObject()) {
+                    JsonObject cfObj = modulesObj.getAsJsonObject("CustomFont");
+                    boolean cfEnabled = !cfObj.has("enabled") || !cfObj.get("enabled").isJsonPrimitive()
+                            || cfObj.get("enabled").getAsBoolean();
+                    JsonObject cfSet = (cfObj.has("settings") && cfObj.get("settings").isJsonObject())
+                            ? cfObj.getAsJsonObject("settings") : null;
+                    String cfStyle = (cfSet != null && cfSet.has("Style") && cfSet.get("Style").isJsonPrimitive())
+                            ? cfSet.get("Style").getAsString() : "Modern";
+                    Float cfScale = tryGetFiniteFloat(cfSet, "Scale");
+                    Boolean cfShadow = (cfSet != null && cfSet.has("Shadow") && cfSet.get("Shadow").isJsonPrimitive())
+                            ? cfSet.get("Shadow").getAsBoolean() : null;
+                    dev.opticumeclient.client.render.font.FontPreferences.migrateFromLegacyCustomFont(
+                            cfEnabled, cfStyle, cfScale, cfShadow);
+                }
             }
         }
 

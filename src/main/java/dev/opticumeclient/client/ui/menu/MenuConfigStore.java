@@ -63,6 +63,7 @@ public final class MenuConfigStore {
         }
         dev.opticumeclient.client.modules.hud.InterfaceModule.invalidateCacheIfLoaded();
         dev.opticumeclient.client.gui.SystemTheme.resetForTests();
+        dev.opticumeclient.client.render.font.FontPreferences.resetForTests();
     }
 
     private static JsonObject loadInternal() {

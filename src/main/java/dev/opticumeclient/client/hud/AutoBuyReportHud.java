@@ -66,8 +66,8 @@ public class AutoBuyReportHud extends Module {
         float pad = 7.5f;
         float w = 138.0f;
         for (int i = 0; i < labels.length; i++) {
-            float needed = Render2DHelper.getTextWidth(labels[i], 0.72f)
-                    + 12.0f + Render2DHelper.getTextWidth(values[i], 0.72f) + pad * 2.0f;
+            float needed = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_MEDIUM, labels[i], 7.2f)
+                    + 12.0f + HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_MEDIUM, values[i], 7.2f) + pad * 2.0f;
             if (needed > w) w = needed;
         }
         float h = headerH + labels.length * rowH + 5.0f;

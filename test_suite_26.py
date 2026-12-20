@@ -118,10 +118,10 @@ def test_modules_registered():
     names = {os.path.basename(p)[:-5] for p in glob.glob(f"{SRC}/**/*.java", recursive=True)}
     missing = [c for c in classes if c not in names]
     assert not missing, f"registered but missing on disk: {missing}"
-    assert len(classes) >= 142, f"expected >= 142 modules, got {len(classes)}"
+    assert len(classes) >= 140, f"expected >= 140 modules, got {len(classes)}"
     required = (
         "OpticumeAuraModule", "TargetHudModule", "SprintModule", "NoSlowModule",
-        "CrosshairModule", "CustomFontModule", "NoRenderModule", "FrameSyncModule",
+        "CrosshairModule", "NoRenderModule", "FrameSyncModule",
         "VelocityModule", "NoPushModule", "NoJumpDelayModule", "MiddleClickPearlModule",
         "ZoomModule", "TargetEspModule", "PredictionsModule", "AspectRatioModule",
         "InterpolateF5Module", "GuiMoveModule",
@@ -170,6 +170,7 @@ def test_modules_registered():
         "ChunkAnimatorModule", "FastMathModule", "ChestStealerModule", "HitColorModule",
         "OldAnimationsModule", "WorldParticlesModule", "ChamsModule",
         "NoHurtCamModule", "KillAuraModule", "AtmosphereModule",
+        "LowFireModule", "CustomFontModule",
     ):
         assert removed_mod not in names, f"removed module {removed_mod} still exists on disk"
 

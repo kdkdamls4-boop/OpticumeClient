@@ -4,7 +4,7 @@ import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
-import dev.opticumeclient.client.modules.visuals.CustomFontModule;
+import dev.opticumeclient.client.render.font.FontPreferences;
 import dev.opticumeclient.client.modules.visuals.NoRenderModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -182,9 +182,8 @@ public class WatermarkHud extends Module {
                 ? mc.getCurrentServer().ip : "singleplayer";
         updateDomainParts(host);
 
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        String fontStyle = FontPreferences.getStyleName();
+        float fontScale = FontPreferences.getScale();
         if (textChanged || !Objects.equals(fontStyle, lastModernFontStyle) || fontScale != lastModernFontScale) {
             lastModernFontStyle = fontStyle;
             lastModernFontScale = fontScale;
@@ -323,9 +322,8 @@ public class WatermarkHud extends Module {
         String hourStr = cachedHourStr;
         String minStr = cachedMinStr;
 
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        String fontStyle = FontPreferences.getStyleName();
+        float fontScale = FontPreferences.getScale();
 
         if (!Objects.equals(fontStyle, relicLastFontStyle)
                 || fontScale != relicLastFontScale

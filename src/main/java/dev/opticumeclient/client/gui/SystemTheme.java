@@ -434,6 +434,9 @@ public final class SystemTheme {
             dOptBorder = lerpArgb(0xFF2D3140, opPrim, 0.24f);
             dOptFg = wcagContrast(opText, dOptBg) >= 4.5f ? opText : D_FG;
             dOptMuted = (userModifiedText && wcagContrast(opMuted, dOptSurface) >= 3.0f) ? opMuted : D_MUTED;
+            if (wcagContrast(dOptPrimary, dOptSurface) < 3.0f) {
+                dOptPrimary = ensureContrastOn(opPrim, dOptSurface, 4.5f);
+            }
         }
 
         // Opticume Light Palette: native Light theme respects user/preset colors with WCAG >= 4.5 guard;

@@ -1,6 +1,6 @@
 package dev.opticumeclient.client.gui;
 
-import dev.opticumeclient.client.modules.visuals.CustomFontModule;
+import dev.opticumeclient.client.render.font.FontPreferences;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.ThemeManager;
@@ -196,9 +196,8 @@ public final class ClickGuiTooltipRenderer {
     }
 
     private static WrapEntry getOrWrap(String desc, float maxTextW) {
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        String fontStyle = FontPreferences.getStyleName();
+        float fontScale = FontPreferences.getScale();
         WrapKey key = new WrapKey(desc, Float.floatToIntBits(maxTextW), fontStyle, Float.floatToIntBits(fontScale));
 
         WrapEntry cached = WRAP_CACHE.get(key);

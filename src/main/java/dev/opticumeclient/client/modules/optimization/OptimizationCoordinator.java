@@ -6,17 +6,55 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Shared runtime coordinator queried by Stage 6 optimization mixins in MC 26.3.
- * Connects {@link EntityCullingModule} and {@link FrameSyncModule} cleanly without duplicating logic.
+ * Connects {@link EntityCullingModule} and {@link FrameSyncModule} cleanly without duplicating logic
+ * and without per-call heap allocations in hot render/tick paths.
  */
 public final class OptimizationCoordinator {
     private static final ThreadLocal<Integer> WORLD_ENTITY_EXTRACT_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final ThreadLocal<Integer> WORLD_BLOCK_ENTITY_EXTRACT_DEPTH = ThreadLocal.withInitial(() -> 0);
-    private static int particleThinCounter = 0;
+    private static final AtomicInteger PARTICLE_THIN_COUNTER = new AtomicInteger(0);
+    private static final AtomicLong CULLED_ENTITIES = new AtomicLong(0L);
+    private static final AtomicLong CULLED_BLOCK_ENTITIES = new AtomicLong(0L);
+    private static final AtomicLong CULLED_PARTICLES = new AtomicLong(0L);
 
     private OptimizationCoordinator() {
+    }
+
+    public static void recordCulledEntity() {
+        CULLED_ENTITIES.incrementAndGet();
+    }
+
+    public static void recordCulledBlockEntity() {
+        CULLED_BLOCK_ENTITIES.incrementAndGet();
+    }
+
+    public static void recordCulledParticle() {
+        CULLED_PARTICLES.incrementAndGet();
+    }
+
+    public static long getCulledEntities() {
+        return CULLED_ENTITIES.get();
+    }
+
+    public static long getCulledBlockEntities() {
+        return CULLED_BLOCK_ENTITIES.get();
+    }
+
+    public static long getCulledParticles() {
+        return CULLED_PARTICLES.get();
+    }
+
+    public static void resetTelemetryCounters() {
+        CULLED_ENTITIES.set(0L);
+        CULLED_BLOCK_ENTITIES.set(0L);
+        CULLED_PARTICLES.set(0L);
     }
 
     public static void setWorldEntityExtract(boolean active) {
@@ -58,20 +96,21 @@ public final class OptimizationCoordinator {
         if (blockEntity == null) return false;
         EntityCullingModule culling = EntityCullingModule.getInstance();
         if (culling == null || !culling.isBlockEntityCullingEnabled()) return false;
-        double[] cam = getCameraPos();
-        if (cam == null) return false;
+        var pos = blockEntity.getBlockPos();
+        double d2 = distSqToCamera(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        if (d2 < 0.0) return false;
         double limit = culling.getBlockEntityDistance();
-        return blockEntity.getBlockPos().distToCenterSqr(cam[0], cam[1], cam[2]) > limit * limit;
+        return d2 > limit * limit;
     }
 
     public static boolean shouldCullNameTag(Entity entity) {
         if (entity == null || entity instanceof Player) return false;
         EntityCullingModule culling = EntityCullingModule.getInstance();
         if (culling == null || !culling.isNameTagCullingEnabled()) return false;
-        double[] cam = getCameraPos();
-        if (cam == null) return false;
+        double d2 = distSqToCamera(entity.getX(), entity.getY(), entity.getZ());
+        if (d2 < 0.0) return false;
         double limit = culling.getNameTagDistance();
-        return entity.distanceToSqr(cam[0], cam[1], cam[2]) > limit * limit;
+        return d2 > limit * limit;
     }
 
     public static boolean isSingleItemCopy() {
@@ -84,26 +123,25 @@ public final class OptimizationCoordinator {
         EntityCullingModule culling = EntityCullingModule.getInstance();
         if (culling == null || !culling.isRestingItemsEnabled()) return false;
         if (!item.onGround() || item.getDeltaMovement().lengthSqr() > 1.0E-6) return false;
-        double[] cam = getCameraPos();
-        return cam != null && item.distanceToSqr(cam[0], cam[1], cam[2]) > (24.0 * 24.0);
+        double d2 = distSqToCamera(item.getX(), item.getY(), item.getZ());
+        return d2 > (24.0 * 24.0);
     }
 
     public static boolean shouldCullParticle(double x, double y, double z) {
         FrameSyncModule frame = FrameSyncModule.getInstance();
         if (frame == null || !frame.isParticleCullingEnabled()) return false;
-        double[] cam = getCameraPos();
-        if (cam == null) return false;
+        double d2 = distSqToCamera(x, y, z);
+        if (d2 < 0.0) return false;
         double limit = frame.getParticleDistance();
-        return distSq(x, y, z, cam) > limit * limit;
+        return d2 > limit * limit;
     }
 
     public static boolean shouldThinParticle(double x, double y, double z) {
         FrameSyncModule frame = FrameSyncModule.getInstance();
         if (frame == null || !frame.isParticleThinningEnabled()) return false;
-        double[] cam = getCameraPos();
-        if (cam == null) return false;
-        double d2 = distSq(x, y, z, cam);
-        int n = ++particleThinCounter;
+        double d2 = distSqToCamera(x, y, z);
+        if (d2 < 0.0) return false;
+        int n = PARTICLE_THIN_COUNTER.incrementAndGet();
         if (d2 > 32.0 * 32.0) return (n & 3) != 0;
         if (d2 > 16.0 * 16.0) return (n & 1) != 0;
         return false;
@@ -112,9 +150,8 @@ public final class OptimizationCoordinator {
     public static boolean shouldSimplifyParticlePhysics(double x, double y, double z) {
         FrameSyncModule frame = FrameSyncModule.getInstance();
         if (frame == null || !frame.isSimpleParticlePhysicsEnabled()) return false;
-        double[] cam = getCameraPos();
-        if (cam == null) return false;
-        return distSq(x, y, z, cam) > 16.0 * 16.0;
+        double d2 = distSqToCamera(x, y, z);
+        return d2 > 16.0 * 16.0;
     }
 
     public static boolean isParticleLightCache() {
@@ -134,25 +171,31 @@ public final class OptimizationCoordinator {
         return Math.min(currentLimit, frame.getBackgroundFpsLimit());
     }
 
-    private static double[] getCameraPos() {
+    public static double distSqToCamera(double x, double y, double z) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc == null || mc.level == null) return null;
+        if (mc == null || mc.level == null) return -1.0;
+        double cx;
+        double cy;
+        double cz;
         if (mc.gameRenderer != null) {
             Camera cam = mc.gameRenderer.mainCamera();
             if (cam != null && cam.isInitialized()) {
-                return new double[]{cam.position().x, cam.position().y, cam.position().z};
+                Vec3 pos = cam.position();
+                cx = pos.x;
+                cy = pos.y;
+                cz = pos.z;
+                double dx = x - cx;
+                double dy = y - cy;
+                double dz = z - cz;
+                return dx * dx + dy * dy + dz * dz;
             }
         }
         Entity view = mc.getCameraEntity();
         if (view == null) view = mc.player;
-        if (view == null) return null;
-        return new double[]{view.getX(), view.getEyeY(), view.getZ()};
-    }
-
-    private static double distSq(double x, double y, double z, double[] cam) {
-        double dx = x - cam[0];
-        double dy = y - cam[1];
-        double dz = z - cam[2];
+        if (view == null) return -1.0;
+        double dx = x - view.getX();
+        double dy = y - view.getEyeY();
+        double dz = z - view.getZ();
         return dx * dx + dy * dy + dz * dz;
     }
 }

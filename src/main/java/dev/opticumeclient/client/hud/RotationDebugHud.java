@@ -164,7 +164,23 @@ public class RotationDebugHud extends Module {
                                 String label, String value, int labelCol, int valueCol) {
         HudPanelRenderer.drawHudText(context, labelFont, label, x, y, labelSize, labelCol);
         float maxValW = Math.max(40.0f, rightX - (x + 42.0f));
-        String trimmed = Render2DHelper.trimToWidth(value, valueSize / 9.0f, maxValW);
+        String trimmed = value;
+        if (HudPanelRenderer.measureHud(valueFont, trimmed, valueSize) > maxValW) {
+            final String dots = "..";
+            float budget = maxValW - HudPanelRenderer.measureHud(valueFont, dots, valueSize);
+            if (budget <= 0.0f) {
+                trimmed = dots;
+            } else {
+                int lo = 0;
+                int hi = value.length();
+                while (lo < hi) {
+                    int mid = (lo + hi + 1) >>> 1;
+                    if (HudPanelRenderer.measureHud(valueFont, value.substring(0, mid), valueSize) <= budget) lo = mid;
+                    else hi = mid - 1;
+                }
+                trimmed = lo <= 0 ? dots : value.substring(0, lo) + dots;
+            }
+        }
         float vw = HudPanelRenderer.measureHud(valueFont, trimmed, valueSize);
         HudPanelRenderer.drawHudText(context, valueFont, trimmed, rightX - vw, y, valueSize, valueCol);
     }

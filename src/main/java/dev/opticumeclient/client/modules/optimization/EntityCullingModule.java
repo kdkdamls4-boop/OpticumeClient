@@ -20,9 +20,9 @@ public class EntityCullingModule extends Module {
     private final NumberSetting blockEntityDistance = new NumberSetting("BlockEntity Dist", "Дистанция блок-сущностей", 36.0, 8.0, 96.0, 4.0);
     private final BooleanSetting nameTagCulling = new BooleanSetting("NameTag Culling", "Скрытие далёких ванильных никнеймов мобов", true);
     private final NumberSetting nameTagDistance = new NumberSetting("NameTag Dist", "Дистанция никнеймов мобов", 24.0, 8.0, 64.0, 4.0);
-    private final BooleanSetting renderStatePool = new BooleanSetting("Render State Pool", "Переиспользование Entity/BlockEntity RenderState без аллокаций", true);
+    private final BooleanSetting renderStatePool = new BooleanSetting("Render State Pool", "Переиспользование базового Entity/BlockEntity RenderState (эксперимент)", false);
     private final BooleanSetting singleItemCopy = new BooleanSetting("Single Item Copy", "Отрисовывать 1 модель в стопке предметов", false);
-    private final BooleanSetting restingItems = new BooleanSetting("Resting Items", "Редкий тик далёких неподвижных предметов", true);
+    private final BooleanSetting restingItems = new BooleanSetting("Resting Items", "Редкий тик далёких неподвижных предметов (замедляет вращение)", false);
 
     public EntityCullingModule() {
         super("EntityCulling", "Отсечение рендера далеких сущностей, блок-сущностей и пул состояний", Category.OPTIMIZATION);
@@ -70,35 +70,52 @@ public class EntityCullingModule extends Module {
         if (entity instanceof ItemEntity) {
             if (!itemCulling.isEnabled()) return false;
             double itemMax = itemDistance.getValue();
-            return distSq > itemMax * itemMax;
+            if (distSq > itemMax * itemMax) {
+                OptimizationCoordinator.recordCulledEntity();
+                return true;
+            }
+            return false;
         }
 
         double maxDist = maxDistance.getValue();
         if (distSq > maxDist * maxDist) {
+            OptimizationCoordinator.recordCulledEntity();
             return true;
         }
 
-        // Behind-the-back culling for entities further than 8 blocks (8^2 = 64)
+        // AABB-aware behind-the-back culling for entities further than 8 blocks (never cull giants)
         if (distSq > 64.0) {
-            float xRot = (cam != null && cam.isInitialized()) ? cam.xRot() : mc.player.getXRot();
-            float yRot = (cam != null && cam.isInitialized()) ? cam.yRot() : mc.player.getYRot();
-            float f = xRot * 0.017453292F;
-            float g = -yRot * 0.017453292F;
-            float h = Mth.cos(g);
-            float i = Mth.sin(g);
-            float j = Mth.cos(f);
-            float k = Mth.sin(f);
-            double lookX = i * j;
-            double lookY = -k;
-            double lookZ = h * j;
+            double radius = entity.getBoundingBox().getSize() * 0.5 + 1.0;
+            if (radius <= 3.5) {
+                float xRot = (cam != null && cam.isInitialized()) ? cam.xRot() : mc.player.getXRot();
+                float yRot = (cam != null && cam.isInitialized()) ? cam.yRot() : mc.player.getYRot();
+                float f = xRot * 0.017453292F;
+                float g = -yRot * 0.017453292F;
+                float h = Mth.cos(g);
+                float i = Mth.sin(g);
+                float j = Mth.cos(f);
+                float k = Mth.sin(f);
+                double lookX = i * j;
+                double lookY = -k;
+                double lookZ = h * j;
 
-            double dot = dx * lookX + dy * lookY + dz * lookZ;
-            if (dot < 0.0 && (dot * dot) > (0.0625 * distSq)) {
-                return true;
+                double dot = dx * lookX + dy * lookY + dz * lookZ;
+                if (dot < -radius && (dot + radius) * (dot + radius) > (0.0625 * distSq)) {
+                    OptimizationCoordinator.recordCulledEntity();
+                    return true;
+                }
             }
         }
 
         return false;
+    }
+
+    public boolean isKeepPlayersEnabled() {
+        return keepPlayers.isEnabled();
+    }
+
+    public boolean isItemCullingEnabled() {
+        return itemCulling.isEnabled();
     }
 
     public boolean isBlockEntityCullingEnabled() {

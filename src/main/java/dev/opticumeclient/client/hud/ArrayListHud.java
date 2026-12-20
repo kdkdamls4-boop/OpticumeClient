@@ -6,7 +6,7 @@ import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.ModuleManager;
 import dev.opticumeclient.client.modules.hud.InterfaceModule;
 import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
-import dev.opticumeclient.client.modules.visuals.CustomFontModule;
+import dev.opticumeclient.client.render.font.FontPreferences;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -120,9 +120,8 @@ public class ArrayListHud extends Module {
     }
 
     private float getCachedFullW(Module m) {
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        String fontStyle = FontPreferences.getStyleName();
+        float fontScale = FontPreferences.getScale();
         return getModuleText(m, fontStyle, fontScale).fullW;
     }
 
@@ -163,9 +162,8 @@ public class ArrayListHud extends Module {
             return;
         }
 
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        String fontStyle = FontPreferences.getStyleName();
+        float fontScale = FontPreferences.getScale();
 
         float curY = y;
         float maxW = 86.0f;

@@ -159,6 +159,13 @@ public class OpticumeClient implements ClientModInitializer {
             } catch (Throwable ignored) {
             }
             try {
+                if (client != null && client.options != null) {
+                    dev.opticumeclient.client.modules.optimization.OptionsBackupStore.getInstance()
+                            .restoreAllOnShutdown(client.options);
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
                 dev.opticumeclient.client.services.media.SmtcBridge.getInstance().shutdown();
                 dev.opticumeclient.client.services.media.CoverArtManager.getInstance().releaseOnMainThread();
                 dev.opticumeclient.client.services.DiscordRpcService.getInstance().stop();

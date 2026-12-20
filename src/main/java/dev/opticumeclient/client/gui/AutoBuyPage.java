@@ -475,7 +475,7 @@ public final class AutoBuyPage {
                 float undoW = 48.0f;
                 float undoX = x + w - undoW;
                 boolean uHov = isInside(mouseX, mouseY, undoX, y, undoW, row1H);
-                drawActionButton(context, undoX, y, undoW, row1H, "↩ Откат", false, uHov, SystemTheme.WARNING, alpha);
+                drawActionButton(context, undoX, y, undoW, row1H, "<- Откат", false, uHov, SystemTheme.WARNING, alpha);
             }
             // Second row: evenly distributed presets
             float pY = y + row1H + 3.0f;
@@ -490,13 +490,13 @@ public final class AutoBuyPage {
                         p == AutoBuyPresets.Preset.CLEAR ? 0xFFEF4444 : accent, alpha);
             }
         } else {
-            // Single row: presets + optional [↩] on right
+            // Single row: presets + optional [Undo] on right
             float px = x + w;
             if (hasUndo) {
-                float undoW = 24.0f;
+                float undoW = 34.0f;
                 px -= undoW;
                 boolean uHov = isInside(mouseX, mouseY, px, y, undoW, row1H);
-                drawActionButton(context, px, y, undoW, row1H, "↩", false, uHov, SystemTheme.WARNING, alpha);
+                drawActionButton(context, px, y, undoW, row1H, "Undo", false, uHov, SystemTheme.WARNING, alpha);
                 px -= 4.0f;
             }
             for (int i = presets.length - 1; i >= 0; i--) {
@@ -913,7 +913,7 @@ public final class AutoBuyPage {
         } else {
             float px = mainX + mainW;
             if (hasUndo) {
-                float undoW = 24.0f;
+                float undoW = 34.0f;
                 px -= undoW;
                 if (isInside(mx, my, px, secBarY, undoW, row1H)) {
                     unfocus();

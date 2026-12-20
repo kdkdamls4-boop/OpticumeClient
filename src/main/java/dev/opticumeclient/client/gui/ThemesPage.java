@@ -8,6 +8,8 @@ import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.Theme;
 import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.render.ThemeShimmerScope;
+import dev.opticumeclient.client.render.font.FontPreferences;
+import dev.opticumeclient.client.render.font.OpticumeFonts;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.KeyEvent;
@@ -39,7 +41,7 @@ public final class ThemesPage {
     }
 
     private Theme.ThemeTone selectedToneTab = SystemTheme.isDark() ? Theme.ThemeTone.DARK : Theme.ThemeTone.LIGHT;
-    private int editorTab = 0; // 0 = Colors, 1 = Shimmer
+    private int editorTab = 0; // 0 = Colors, 1 = Shimmer, 2 = Font
 
     private final ThemeHudPreviewWidget hudPreview = new ThemeHudPreviewWidget();
 
@@ -72,6 +74,11 @@ public final class ThemesPage {
     private boolean draggingShimmerSpeed = false;
     private float shimmerSliderX = 0.0f;
     private float shimmerSliderW = 1.0f;
+
+    // Font scale slider drag
+    private boolean draggingFontScale = false;
+    private float fontSliderX = 0.0f;
+    private float fontSliderW = 1.0f;
 
     // Floating Glass popover state
     private boolean glassPopoverOpen = false;
@@ -110,6 +117,7 @@ public final class ThemesPage {
         dragMode = 0;
         draggingGlassIdx = -1;
         draggingShimmerSpeed = false;
+        draggingFontScale = false;
         glassPopoverOpen = false;
     }
 
@@ -609,29 +617,14 @@ public final class ThemesPage {
                 ColorUtils.withAlphaFactor(p2, alpha),
                 ColorUtils.withAlphaFactor(p2, alpha));
 
-        // Sub-tabs row: [ Colors | Shimmer ] + [ Single ]
+        // Sub-tabs row: [ Colors | Shimmer | Font ]
         float subRowY = ey + 36.5f;
         float subRowH = 16.0f;
-        float singleW = 46.0f;
-        float tabW = Math.max(36.0f, (iw - singleW - 8.0f) * 0.5f);
+        float tabGap = 3.0f;
+        float tabW = Math.max(28.0f, (iw - tabGap * 2.0f) / 3.0f);
         drawEditorSubTab(context, ix, subRowY, tabW, subRowH, "Colors", editorTab == 0, accent, mouseX, mouseY, alpha);
-        drawEditorSubTab(context, ix + tabW + 3.0f, subRowY, tabW, subRowH, "Shimmer", editorTab == 1, accent, mouseX, mouseY, alpha);
-
-        boolean single = current.isSingleColor();
-        float sX = ix + iw - singleW;
-        boolean sHov = isInside(mouseX, mouseY, sX, subRowY, singleW, subRowH);
-        Render2DHelper.drawRoundedRectFloat(context, sX, subRowY, singleW, subRowH, 4.0f,
-                single ? ColorUtils.withAlpha(accent, Math.round(45 * alpha))
-                        : SystemTheme.fade(sHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
-        Render2DHelper.drawRoundedOutlineFloat(context, sX, subRowY, singleW, subRowH, 4.0f, 0.8f,
-                ColorUtils.withAlphaFactor(single ? accent : SystemTheme.border(), alpha));
-        String sLbl = "Single";
-        int sText = single
-                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
-                : SystemTheme.mutedFg();
-        Render2DHelper.drawScaledText(context, sLbl,
-                sX + (singleW - Render2DHelper.getTextWidth(sLbl, 0.59f)) * 0.5f, subRowY + 5.0f,
-                SystemTheme.fade(sText, alpha), 0.59f, false);
+        drawEditorSubTab(context, ix + tabW + tabGap, subRowY, tabW, subRowH, "Shimmer", editorTab == 1, accent, mouseX, mouseY, alpha);
+        drawEditorSubTab(context, ix + (tabW + tabGap) * 2.0f, subRowY, tabW, subRowH, "Font", editorTab == 2, accent, mouseX, mouseY, alpha);
 
         // Bottom bars
         float barH = 19.0f;
@@ -652,8 +645,10 @@ public final class ThemesPage {
 
         if (editorTab == 0) {
             renderColorsTab(context, dt, tm, current, ix, listY, iw, listH, listBottom, mouseX, mouseY, alpha);
-        } else {
+        } else if (editorTab == 1) {
             renderShimmerTab(context, tm, current, ix, listY, iw, listH, mouseX, mouseY, alpha);
+        } else {
+            renderFontTab(context, tm, ix, listY, iw, listH, listBottom, mouseX, mouseY, alpha);
         }
 
         // Clipboard Copy / Paste Code row
@@ -735,6 +730,7 @@ public final class ThemesPage {
                                  int mouseX, int mouseY, float alpha) {
         float rowH = 18.0f;
         float rowGap = 3.0f;
+        float singleRowH = 17.0f;
         boolean single = current.isSingleColor();
         Map<String, Integer> elements = current.getElements();
         int visibleCount = 0;
@@ -743,7 +739,7 @@ public final class ThemesPage {
             visibleCount++;
         }
 
-        float totalListH = Math.max(0.0f, visibleCount * (rowH + rowGap) - rowGap);
+        float totalListH = singleRowH + rowGap + Math.max(0.0f, visibleCount * (rowH + rowGap) - rowGap);
         if (openColorKey != null && elements.containsKey(openColorKey) && !(single && Theme.KEY_SECONDARY.equals(openColorKey))) {
             totalListH += 72.0f;
         }
@@ -757,6 +753,22 @@ public final class ThemesPage {
         context.enableScissor(Math.round(ix - 2), Math.round(listY - 1), Math.round(ix + iw + 2), Math.round(listBottom));
         try {
             float ry = listY - editorScroll;
+            if (ry + singleRowH >= listY - 2.0f && ry <= listBottom + 2.0f) {
+                boolean sHov = isInside(mouseX, mouseY, ix, ry, rowW, singleRowH) && mouseY >= listY && mouseY < listBottom;
+                Render2DHelper.drawRoundedRectFloat(context, ix, ry, rowW, singleRowH, 4.5f,
+                        single ? ColorUtils.withAlpha(accent, Math.round(38 * alpha))
+                                : SystemTheme.fade(sHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
+                Render2DHelper.drawRoundedOutlineFloat(context, ix, ry, rowW, singleRowH, 4.5f, 0.8f,
+                        ColorUtils.withAlphaFactor(single ? accent : SystemTheme.border(), alpha));
+                Render2DHelper.drawScaledText(context, "Single Color Mode", ix + 6.0f, ry + 5.2f,
+                        SystemTheme.fade(SystemTheme.foreground(), alpha), 0.64f, false);
+                String stTxt = single ? "ON" : "OFF";
+                int stCol = single ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface())) : SystemTheme.mutedFg();
+                Render2DHelper.drawScaledText(context, stTxt,
+                        ix + rowW - 6.0f - Render2DHelper.getTextWidth(stTxt, 0.60f), ry + 5.4f,
+                        SystemTheme.fade(stCol, alpha), 0.60f, false);
+            }
+            ry += singleRowH + rowGap;
             for (Map.Entry<String, Integer> entry : elements.entrySet()) {
                 String key = entry.getKey();
                 if (single && Theme.KEY_SECONDARY.equals(key)) continue;
@@ -853,6 +865,120 @@ public final class ThemesPage {
             Render2DHelper.drawRoundedRectFloat(context, ix + iw - 2.5f, thumbY, 2.0f, thumbH, 1.0f,
                     SystemTheme.fade(SystemTheme.border(), alpha));
         }
+    }
+
+    private void renderFontTab(GuiGraphicsExtractor context, ThemeManager tm,
+                               float ix, float listY, float iw, float listH, float listBottom,
+                               int mouseX, int mouseY, float alpha) {
+        editorMaxScroll = 0.0f;
+        editorScroll = 0.0f;
+        editorTargetScroll = 0.0f;
+        int accent = tm.getAccentColor(ThemeShimmerScope.GUI_ACCENTS, 0);
+        int uiAccent = SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface());
+        FontPreferences.FontFamily active = FontPreferences.getFamily();
+
+        float cy = listY;
+        float cardH = 22.0f;
+        float cardGap = 3.0f;
+        FontPreferences.FontFamily[] families = FontPreferences.FontFamily.values();
+        context.enableScissor(Math.round(ix - 2), Math.round(listY - 1), Math.round(ix + iw + 2), Math.round(listBottom));
+        try {
+            for (FontPreferences.FontFamily fam : families) {
+                boolean sel = fam == active;
+                boolean hov = isInside(mouseX, mouseY, ix, cy, iw, cardH) && mouseY >= listY && mouseY < listBottom;
+                int bg = sel ? ColorUtils.withAlpha(accent, Math.round(34 * alpha))
+                        : SystemTheme.fade(hov ? SystemTheme.elevated() : SystemTheme.surface(), alpha);
+                Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, cardH, 4.5f, bg);
+                Render2DHelper.drawRoundedOutlineFloat(context, ix, cy, iw, cardH, 4.5f, sel ? 1.0f : 0.75f,
+                        ColorUtils.withAlphaFactor(sel ? accent : SystemTheme.border(), alpha));
+
+                String sample = fam.getDisplayName() + "  ·  Привет 144";
+                int txtCol = SystemTheme.fade(sel ? uiAccent : SystemTheme.foreground(), alpha);
+                boolean drewCustom = fam != FontPreferences.FontFamily.VANILLA
+                        && OpticumeFonts.drawWithFamily(context, fam, sample, ix + 6.0f, cy + 7.0f, 7.2f, txtCol, false);
+                if (!drewCustom) {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc != null && mc.font != null) {
+                        var m = context.pose();
+                        m.pushMatrix();
+                        try {
+                            m.translate(ix + 6.0f, cy + 7.5f);
+                            m.scale(0.76f, 0.76f);
+                            context.text(mc.font, sample, 0, 0, txtCol, false);
+                        } finally {
+                            m.popMatrix();
+                        }
+                    }
+                }
+                if (sel) {
+                    Render2DHelper.drawScaledText(context, "ACTIVE",
+                            ix + iw - 6.0f - Render2DHelper.getTextWidth("ACTIVE", 0.50f), cy + 8.0f,
+                            SystemTheme.fade(uiAccent, alpha), 0.50f, false);
+                }
+                cy += cardH + cardGap;
+            }
+
+            // Scale slider + 1.0x reset
+            cy += 2.0f;
+            float slH = 19.0f;
+            fontSliderX = ix + 4.0f;
+            fontSliderW = Math.max(40.0f, iw - 36.0f);
+            float rawScale = FontPreferences.getRawScale();
+            Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, slH, 4.5f, SystemTheme.fade(SystemTheme.surface(), alpha));
+            Render2DHelper.drawScaledText(context, String.format(Locale.US, "Scale: %.2fx", rawScale),
+                    ix + 6.0f, cy + 3.0f, SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.58f, false);
+            float trackY = cy + 12.5f;
+            float norm = Mth.clamp((rawScale - FontPreferences.MIN_SCALE) / (FontPreferences.MAX_SCALE - FontPreferences.MIN_SCALE), 0.0f, 1.0f);
+            Render2DHelper.drawRoundedRectFloat(context, fontSliderX, trackY, fontSliderW, 3.0f, 1.5f, SystemTheme.fade(SystemTheme.elevated(), alpha));
+            Render2DHelper.drawRoundedRectFloat(context, fontSliderX, trackY, Math.max(4.0f, fontSliderW * norm), 3.0f, 1.5f, ColorUtils.withAlphaFactor(accent, alpha));
+            Render2DHelper.drawGlowingDot(context, fontSliderX + fontSliderW * norm, trackY + 1.5f, 2.5f, 4.5f, ColorUtils.withAlphaFactor(accent, alpha));
+            float chipW = 24.0f;
+            float chipX = ix + iw - chipW - 4.0f;
+            boolean cHov = isInside(mouseX, mouseY, chipX, cy + 3.0f, chipW, 12.0f);
+            Render2DHelper.drawRoundedRectFloat(context, chipX, cy + 3.0f, chipW, 12.0f, 3.0f,
+                    SystemTheme.fade(cHov ? SystemTheme.elevated() : SystemTheme.bg(), alpha));
+            Render2DHelper.drawScaledText(context, "1.0x", chipX + 4.5f, cy + 5.8f,
+                    SystemTheme.fade(SystemTheme.foreground(), alpha), 0.54f, false);
+            cy += slH + cardGap;
+
+            // Shadow + Vanilla UI toggles
+            float togW = (iw - cardGap) * 0.5f;
+            float togH = 16.0f;
+            boolean shOn = FontPreferences.isShadowEnabled();
+            boolean vnOn = FontPreferences.isApplyToVanillaUi();
+            drawFontToggleChip(context, ix, cy, togW, togH, "Shadow", shOn, accent, uiAccent, mouseX, mouseY, alpha);
+            drawFontToggleChip(context, ix + togW + cardGap, cy, togW, togH, "Vanilla UI", vnOn, accent, uiAccent, mouseX, mouseY, alpha);
+            cy += togH + cardGap;
+
+            // Reset font defaults button
+            float rstH = 15.0f;
+            boolean rHov = isInside(mouseX, mouseY, ix, cy, iw, rstH);
+            Render2DHelper.drawRoundedRectFloat(context, ix, cy, iw, rstH, 4.0f,
+                    SystemTheme.fade(rHov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
+            Render2DHelper.drawRoundedOutlineFloat(context, ix, cy, iw, rstH, 4.0f, 0.75f,
+                    SystemTheme.fade(rHov ? accent : SystemTheme.border(), alpha));
+            String rTxt = "Reset Font";
+            Render2DHelper.drawScaledText(context, rTxt,
+                    ix + (iw - Render2DHelper.getTextWidth(rTxt, 0.58f)) * 0.5f, cy + 4.5f,
+                    SystemTheme.fade(SystemTheme.mutedFg(), alpha), 0.58f, false);
+        } finally {
+            context.disableScissor();
+        }
+    }
+
+    private void drawFontToggleChip(GuiGraphicsExtractor context, float x, float y, float w, float h,
+                                    String label, boolean enabled, int accent, int uiAccent,
+                                    int mouseX, int mouseY, float alpha) {
+        boolean hov = isInside(mouseX, mouseY, x, y, w, h);
+        Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0f,
+                enabled ? ColorUtils.withAlpha(accent, Math.round(38 * alpha))
+                        : SystemTheme.fade(hov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.75f,
+                ColorUtils.withAlphaFactor(enabled ? accent : SystemTheme.border(), alpha));
+        String full = label + ": " + (enabled ? "ON" : "OFF");
+        Render2DHelper.drawScaledText(context, full,
+                x + (w - Render2DHelper.getTextWidth(full, 0.56f)) * 0.5f, y + 4.8f,
+                SystemTheme.fade(enabled ? uiAccent : SystemTheme.mutedFg(), alpha), 0.56f, false);
     }
 
     private void renderShimmerTab(GuiGraphicsExtractor context, ThemeManager tm, Theme current,
@@ -1303,32 +1429,26 @@ public final class ThemesPage {
             return true;
         }
 
-        // Sub-tabs row: [ Colors | Shimmer ] + [ Single ]
+        // Sub-tabs row: [ Colors | Shimmer | Font ]
         float subRowY = ey + 36.5f;
         float subRowH = 16.0f;
-        float singleW = 46.0f;
-        float tabW = Math.max(36.0f, (eiw - singleW - 8.0f) * 0.5f);
+        float tabGap = 3.0f;
+        float tabW = Math.max(28.0f, (eiw - tabGap * 2.0f) / 3.0f);
         if (isInside(mx, my, eix, subRowY, tabW, subRowH)) {
             editorTab = 0;
             host.playClick();
             return true;
         }
-        if (isInside(mx, my, eix + tabW + 3.0f, subRowY, tabW, subRowH)) {
+        if (isInside(mx, my, eix + tabW + tabGap, subRowY, tabW, subRowH)) {
             commitOrCancelHex(true);
             editorTab = 1;
             host.playClick();
             return true;
         }
-        if (isInside(mx, my, eix + eiw - singleW, subRowY, singleW, subRowH)) {
-            boolean nextSingle = !current.isSingleColor();
-            current.setSingleColor(nextSingle);
-            if (nextSingle) {
-                if (Theme.KEY_SECONDARY.equals(openColorKey)) openColorKey = null;
-                if (Theme.KEY_SECONDARY.equals(editingHexKey)) commitOrCancelHex(false);
-            }
-            tm.saveTheme(current);
+        if (isInside(mx, my, eix + (tabW + tabGap) * 2.0f, subRowY, tabW, subRowH)) {
+            commitOrCancelHex(true);
+            editorTab = 2;
             host.playClick();
-            host.showToast(nextSingle ? "Single Color: ON" : "Dual Color: ON");
             return true;
         }
 
@@ -1390,6 +1510,9 @@ public final class ThemesPage {
         if (editorTab == 1) {
             return handleShimmerTabClick(mx, my, tm, current, eix, listY, eiw, listH, host);
         }
+        if (editorTab == 2) {
+            return handleFontTabClick(mx, my, eix, listY, eiw, listBottom, host);
+        }
 
         // Colors tab: active inline picker drag
         boolean single = current.isSingleColor();
@@ -1418,9 +1541,23 @@ public final class ThemesPage {
         }
 
         float ry = listY - editorScroll;
+        float singleRowH = 17.0f;
         float rowH = 18.0f;
         float rowGap = 3.0f;
         float rowW = editorMaxScroll > 1.0f ? eiw - 5.0f : eiw;
+        if (isInside(mx, my, eix, ry, rowW, singleRowH) && my >= listY && my < listBottom) {
+            boolean nextSingle = !current.isSingleColor();
+            current.setSingleColor(nextSingle);
+            if (nextSingle) {
+                if (Theme.KEY_SECONDARY.equals(openColorKey)) openColorKey = null;
+                if (Theme.KEY_SECONDARY.equals(editingHexKey)) commitOrCancelHex(false);
+            }
+            tm.saveTheme(current);
+            host.playClick();
+            host.showToast(nextSingle ? "Single Color: ON" : "Dual Color: ON");
+            return true;
+        }
+        ry += singleRowH + rowGap;
         for (Map.Entry<String, Integer> entry : current.getElements().entrySet()) {
             String key = entry.getKey();
             if (single && Theme.KEY_SECONDARY.equals(key)) continue;
@@ -1460,6 +1597,68 @@ public final class ThemesPage {
         }
         commitOrCancelHex(true);
         return true;
+    }
+
+    private boolean handleFontTabClick(double mx, double my, float ix, float listY, float iw, float listBottom, ClickGuiScreen host) {
+        if (my < listY || my >= listBottom) return false;
+        float cy = listY;
+        float cardH = 22.0f;
+        float cardGap = 3.0f;
+        for (FontPreferences.FontFamily fam : FontPreferences.FontFamily.values()) {
+            if (isInside(mx, my, ix, cy, iw, cardH)) {
+                FontPreferences.setFamily(fam);
+                host.playClick();
+                host.showToast("Font: " + fam.getDisplayName());
+                return true;
+            }
+            cy += cardH + cardGap;
+        }
+        cy += 2.0f;
+        float slH = 19.0f;
+        float chipW = 24.0f;
+        float chipX = ix + iw - chipW - 4.0f;
+        if (isInside(mx, my, chipX, cy + 3.0f, chipW, 12.0f)) {
+            FontPreferences.setScale(FontPreferences.DEFAULT_SCALE);
+            host.playClick();
+            return true;
+        }
+        if (isInside(mx, my, ix, cy, iw, slH)) {
+            draggingFontScale = true;
+            fontSliderX = ix + 4.0f;
+            fontSliderW = Math.max(40.0f, iw - 36.0f);
+            updateFontScaleDrag(mx);
+            return true;
+        }
+        cy += slH + cardGap;
+        float togW = (iw - cardGap) * 0.5f;
+        float togH = 16.0f;
+        if (isInside(mx, my, ix, cy, togW, togH)) {
+            boolean next = !FontPreferences.isShadowEnabled();
+            FontPreferences.setShadowEnabled(next);
+            host.playClick();
+            return true;
+        }
+        if (isInside(mx, my, ix + togW + cardGap, cy, togW, togH)) {
+            boolean next = !FontPreferences.isApplyToVanillaUi();
+            FontPreferences.setApplyToVanillaUi(next);
+            host.playClick();
+            return true;
+        }
+        cy += togH + cardGap;
+        float rstH = 15.0f;
+        if (isInside(mx, my, ix, cy, iw, rstH)) {
+            FontPreferences.resetDefaults();
+            host.playClick();
+            host.showToast("Font reset to SF Pro");
+            return true;
+        }
+        return true;
+    }
+
+    private void updateFontScaleDrag(double mx) {
+        float t = Mth.clamp((float) ((mx - fontSliderX) / Math.max(1.0f, fontSliderW)), 0.0f, 1.0f);
+        float s = FontPreferences.MIN_SCALE + t * (FontPreferences.MAX_SCALE - FontPreferences.MIN_SCALE);
+        FontPreferences.setScale(s, false);
     }
 
     private boolean handleShimmerTabClick(double mx, double my, ThemeManager tm, Theme current,
@@ -1597,6 +1796,10 @@ public final class ThemesPage {
             updateShimmerSpeedDrag(mx);
             return true;
         }
+        if (draggingFontScale) {
+            updateFontScaleDrag(mx);
+            return true;
+        }
         if (dragMode == 0 || openColorKey == null) return false;
         updateDrag(mx, my);
         return true;
@@ -1610,6 +1813,10 @@ public final class ThemesPage {
         if (draggingShimmerSpeed) {
             ThemeManager.getInstance().saveTheme(ThemeManager.getInstance().getCurrentTheme());
             draggingShimmerSpeed = false;
+        }
+        if (draggingFontScale) {
+            FontPreferences.setScale(FontPreferences.getRawScale(), true);
+            draggingFontScale = false;
         }
         if (dragMode != 0) {
             Theme current = ThemeManager.getInstance().getCurrentTheme();

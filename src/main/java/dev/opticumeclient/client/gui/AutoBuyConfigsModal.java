@@ -173,19 +173,19 @@ public final class AutoBuyConfigsModal {
             drawBtn(context, pasteX, row1Y, pasteW, row1H, "Paste", accent, false,
                     isInside(localMx, localMy, pasteX, row1Y, pasteW, row1H), a);
 
-            // Row 2: Backups [↩ Вернуть] [↺ Мой Default] [Сохр. Default] [Пустой сброс]
+            // Row 2: Backups [Undo] [Мой Default] [Сохр. Default] [Пустой сброс]
             float row2Y = row1Y + row1H + 5.0f;
             float row2H = 18.0f;
             float bw = (mW - pad * 2.0f - gap * 3.0f) / 4.0f;
             boolean hasUndo = mgr.hasUndoSnapshot();
-            String undoTxt = hasUndo ? "↩ Вернуть" : "↩ Нет Undo";
+            String undoTxt = hasUndo ? "<- Вернуть" : "Нет Undo";
             drawBtn(context, mx + pad, row2Y, bw, row2H, undoTxt,
                     hasUndo ? SystemTheme.WARNING : SystemTheme.mutedFg(), hasUndo,
                     hasUndo && isInside(localMx, localMy, mx + pad, row2Y, bw, row2H), a);
 
             float b2x = mx + pad + (bw + gap);
             boolean hasDef = mgr.hasUserDefault();
-            drawBtn(context, b2x, row2Y, bw, row2H, "↺ Мой Default",
+            drawBtn(context, b2x, row2Y, bw, row2H, "Мой Default",
                     hasDef ? accent : SystemTheme.mutedFg(), false,
                     hasDef && isInside(localMx, localMy, b2x, row2Y, bw, row2H), a);
 

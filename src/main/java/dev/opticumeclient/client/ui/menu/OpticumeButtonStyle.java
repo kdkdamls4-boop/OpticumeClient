@@ -458,6 +458,9 @@ public final class OpticumeButtonStyle {
         int minX = x + margin;
         int maxX = x + width - margin;
         int availW = maxX - minX;
+        if (tryDrawVanillaLabelCustom(context, message, minX, maxX, y, height, availW, color, shadow)) {
+            return;
+        }
         int textW = font.width(message);
         int textY = y + (height - 9) / 2 + 1;
 
@@ -477,6 +480,40 @@ public final class OpticumeButtonStyle {
             int textX = (minX + maxX - textW) / 2;
             context.text(font, message, textX, textY, color, shadow);
         }
+    }
+
+    private static boolean tryDrawVanillaLabelCustom(
+            GuiGraphicsExtractor context,
+            Component message,
+            int minX, int maxX, int y, int height, int availW,
+            int color, boolean shadow
+    ) {
+        if (!dev.opticumeclient.client.render.font.FontPreferences.isApplyToVanillaUi()
+                || dev.opticumeclient.client.render.font.FontPreferences.isVanilla()
+                || !message.getSiblings().isEmpty()) {
+            return false;
+        }
+        String rawMsg = message.getString();
+        if (rawMsg == null || rawMsg.isEmpty()) return false;
+        float customW = OpticumeFonts.getDirectWidth(OpticumeFonts.KEY_MENU_INTER, rawMsg, 8.0f);
+        if (customW <= 0.0f) return false;
+        float textYCustom = y + (height - 8.0f) * 0.5f;
+        if (customW > availW) {
+            float over = customW - availW;
+            double sec = Util.getMillis() / 1000.0;
+            double period = Math.max(over * 0.5, 3.0);
+            double wave = Math.sin((Math.PI / 2.0) * Math.cos((Math.PI * 2.0) * sec / period)) / 2.0 + 0.5;
+            float offsetX = (float) Mth.lerp(wave, 0.0, over);
+            context.enableScissor(minX, y, maxX, y + height);
+            try {
+                drawUiText(context, rawMsg, minX - offsetX, textYCustom, 8.0f, color, shadow);
+            } finally {
+                context.disableScissor();
+            }
+        } else {
+            drawUiText(context, rawMsg, (minX + maxX - customW) * 0.5f, textYCustom, 8.0f, color, shadow);
+        }
+        return true;
     }
 
     /**
@@ -551,6 +588,9 @@ public final class OpticumeButtonStyle {
         int minX = x + margin;
         int maxX = x + width - margin;
         int availW = maxX - minX;
+        if (tryDrawVanillaLabelCustom(context, message, minX, maxX, y, height, availW, color, shadow)) {
+            return;
+        }
         int textW = font.width(message);
         int textY = y + (height - 9) / 2 + 1;
 

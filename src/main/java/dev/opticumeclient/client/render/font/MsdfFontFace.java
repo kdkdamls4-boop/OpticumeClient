@@ -139,6 +139,12 @@ public final class MsdfFontFace {
         return id;
     }
 
+    public void clearWidthCache() {
+        synchronized (baseWidthCache) {
+            baseWidthCache.clear();
+        }
+    }
+
     public RenderPipeline getPipeline() {
         return pipeline;
     }

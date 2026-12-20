@@ -1,7 +1,7 @@
 package dev.opticumeclient.client.render;
 
 import com.mojang.renderpearl.api.textures.FilterMode;
-import dev.opticumeclient.client.modules.visuals.CustomFontModule;
+import dev.opticumeclient.client.render.font.FontPreferences;
 import dev.opticumeclient.client.render.font.MsdfFontFace;
 import dev.opticumeclient.client.render.font.OpticumeFonts;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
@@ -697,13 +697,21 @@ public class Render2DHelper {
         }
     }
 
+    public static void trimTextCaches() {
+        synchronized (VANILLA_WIDTH_CACHE) {
+            VANILLA_WIDTH_CACHE.clear();
+        }
+        synchronized (TRIM_CACHE) {
+            TRIM_CACHE.clear();
+        }
+    }
+
     public static void drawScaledText(GuiGraphicsExtractor context, String text, float x, float y, int color, float scale, boolean shadow) {
         if (text == null || text.isEmpty()) return;
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        float fontScale = FontPreferences.getScale();
         float effectiveScale = scale * fontScale;
-        boolean actualShadow = shadow && (customFont == null || customFont.isCustomShadow());
-        String style = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        boolean actualShadow = shadow && FontPreferences.isShadowEnabled();
+        String style = FontPreferences.getStyleName();
 
         if (OpticumeFonts.tryRender(context, style, text, x, y, effectiveScale, color, actualShadow)) {
             return;
@@ -739,10 +747,9 @@ public class Render2DHelper {
 
     public static float getTextWidth(String text, float scale) {
         if (text == null || text.isEmpty()) return 0.0f;
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        float fontScale = FontPreferences.getScale();
         float effectiveScale = scale * fontScale;
-        String style = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        String style = FontPreferences.getStyleName();
 
         float customW = OpticumeFonts.getWidth(style, text, effectiveScale);
         if (customW >= 0.0f) {
@@ -785,10 +792,9 @@ public class Render2DHelper {
 
     public static String trimToWidth(String text, float scale, float maxWidth) {
         if (text == null || text.isEmpty()) return "";
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        float fontScale = FontPreferences.getScale();
         float effectiveScale = scale * fontScale;
-        String style = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
+        String style = FontPreferences.getStyleName();
 
         Minecraft mc = Minecraft.getInstance();
         Font tr = mc != null ? mc.font : null;

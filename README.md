@@ -60,7 +60,7 @@ OpticumeClient/
 │       │   │   ├── gps/                    # GPS-метки, вейпоинты (.way) и кликабельные координаты в чате
 │       │   │   ├── gui/                    # ClickGUI (стили System / Opticume, ClickGuiStyle, KeyHintBar, SmoothScrollUtil, ModuleGridFilterCache), ViewModelEditorScreen, SystemSearchModal, ThemesPage, EventsPage, AutoBuyPage, NeuroPage, ScriptsPage, SystemPages
 │       │   │   ├── hud/                    # HudManager, HudSnapEngine (8px snap + fade guides), HudEditorOverlay, HudAlertBus, HudPanelRenderer и 24 перетаскиваемых HUD-виджета
-│       │   │   ├── modules/                # 142 модуля по 7 категориям + ModuleManager + пакеты visuals/targetesp, killeffect, ambience, atmosphere, hands
+│       │   │   ├── modules/                # 140 модулей по 7 категориям + ModuleManager + пакеты visuals/targetesp, killeffect, ambience, atmosphere, hands
 │       │   │   ├── render/                 # Render2DHelper, Render3DHelper, KawaseBlurRenderer, RoundedRectRenderState, BlurredRectRenderState, UiSpring, UiTween, Easing, font/OpticumeFonts, TextureAssets, ThemeManager
 │       │   │   ├── script/                 # ScriptManager — hot-reload движок клиентских скриптов (.oc 2.0: on_totem_pop, on_hurt, on_kill, on_chat)
 │       │   │   ├── services/               # ServerEventsService, AnarchyReconnectService, media/ (SmtcBridge, LyricsService, CoverArtManager), network/ (ProxyManager), auth/ (MicrosoftOAuthService, BanTrackerStore), DiscordRpcService
@@ -88,7 +88,7 @@ OpticumeClient/
 ```mermaid
 flowchart TD
     A["Minecraft 26.3 (Java 25 + SDL3 + Vulkan 1.4.323)"] --> B["OpticumeClient (onInitializeClient)"]
-    B --> C["ModuleManager (142 модулей) & RotationManager & CommandManager (19 команд)"]
+    B --> C["ModuleManager (140 модулей) & RotationManager & CommandManager (19 команд)"]
     B --> D["HudManager (24 HUD-модуля + Scale + HudSnapEngine + HudEditorOverlay)"]
     A --> E["59 Mixin (Official Mojang Mappings)"]
     E -->|"GuiMixin / AbstractButtonMixin / AbstractSliderButtonMixin"| M["OpticumeMainMenuScreen, AltManager & Стеклянные кнопки"]
@@ -99,15 +99,15 @@ flowchart TD
 
 ---
 
-## 🧩 Полный список модулей (142 модуля)
+## 🧩 Полный список модулей (140 модулей)
 
 | Категория | Кол-во | Модули |
 | :--- | :---: | :--- |
 | **COMBAT** | 22 | `LegitAuraModule` *(Silent/Client + Neuro GRU)*, `OpticumeAuraModule` *(Silent/Client + MoveFix + Neuro GRU + GroupSetting)*, `TriggerBotModule`, `AimAssistModule`, `AutoTotemModule` *(TNT/Anchor/Mace/Trident + SaveEnchanted + SwapBack)*, `AutoSwapModule` *(Toggle/Wheel + Head Swap)*, `ShieldBreakerModule`, `AntiBotModule`, `NoFriendDamageModule`, `MiddleClickPearlModule`, `AutoCrystalModule`, `AutoAnchorModule`, `MaceHelperModule`, `BackTrackModule`, `HitBoxesModule`, `AutoPotionModule`, `TargetPearlModule`, `BowAimBotModule`, `CriticalsModule`, `FakeLagModule`, `TickBaseModule`, `SpearKillModule` |
 | **FRIENDS** | 1 | `MiddleClickFriendModule` *(плюс страница `Friends` в ClickGUI и `.friend`)* |
 | **MOVEMENT** | 21 | `SprintModule`, `NoSlowModule`, `VelocityModule`, `NoPushModule`, `NoJumpDelayModule`, `GuiMoveModule`, `AutoToolModule`, `ItemScrollerModule`, `NoWebModule`, `ElytraHelperModule`, `JesusModule`, `SpiderModule`, `NoFallModule`, `AirStuckModule`, `SpeedModule`, `SuperFireworkModule`, `TargetStrafeModule`, `StrafeModule`, `SnapTapModule`, `ScaffoldModule`, `BlinkModule` |
-| **VISUALS** | 48 | `PlayerEspModule`, `TargetEspModule` *(7 режимов Desire, GroupSetting)*, `ViewModelModule` *(+ ViewModelEditorScreen)*, `NameTagsModule`, `PopChamsModule`, `KillEffectModule` *(3D `Shatter / Dissolve / Soul / Ash` + `Hide Corpse`)*, `ItemEspModule`, `TracersModule`, `GlowEspModule`, `JumpCirclesModule` *(Desire Effect PostFX + 3D)*, `ParticlesModule`, `ChinaHatModule`, `HitBubblesModule`, `ArrowsModule`, `FullbrightModule`, `TrailsModule`, `CrosshairModule`, `SwingAnimationsModule` *(+ Bezier P1/P2 Editor)*, `CustomFontModule` *(MSDF)*, `ToggleSoundsModule`, `NoRenderModule`, `ZoomModule`, `PredictionsModule`, `AspectRatioModule`, `InterpolateF5Module`, `BlockOverlayModule`, `DamageTintModule`, `SeeInvisiblesModule`, `HandsModule`, `AmbienceModule` *(небо, время, туман, мокрые поверхности + Atmosphere 2.0 God Rays / 3D DDA / PostGrade + GroupSetting)*, `FreeCamModule`, `FreeLookModule`, `ObjectInfoModule`, `BlockESPModule`, `TntTimerModule`, `PotsTimerModule`, `FireworkESPModule`, `ShulkerPreviewModule`, `ItemPhysicsModule`, `MotionBlurModule`, `BetterTabModule`, `BetterInventoryModule`, `NoFovModule`, `NoBobModule`, `PotionFXModule`, `TotemEffectModule`, `HitFXModule`, `BetterChatModule` |
-| **OPTIMIZATION** | 5 | `LowFireModule`, `MemoryCleanerModule`, `EntityCullingModule`, `FrameSyncModule`, `VideoOptimizerModule` |
+| **VISUALS** | 47 | `PlayerEspModule`, `TargetEspModule` *(7 режимов Desire, GroupSetting)*, `ViewModelModule` *(+ ViewModelEditorScreen)*, `NameTagsModule`, `PopChamsModule`, `KillEffectModule` *(3D `Shatter / Dissolve / Soul / Ash` + `Hide Corpse`)*, `ItemEspModule`, `TracersModule`, `GlowEspModule`, `JumpCirclesModule` *(Desire Effect PostFX + 3D)*, `ParticlesModule`, `ChinaHatModule`, `HitBubblesModule`, `ArrowsModule`, `FullbrightModule`, `TrailsModule`, `CrosshairModule`, `SwingAnimationsModule` *(+ Bezier P1/P2 Editor)*, `ToggleSoundsModule`, `NoRenderModule`, `ZoomModule`, `PredictionsModule`, `AspectRatioModule`, `InterpolateF5Module`, `BlockOverlayModule`, `DamageTintModule`, `SeeInvisiblesModule`, `HandsModule`, `AmbienceModule` *(небо, время, туман, мокрые поверхности + Atmosphere 2.0 God Rays / 3D DDA / PostGrade + GroupSetting)*, `FreeCamModule`, `FreeLookModule`, `ObjectInfoModule`, `BlockESPModule`, `TntTimerModule`, `PotsTimerModule`, `FireworkESPModule`, `ShulkerPreviewModule`, `ItemPhysicsModule`, `MotionBlurModule`, `BetterTabModule`, `BetterInventoryModule`, `NoFovModule`, `NoBobModule`, `PotionFXModule`, `TotemEffectModule`, `HitFXModule`, `BetterChatModule` |
+| **OPTIMIZATION** | 4 | `MemoryCleanerModule`, `EntityCullingModule`, `FrameSyncModule`, `VideoOptimizerModule` |
 | **OTHER** | 21 | `AssistModule` *(Bundle + Shulker)*, `AutoBuyModule`, `BotsModule`, `AutoAcceptModule`, `LockSlotModule`, `NoInteractModule`, `ServerRPSpoofModule`, `AuctionHelperModule`, `NameProtectModule`, `PanicModule`, `CaptureBypassModule` *(Win32 JNA)*, `DiscordRpcModule` *(Win32 Named Pipe)*, `AutoRespawnModule`, `FastUseModule`, `NoRotateSetModule`, `AntiCheatDetectModule`, `FlagCheckModule`, `AutoDisableModule`, `AntiStaffModule`, `PingSpoofModule`, `PacketLoggerModule` |
 | **HUD** | 24 | `InterfaceModule`, `TargetHudModule`, `WatermarkHud`, `DynamicIslandHud` *(+ Music Mode & Karaoke)*, `ArrayListHud`, `StaffListHud`, `RadarHud`, `BpsGraphHud`, `TotemCounterHud`, `CoordinatesHud`, `NotificationsHud`, `KeystrokesHud`, `ArmorHud`, `PotionHud`, `CooldownsHud`, `BindsHud`, `InventoryHud`, `AutoBuyReportHud`, `ServerKeybindsHud`, `SchedulesHud`, `CustomHotbarHud`, `MediaPlayerHud`, `ProfilerHud`, `RotationDebugHud` |
 

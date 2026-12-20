@@ -127,7 +127,7 @@ public final class AutoBuyPresetConfirmModal {
                         Render2DHelper.trimToWidth("Перед сбросом сохранится Undo-бэкап для быстрого отката.", 0.70f, textMaxW),
                         mx + 14.0f, textY + 14.0f, SystemTheme.fade(SystemTheme.mutedFg(), a), 0.70f, false);
                 Render2DHelper.drawScaledText(context,
-                        Render2DHelper.trimToWidth("Восстановление: кнопка [↩] или «Профили AutoBuy».", 0.68f, textMaxW),
+                        Render2DHelper.trimToWidth("Восстановление: кнопка [Undo] или «Профили AutoBuy».", 0.68f, textMaxW),
                         mx + 14.0f, textY + 28.0f, SystemTheme.fade(SystemTheme.mutedFg(), a * 0.9f), 0.68f, false);
             } else {
                 Render2DHelper.drawScaledText(context,

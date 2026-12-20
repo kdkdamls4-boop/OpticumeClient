@@ -99,7 +99,8 @@ public class PotionHud extends Module {
         float headerH = 19.0f;
         float rowH = 16.0f;
         for (PotionLine line : lines) {
-            float needed = Render2DHelper.getTextWidth(line.label() + "  " + line.durationText(), 0.74f) + 26.0f;
+            float needed = Render2DHelper.getTextWidth(line.label(), 0.74f)
+                    + Render2DHelper.getTextWidth(line.durationText(), 0.70f) + 34.0f;
             if (needed > w) w = needed;
         }
         float h = headerH + lines.size() * rowH + 5.0f;
@@ -127,11 +128,12 @@ public class PotionHud extends Module {
             // Glowing potion color dot (smooth bilinear halo + SDF core)
             Render2DHelper.drawGlowingDot(context, x + 10.0f, curY + 5.0f, 1.9f, 5.2f, col);
 
-            // Effect Name + Roman Numeral
-            Render2DHelper.drawScaledText(context, line.label(), x + 17.0f, curY + 1.5f, col, 0.74f, SystemTheme.isDark());
-
             // Duration pill on right
             float durW = Render2DHelper.getTextWidth(line.durationText(), 0.70f);
+            float maxLabelW = Math.max(24.0f, w - durW - 30.0f);
+            // Effect Name + Roman Numeral
+            Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(line.label(), 0.74f, maxLabelW),
+                    x + 17.0f, curY + 1.5f, col, 0.74f, SystemTheme.isDark());
             Render2DHelper.drawScaledText(context, line.durationText(), x + w - durW - 7.0f, curY + 2.0f,
                     HudPanelRenderer.hudTextColor(1.0f), 0.70f, false);
 

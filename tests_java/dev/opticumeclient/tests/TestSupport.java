@@ -251,6 +251,10 @@ public final class TestSupport {
             AutoBuyConfig.resetForTests();
         } catch (Throwable ignored) {
         }
+        try {
+            dev.opticumeclient.client.modules.optimization.OptionsBackupStore.getInstance().resetForTests();
+        } catch (Throwable ignored) {
+        }
     }
 
     public static void withTempGameDir(ThrowingPathConsumer body) {

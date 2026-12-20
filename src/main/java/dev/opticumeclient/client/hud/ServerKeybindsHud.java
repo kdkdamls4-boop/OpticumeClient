@@ -3,7 +3,7 @@ package dev.opticumeclient.client.hud;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.modules.other.AssistModule;
-import dev.opticumeclient.client.modules.visuals.CustomFontModule;
+import dev.opticumeclient.client.render.font.FontPreferences;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
@@ -104,9 +104,8 @@ public class ServerKeybindsHud extends Module {
         float x = dragWidget.getX();
         float y = dragWidget.getY();
 
-        CustomFontModule customFont = CustomFontModule.getInstance();
-        String fontStyle = (customFont != null && customFont.isEnabled()) ? customFont.getFontStyle() : "Vanilla";
-        float fontScale = (customFont != null && customFont.isEnabled()) ? customFont.getFontScale() : 1.0f;
+        String fontStyle = FontPreferences.getStyleName();
+        float fontScale = FontPreferences.getScale();
 
         HudPanelRenderer.beginWidget("ServerKeybinds");
         try {
