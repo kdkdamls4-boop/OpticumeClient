@@ -378,5 +378,31 @@ public final class ModuleBugfixRegressionTest {
                 throw new AssertionError("Failed to verify UI mixin/outline invariants: " + e.getMessage(), e);
             }
         });
+
+        TestSupport.test("Chat, RecipeBook, and Tooltip animations are registered and guarded", () -> {
+            try {
+                String mixinsJson = Files.readString(Path.of("src/main/resources/opticumeclient.mixins.json"));
+                TestSupport.assertTrue(mixinsJson.contains("\"ChatScreenMixin\""), "ChatScreenMixin registered");
+                TestSupport.assertTrue(mixinsJson.contains("\"TooltipRenderUtilMixin\""), "TooltipRenderUtilMixin registered");
+
+                String chatScreen = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/ChatScreenMixin.java"));
+                TestSupport.assertTrue(chatScreen.contains("opticume$slideChatInputPre") && chatScreen.contains("opticume$slideChatInputPost"),
+                        "ChatScreenMixin pairs input bar slide push/pop");
+
+                String chatCompact = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/ChatCompactMixin.java"));
+                TestSupport.assertTrue(chatCompact.contains("opticume$slideNewMessages") && chatCompact.contains("opticume$lastNewMsgNs"),
+                        "ChatCompactMixin slides newly arriving messages");
+
+                String recipeBook = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/RecipeBookMixin.java"));
+                TestSupport.assertTrue(recipeBook.contains("opticume$animateRecipeBookOpen") && recipeBook.contains("opticume$animateRecipeBookClose"),
+                        "RecipeBookMixin pairs open animation push/pop");
+
+                String tooltip = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/TooltipRenderUtilMixin.java"));
+                TestSupport.assertTrue(tooltip.contains("extractTooltipBackground") && tooltip.contains("drawRoundedOutlineFloat"),
+                        "TooltipRenderUtilMixin animates and renders float SDF glass tooltip");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to verify animation mixins: " + e.getMessage(), e);
+            }
+        });
     }
 }

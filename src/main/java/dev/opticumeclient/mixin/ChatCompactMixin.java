@@ -6,6 +6,8 @@ import dev.opticumeclient.client.modules.other.NameProtectModule;
 import dev.opticumeclient.client.modules.visuals.BetterChatModule;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
@@ -35,6 +37,7 @@ public abstract class ChatCompactMixin {
     @Unique private Component opticume$lastOriginalText = null;
     @Unique private String opticume$lastCleanString = null;
     @Unique private int opticume$lastMessageCount = 1;
+    @Unique private long opticume$lastNewMsgNs = 0L;
 
     @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Component opticume$protectChatName(Component message) {
@@ -52,6 +55,7 @@ public abstract class ChatCompactMixin {
     @Inject(method = "addMessage", at = @At("HEAD"), cancellable = true)
     private void opticume$compactAutoBuyChat(Component message, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag, CallbackInfo ci) {
         if (message == null) return;
+        this.opticume$lastNewMsgNs = System.nanoTime();
 
         BetterChatModule bc = BetterChatModule.getInstance();
         boolean betterChatStack = bc != null && bc.isEnabled() && bc.shouldStackDuplicates();
@@ -94,6 +98,28 @@ public abstract class ChatCompactMixin {
         this.opticume$lastCleanString = clean;
         this.opticume$lastOriginalText = message.copy();
         this.opticume$lastMessageCount = 1;
+    }
+
+    @Inject(
+            method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V",
+                    shift = At.Shift.BEFORE
+            )
+    )
+    private void opticume$slideNewMessages(GuiGraphicsExtractor graphics, Font font, int currentTick,
+                                           int mouseX, int mouseY, ChatComponent.DisplayMode displayMode,
+                                           boolean insertionClickMode, CallbackInfo ci) {
+        if (this.chatScrollbarPos == 0 && this.opticume$lastNewMsgNs > 0L && graphics != null) {
+            float elapsed = (System.nanoTime() - this.opticume$lastNewMsgNs) * 1.0e-9f;
+            if (elapsed >= 0.0f && elapsed < 0.24f) {
+                float t = Math.min(1.0f, elapsed / 0.24f);
+                float inv = 1.0f - t;
+                float ease = 1.0f - inv * inv * inv;
+                graphics.pose().translate(0.0f, (1.0f - ease) * 7.0f);
+            }
+        }
     }
 
     @Inject(method = "clearMessages", at = @At("HEAD"), cancellable = true)
