@@ -40,14 +40,14 @@ public abstract class RecipeBookTabMixin {
             return;
         }
         boolean selected = sprite != null && sprite.getPath().endsWith("_selected");
-        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, this.opticume$gradPair);
+        // Match RecipeBookMixin dark obsidian glass so tabs and body remain cohesive in both Light and Dark themes.
         int fill = selected
-                ? ColorUtils.withAlpha(this.opticume$gradPair[0], dark ? 155 : 120)
-                : (dark ? ColorUtils.rgba(20, 22, 30, 185) : ColorUtils.rgba(245, 247, 252, 200));
+                ? ColorUtils.withAlpha(ColorUtils.interpolateColor(0xFF10131C, this.opticume$gradPair[0], 0.45f), 215)
+                : 0xB810131C;
         int border = selected
                 ? ColorUtils.withAlpha(this.opticume$gradPair[1], 215)
-                : (dark ? ColorUtils.rgba(255, 255, 255, 42) : ColorUtils.rgba(25, 30, 42, 48));
+                : ColorUtils.rgba(255, 255, 255, 42);
         Render2DHelper.drawRoundedRectFloat(graphics, x + 1.0f, y + 1.0f, width - 2.0f, height - 2.0f, 5.5f, fill);
         Render2DHelper.drawRoundedOutlineFloat(graphics, x + 1.0f, y + 1.0f, width - 2.0f, height - 2.0f, 5.5f,
                 selected ? 1.0f : 0.75f, border);

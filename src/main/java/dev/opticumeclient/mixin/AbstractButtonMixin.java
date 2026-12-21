@@ -44,6 +44,10 @@ public abstract class AbstractButtonMixin {
             return;
         }
         AbstractButton self = (AbstractButton) (Object) this;
+        // Skip SpriteIconButton.TextAndIcon so vanilla white text is never placed over a Light-mode fill.
+        if (self instanceof SpriteIconButton && !(self instanceof SpriteIconButton.CenteredIcon)) {
+            return;
+        }
         this.opticume$currentContext = context;
         OpticumeButtonStyle.renderVanillaButton(
                 context,

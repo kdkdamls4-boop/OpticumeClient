@@ -71,6 +71,7 @@ public abstract class ScreenBackgroundMixin {
                 || s instanceof ProgressScreen);
     }
 
+    // In MC 26.3 Screen.extractRenderState only iterates renderables; extractBackground runs separately before it.
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void opticume$animateScreenEnter(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (this.opticume$screenPosePushed) {

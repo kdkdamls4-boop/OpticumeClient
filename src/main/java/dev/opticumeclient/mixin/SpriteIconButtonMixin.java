@@ -31,7 +31,8 @@ public abstract class SpriteIconButtonMixin extends Button {
 
     @Inject(method = "extractSprite", at = @At("HEAD"), cancellable = true)
     private void opticume$replacePixelatedSpriteIcon(GuiGraphicsExtractor graphics, int x, int y, CallbackInfo ci) {
-        if (!OpticumeButtonStyle.isGlobalMcThemeEnabled()) {
+        if (!OpticumeButtonStyle.isGlobalMcThemeEnabled()
+                || !((Object) this instanceof SpriteIconButton.CenteredIcon)) {
             return;
         }
         Identifier spriteId = this.sprite.get(this.isActive(), this.isHoveredOrFocused());
@@ -41,7 +42,7 @@ public abstract class SpriteIconButtonMixin extends Button {
             float iconS = Math.min(this.spriteWidth, this.spriteHeight) * 0.80f;
             float ix = x + (this.spriteWidth - iconS) * 0.5f;
             float iy = y + (this.spriteHeight - iconS) * 0.5f;
-            int tint = OpticumeButtonStyle.resolveIconTint(this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
+            int tint = OpticumeButtonStyle.resolveIconTint(this, this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
             Render2DHelper.drawTextureFloat(graphics, customTex, ix, iy, iconS, iconS, tint);
             ci.cancel();
         }

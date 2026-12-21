@@ -2,7 +2,6 @@ package dev.opticumeclient.client.modules.visuals;
 
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.hud.HudPanelRenderer;
-import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
@@ -103,7 +102,7 @@ public class BetterInventoryModule extends Module {
         Identifier icon = resolveCustomEmptySlotIcon(vanillaSprite);
         if (icon == null) return false;
         TextureAssets.ensureInitialized();
-        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        boolean dark = SystemTheme.isDark();
         int tint = dark ? ColorUtils.rgba(255, 255, 255, 96) : ColorUtils.withAlpha(SystemTheme.mutedFg(), 150);
         Render2DHelper.drawTextureFloat(graphics, icon, x + 2.0f, y + 2.0f, 12.0f, 12.0f, tint);
         return true;
@@ -225,7 +224,7 @@ public class BetterInventoryModule extends Module {
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
         int c1 = pair[0];
         int c2 = pair[1];
-        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        boolean dark = SystemTheme.isDark();
 
         HudPanelRenderer.beginWidget("BetterInventory");
         try {
@@ -289,7 +288,8 @@ public class BetterInventoryModule extends Module {
                 if (!slot.isActive()) continue;
                 float sx = leftPos + slot.x - 0.5f;
                 float sy = topPos + slot.y - 0.5f;
-                boolean hovered = mouseX >= leftPos + slot.x - 1 && mouseX < leftPos + slot.x + 17
+                boolean hovered = slotHighlight.isEnabled()
+                        && mouseX >= leftPos + slot.x - 1 && mouseX < leftPos + slot.x + 17
                         && mouseY >= topPos + slot.y - 1 && mouseY < topPos + slot.y + 17;
                 Render2DHelper.drawRoundedRectFloat(graphics, sx, sy, 17.0f, 17.0f, 3.5f, hovered ? hoverFill : slotFill);
                 Render2DHelper.drawRoundedOutlineFloat(graphics, sx, sy, 17.0f, 17.0f, 3.5f, hovered ? 0.95f : 0.65f,
@@ -331,44 +331,47 @@ public class BetterInventoryModule extends Module {
 
     public void onScreenRenderPost(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,
                                    Slot hoveredSlot, int leftPos, int topPos) {
-        safePopIfSameFrame(graphics);
-        if (!isEnabled() || graphics == null || screen == null || mc.player == null) return;
+        try {
+            if (!isEnabled() || graphics == null || screen == null || mc.player == null) return;
 
-        int accent = ThemeManager.getInstance().getAccentColor(0);
-        if (slotHighlight.isEnabled() && hoveredSlot != null && !isCustomUiActiveFor(screen)) {
-            float sx = leftPos + hoveredSlot.x;
-            float sy = topPos + hoveredSlot.y;
-            Render2DHelper.drawRoundedOutlineFloat(graphics, sx - 0.5f, sy - 0.5f, 17.0f, 17.0f, 3.5f, 1.0f, ColorUtils.withAlpha(accent, 230));
-        }
-
-        if (!durabilityPercent.isEnabled() && !armorUpgradeHint.isEnabled()) {
-            return;
-        }
-
-        Inventory inv = mc.player.getInventory();
-        for (Slot slot : screen.getMenu().slots) {
-            if (!slot.hasItem()) continue;
-            ItemStack st = slot.getItem();
-            float sx = leftPos + slot.x;
-            float sy = topPos + slot.y;
-
-            if (durabilityPercent.isEnabled() && st.isDamageableItem() && st.isDamaged() && st.getMaxDamage() > 0) {
-                int pct = Math.max(1, Math.min(99, Math.round((1.0f - (float) st.getDamageValue() / st.getMaxDamage()) * 100.0f)));
-                int col = pct > 50 ? 0xFF4ADE80 : (pct > 25 ? 0xFFFACC15 : 0xFFFF5252);
-                Render2DHelper.drawScaledText(graphics, pct + "%", sx + 1.0f, sy + 10.0f, col, 0.56f, true);
+            int accent = ThemeManager.getInstance().getAccentColor(0);
+            if (slotHighlight.isEnabled() && hoveredSlot != null && !isCustomUiActiveFor(screen)) {
+                float sx = leftPos + hoveredSlot.x;
+                float sy = topPos + hoveredSlot.y;
+                Render2DHelper.drawRoundedOutlineFloat(graphics, sx - 0.5f, sy - 0.5f, 17.0f, 17.0f, 3.5f, 1.0f, ColorUtils.withAlpha(accent, 230));
             }
 
-            if (armorUpgradeHint.isEnabled() && slot.container == inv && slot.getContainerSlot() < 36) {
-                Equippable eq = st.get(DataComponents.EQUIPPABLE);
-                if (eq != null && eq.slot().isArmor()) {
-                    double candidateScore = getArmorScore(st, eq.slot());
-                    ItemStack equipped = mc.player.getItemBySlot(eq.slot());
-                    double currentScore = equipped.isEmpty() ? 0.0 : getArmorScore(equipped, eq.slot());
-                    if (candidateScore > currentScore + 0.01) {
-                        Render2DHelper.drawScaledText(graphics, "▲", sx + 10.5f, sy + 0.5f, 0xFF4ADE80, 0.62f, true);
+            if (!durabilityPercent.isEnabled() && !armorUpgradeHint.isEnabled()) {
+                return;
+            }
+
+            Inventory inv = mc.player.getInventory();
+            for (Slot slot : screen.getMenu().slots) {
+                if (!slot.hasItem()) continue;
+                ItemStack st = slot.getItem();
+                float sx = leftPos + slot.x;
+                float sy = topPos + slot.y;
+
+                if (durabilityPercent.isEnabled() && st.isDamageableItem() && st.isDamaged() && st.getMaxDamage() > 0) {
+                    int pct = Math.max(1, Math.min(99, Math.round((1.0f - (float) st.getDamageValue() / st.getMaxDamage()) * 100.0f)));
+                    int col = pct > 50 ? 0xFF4ADE80 : (pct > 25 ? 0xFFFACC15 : 0xFFFF5252);
+                    Render2DHelper.drawScaledText(graphics, pct + "%", sx + 1.0f, sy + 10.0f, col, 0.56f, true);
+                }
+
+                if (armorUpgradeHint.isEnabled() && slot.container == inv && slot.getContainerSlot() < 36) {
+                    Equippable eq = st.get(DataComponents.EQUIPPABLE);
+                    if (eq != null && eq.slot().isArmor()) {
+                        double candidateScore = getArmorScore(st, eq.slot());
+                        ItemStack equipped = mc.player.getItemBySlot(eq.slot());
+                        double currentScore = equipped.isEmpty() ? 0.0 : getArmorScore(equipped, eq.slot());
+                        if (candidateScore > currentScore + 0.01) {
+                            Render2DHelper.drawScaledText(graphics, "▲", sx + 10.5f, sy + 0.5f, 0xFF4ADE80, 0.62f, true);
+                        }
                     }
                 }
             }
+        } finally {
+            safePopIfSameFrame(graphics);
         }
     }
 

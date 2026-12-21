@@ -71,12 +71,12 @@ public abstract class ImageButtonMixin extends Button {
                 this.isHoveredOrFocused(),
                 this.getAlpha()
         );
-        float iconS = Math.min(this.getWidth(), this.getHeight()) - 6.0f;
+        float iconS = Math.max(4.0f, Math.min(this.getWidth(), this.getHeight()) - 6.0f);
         float ix = this.getX() + (this.getWidth() - iconS) * 0.5f;
         float iy = this.getY() + (this.getHeight() - iconS) * 0.5f;
-        int tint = isUnmute
+        int tint = (isUnmute && this.isActive())
                 ? ColorUtils.withAlphaFactor(0xFFFF6B6B, this.getAlpha())
-                : OpticumeButtonStyle.resolveIconTint(this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
+                : OpticumeButtonStyle.resolveIconTint(this, this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
         Render2DHelper.drawTextureFloat(graphics, customIcon, ix, iy, iconS, iconS, tint);
         ci.cancel();
     }

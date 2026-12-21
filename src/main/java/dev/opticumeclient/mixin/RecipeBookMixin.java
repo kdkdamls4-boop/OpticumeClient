@@ -1,9 +1,11 @@
 package dev.opticumeclient.mixin;
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import dev.opticumeclient.client.hud.HudPanelRenderer;
+import dev.opticumeclient.client.modules.hud.InterfaceModule;
+import dev.opticumeclient.client.modules.optimization.AdaptiveVisualsController;
 import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
 import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.KawaseBlurRenderer;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.render.ThemeManager;
@@ -134,18 +136,26 @@ public abstract class RecipeBookMixin {
             return;
         }
         TextureAssets.ensureInitialized();
+        // RecipeBookPage renders white page counters ("1/5"); always use dark obsidian glass for WCAG contrast.
+        float bx = x - 2.0f;
+        float by = y - 2.0f;
+        float bw = width + 4.0f;
+        float bh = height + 4.0f;
+        float r = 8.0f;
+        InterfaceModule iface = InterfaceModule.getInstance();
+        boolean glass = (iface == null || iface.isEffectiveLiquidGlass("BetterInventory"))
+                && AdaptiveVisualsController.getInstance().isLiquidGlassAllowed();
+        if (glass) {
+            KawaseBlurRenderer.requestWorldBlur(iface != null ? iface.getBlurPasses() : 3,
+                    iface != null ? iface.getBlurOffset() : 2.0f);
+            Render2DHelper.drawBlurredRoundedRect(graphics, bx, by, bw, bh, r, 0x5510131C, 1.0f);
+        }
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, this.opticume$gradPair);
         int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(this.opticume$gradPair[0], this.opticume$gradPair[1], 0.5f), 125);
-        HudPanelRenderer.beginWidget("BetterInventory");
-        try {
-            HudPanelRenderer.drawSurface(graphics, "BetterInventory",
-                    x - 2.0f, y - 2.0f, width + 4.0f, height + 4.0f, 8.0f, 232, 42);
-            Render2DHelper.drawRoundedOutlineFloat(graphics,
-                    x - 2.0f, y - 2.0f, width + 4.0f, height + 4.0f, 8.0f, 0.9f, borderCol);
-            Render2DHelper.drawTextureFloat(graphics, TextureAssets.ICON_SEARCH,
-                    x + 12.0f, y + 14.0f, 11.0f, 11.0f, HudPanelRenderer.hudMutedColor(0.92f));
-        } finally {
-            HudPanelRenderer.endWidget();
-        }
+        Render2DHelper.drawGlow(graphics, bx, by + 1.5f, bw, bh, 5.5f, 0x55000000);
+        Render2DHelper.drawRoundedRectFloat(graphics, bx, by, bw, bh, r, 0xCC10131C);
+        Render2DHelper.drawRoundedOutlineFloat(graphics, bx, by, bw, bh, r, 0.9f, borderCol);
+        Render2DHelper.drawTextureFloat(graphics, TextureAssets.ICON_SEARCH,
+                x + 12.0f, y + 14.0f, 11.0f, 11.0f, 0xDCE2E8F0);
     }
 }
