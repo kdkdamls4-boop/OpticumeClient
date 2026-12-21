@@ -6,7 +6,6 @@ import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
-import dev.opticumeclient.client.render.ThemeManager;
 import dev.opticumeclient.client.setting.BooleanSetting;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.core.NonNullList;

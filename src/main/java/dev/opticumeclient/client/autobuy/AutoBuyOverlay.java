@@ -192,27 +192,26 @@ public final class AutoBuyOverlay {
 
     private static void renderVanillaButton(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,
                                             String text, boolean hover) {
-        ctx.fill(x, y, x + w, y + h, hover ? 0xFF383C4A : 0xFF282A33);
-        ctx.fill(x, y, x + w, y + 1, 0xFF000000);
-        ctx.fill(x, y + h - 1, x + w, y + h, 0xFF000000);
-        ctx.fill(x, y, x + 1, y + h, 0xFF000000);
-        ctx.fill(x + w - 1, y, x + w, y + h, 0xFF000000);
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, GRAD_PAIR);
+        int fillCol = hover ? ColorUtils.interpolateColor(0xFF1F2433, GRAD_PAIR[0], 0.28F) : 0xCC1B1F2C;
+        int borderCol = hover ? ColorUtils.withAlpha(GRAD_PAIR[1], 195) : 0x55FFFFFF;
+        Render2DHelper.drawRoundedRectFloat(ctx, x, y, w, h, 4.0F, fillCol);
+        Render2DHelper.drawRoundedOutlineFloat(ctx, x, y, w, h, 4.0F, 0.75F, borderCol);
         int tw = tr.width(text);
         drawText(ctx, tr, text, x + (w - tw) / 2, y + (h - 8) / 2, 0xFFFFFF);
     }
 
     private static void renderPercentSlider(GuiGraphicsExtractor context, Font tr, int x, int y, int w, int h,
                                             String label, int percent, int maxPercent, boolean hover, boolean dragging) {
-        context.fill(x, y, x + w, y + h, 0xD0101010);
-        context.fill(x, y, x + w, y + 1, 0xFF000000);
-        context.fill(x, y + h - 1, x + w, y + h, 0xFF000000);
-        context.fill(x, y + 1, x + 1, y + h, 0xFF000000);
-        context.fill(x + w - 1, y, x + w, y + h, 0xFF000000);
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, GRAD_PAIR);
+        int borderCol = (hover || dragging) ? ColorUtils.withAlpha(GRAD_PAIR[1], 195) : 0x44FFFFFF;
+        Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0F, 0xC810131C);
+        Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0F, 0.75F, borderCol);
         int thumbW = 8;
         float progress = Mth.clamp((float) percent / (float) maxPercent, 0.0F, 1.0F);
         int thumbX = x + 1 + (int) (progress * (w - 2 - thumbW));
-        int fillCol = (hover || dragging) ? 0xFF6B8BFF : 0xFF556688;
-        context.fill(thumbX, y + 1, thumbX + thumbW, y + h - 1, fillCol);
+        int fillCol = (hover || dragging) ? ColorUtils.withAlpha(GRAD_PAIR[0], 235) : ColorUtils.withAlpha(GRAD_PAIR[0], 170);
+        Render2DHelper.drawRoundedRectFloat(context, thumbX, y + 1.5F, thumbW, h - 3.0F, 3.0F, fillCol);
         int tw = tr.width(label);
         drawText(context, tr, label, x + (w - tw) / 2, y + (h - 8) / 2, 0xFFFFFF);
     }

@@ -347,7 +347,7 @@ public class BetterInventoryModule extends Module {
 
             Inventory inv = mc.player.getInventory();
             for (Slot slot : screen.getMenu().slots) {
-                if (!slot.hasItem()) continue;
+                if (!slot.isActive() || !slot.hasItem()) continue;
                 ItemStack st = slot.getItem();
                 float sx = leftPos + slot.x;
                 float sy = topPos + slot.y;
@@ -372,6 +372,7 @@ public class BetterInventoryModule extends Module {
             }
         } finally {
             safePopIfSameFrame(graphics);
+            lastAdvanceGraphics = null;
         }
     }
 
