@@ -27,7 +27,7 @@ public final class RotationManager {
 
         public static MoveFixMode fromString(String s) {
             if (s == null) return FREE;
-            return switch (s.toUpperCase()) {
+            return switch (s.toUpperCase(java.util.Locale.ROOT)) {
                 case "OFF", "NONE" -> OFF;
                 case "FOCUS", "STRICT" -> FOCUS;
                 default -> FREE;
@@ -583,11 +583,14 @@ public final class RotationManager {
      * Quantizes high-FPS Client-mode camera deltas to exact vanilla mouse pixels with persistent sub-pixel residual.
      */
     public float[] quantizeClientDelta(float stepYaw, float stepPitch, float currentPitch) {
+        if (!Float.isFinite(stepYaw) || !Float.isFinite(stepPitch) || !Float.isFinite(currentPitch)) {
+            return new float[]{0.0f, 0.0f};
+        }
         double sens = getSensitivityValue();
         double f = sens * 0.6 + 0.2;
         double h = f * f * f * 8.0;
         double gcd = h * 0.15;
-        if (gcd <= 1.0E-5) {
+        if (!Double.isFinite(gcd) || gcd <= 1.0E-5) {
             return new float[]{stepYaw, Mth.clamp(currentPitch + stepPitch, -90.0f, 90.0f) - currentPitch};
         }
         float totalYaw = stepYaw + clientGcdResidualYaw;
@@ -595,12 +598,10 @@ public final class RotationManager {
         int pxYaw = (int) Math.round(totalYaw / gcd);
         int pxPitch = (int) Math.round(totalPitch / gcd);
 
-        while (pxPitch > 0 && currentPitch + (float) (pxPitch * h) * 0.15f > 90.0f) {
-            pxPitch--;
-        }
-        while (pxPitch < 0 && currentPitch + (float) (pxPitch * h) * 0.15f < -90.0f) {
-            pxPitch++;
-        }
+        int maxUpPx = (int) Math.floor((90.0 - currentPitch) / gcd);
+        int minDownPx = (int) Math.ceil((-90.0 - currentPitch) / gcd);
+        if (pxPitch > maxUpPx) pxPitch = maxUpPx;
+        if (pxPitch < minDownPx) pxPitch = minDownPx;
 
         float qYaw = (float) (pxYaw * h) * 0.15f;
         float qPitch = (float) (pxPitch * h) * 0.15f;

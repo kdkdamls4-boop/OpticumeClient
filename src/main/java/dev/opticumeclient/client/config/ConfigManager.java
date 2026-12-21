@@ -42,10 +42,10 @@ public class ConfigManager {
     private static final Pattern WINDOWS_RESERVED_NAME =
             Pattern.compile("^(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$");
 
-    private File rootDir;
-    private File configsDir;
-    private File autoLoadFile;
-    private JsonObject baselineSnapshot;
+    private volatile File rootDir;
+    private volatile File configsDir;
+    private volatile File autoLoadFile;
+    private volatile JsonObject baselineSnapshot;
     private volatile String activeConfigName = "Default";
     private volatile String autoLoadConfigName = "Default";
     private volatile boolean initialized = false;
@@ -277,8 +277,11 @@ public class ConfigManager {
         }
         String uniqueName = baseName;
         int idx = 2;
-        while (isBuiltInPreset(uniqueName) || getConfigFile(uniqueName).exists()) {
-            uniqueName = baseName + " " + idx++;
+        while ((isBuiltInPreset(uniqueName) || getConfigFile(uniqueName).exists()) && idx <= 10000) {
+            String numSuffix = " " + idx++;
+            int maxBase = Math.max(1, MAX_CONFIG_NAME_LENGTH - numSuffix.length());
+            String trimmedBase = baseName.length() > maxBase ? baseName.substring(0, maxBase).trim() : baseName;
+            uniqueName = trimmedBase + numSuffix;
         }
 
         if (!deserializeState(root)) {
@@ -332,10 +335,13 @@ public class ConfigManager {
     }
 
     private String allocateUniqueDerivedName(String base) {
-        String candidate = base;
+        String candidate = sanitizeName(base);
         int idx = 2;
-        while (isBuiltInPreset(candidate) || getConfigFile(candidate).exists()) {
-            candidate = base + " " + idx++;
+        while ((isBuiltInPreset(candidate) || getConfigFile(candidate).exists()) && idx <= 10000) {
+            String numSuffix = " " + idx++;
+            int maxBase = Math.max(1, MAX_CONFIG_NAME_LENGTH - numSuffix.length());
+            String trimmedBase = base.length() > maxBase ? base.substring(0, maxBase).trim() : base;
+            candidate = sanitizeName(trimmedBase + numSuffix);
         }
         return candidate;
     }

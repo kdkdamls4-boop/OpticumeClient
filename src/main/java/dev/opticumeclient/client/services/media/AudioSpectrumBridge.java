@@ -52,43 +52,43 @@ public final class AudioSpectrumBridge {
                 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")]
                 private class MMDeviceEnumerator {}
 
-                [Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 private interface IMMDeviceEnumerator {
-                    int EnumAudioEndpoints(int dataFlow, int dwStateMask, out IntPtr ppDevices);
-                    int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
+                    [PreserveSig] int EnumAudioEndpoints(int dataFlow, int dwStateMask, out IntPtr ppDevices);
+                    [PreserveSig] int GetDefaultAudioEndpoint(int dataFlow, int role, out IMMDevice ppEndpoint);
                 }
 
-                [Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 private interface IMMDevice {
-                    int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
+                    [PreserveSig] int Activate(ref Guid iid, int dwClsCtx, IntPtr pActivationParams, [MarshalAs(UnmanagedType.IUnknown)] out object ppInterface);
                 }
 
-                [Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                [ComImport, Guid("1CB9AD4C-DBFA-4c32-B178-C2F568A703B2"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 private interface IAudioClient {
-                    int Initialize(int shareMode, uint streamFlags, long hnsBufferDuration, long hnsPeriodicity, IntPtr pFormat, IntPtr audioSessionGuid);
-                    int GetBufferSize(out uint pNumBufferFrames);
-                    int GetStreamLatency(out long phnsLatency);
-                    int GetCurrentPadding(out uint pNumPaddingFrames);
-                    int IsFormatSupported(int shareMode, IntPtr pFormat, out IntPtr ppClosestMatch);
-                    int GetMixFormat(out IntPtr ppDeviceFormat);
-                    int GetDevicePeriod(out long phnsDefaultDevicePeriod, out long phnsMinimumDevicePeriod);
-                    int Start();
-                    int Stop();
-                    int Reset();
-                    int SetEventHandle(IntPtr eventHandle);
-                    int GetService(ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object ppv);
+                    [PreserveSig] int Initialize(int shareMode, uint streamFlags, long hnsBufferDuration, long hnsPeriodicity, IntPtr pFormat, IntPtr audioSessionGuid);
+                    [PreserveSig] int GetBufferSize(out uint pNumBufferFrames);
+                    [PreserveSig] int GetStreamLatency(out long phnsLatency);
+                    [PreserveSig] int GetCurrentPadding(out uint pNumPaddingFrames);
+                    [PreserveSig] int IsFormatSupported(int shareMode, IntPtr pFormat, out IntPtr ppClosestMatch);
+                    [PreserveSig] int GetMixFormat(out IntPtr ppDeviceFormat);
+                    [PreserveSig] int GetDevicePeriod(out long phnsDefaultDevicePeriod, out long phnsMinimumDevicePeriod);
+                    [PreserveSig] int Start();
+                    [PreserveSig] int Stop();
+                    [PreserveSig] int Reset();
+                    [PreserveSig] int SetEventHandle(IntPtr eventHandle);
+                    [PreserveSig] int GetService(ref Guid riid, [MarshalAs(UnmanagedType.IUnknown)] out object ppv);
                 }
 
-                [Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                [ComImport, Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 private interface IAudioCaptureClient {
-                    int GetBuffer(out IntPtr ppData, out uint pNumFramesToRead, out uint pdwFlags, out ulong pu64DevicePosition, out ulong pu64QPCPosition);
-                    int ReleaseBuffer(uint numFramesRead);
-                    int GetNextPacketSize(out uint pNumFramesInNextPacket);
+                    [PreserveSig] int GetBuffer(out IntPtr ppData, out uint pNumFramesToRead, out uint pdwFlags, out ulong pu64DevicePosition, out ulong pu64QPCPosition);
+                    [PreserveSig] int ReleaseBuffer(uint numFramesRead);
+                    [PreserveSig] int GetNextPacketSize(out uint pNumFramesInNextPacket);
                 }
 
-                [Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+                [ComImport, Guid("C02216F6-8C67-4B5B-9D00-D008E73E0064"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
                 private interface IAudioMeterInformation {
-                    int GetPeakValue(out float pfPeak);
+                    [PreserveSig] int GetPeakValue(out float pfPeak);
                 }
 
                 private static readonly Guid KSDATAFORMAT_SUBTYPE_IEEE_FLOAT = new Guid("00000003-0000-0010-8000-00aa00389b71");
@@ -235,8 +235,13 @@ public final class AudioSpectrumBridge {
                                 ComputeGoertzel();
                                 return _smooth;
                             }
-                        } catch {
+                        } catch (Exception ex) {
                             _loopbackOk = false;
+                            Console.Error.WriteLine("WASAPI loopback error: " + ex.Message);
+                            SafeRelease(_captureClient);
+                            SafeRelease(_audioClient);
+                            _captureClient = null;
+                            _audioClient = null;
                         }
                     }
 
@@ -254,8 +259,11 @@ public final class AudioSpectrumBridge {
                                 }
                                 return _smooth;
                             }
-                        } catch {
+                        } catch (Exception ex) {
                             _meterOk = false;
+                            Console.Error.WriteLine("WASAPI meter error: " + ex.Message);
+                            SafeRelease(_meterInfo);
+                            _meterInfo = null;
                         }
                     }
 
@@ -288,6 +296,10 @@ public final class AudioSpectrumBridge {
                         float rate = norm > _smooth[b] ? 0.72f : 0.24f;
                         _smooth[b] += (norm - _smooth[b]) * rate;
                     }
+                }
+
+                public static bool IsHealthy() {
+                    return _loopbackOk || _meterOk;
                 }
 
                 public static void Dispose() {
@@ -330,6 +342,7 @@ public final class AudioSpectrumBridge {
                     $lastInitTry = [DateTime]::UtcNow
                 }
                 $b = [OpticumeAudioLoopback]::Sample()
+                $ok = [OpticumeAudioLoopback]::IsHealthy()
                 Write-Output ("B:" + $b[0].ToString("0.000", $inv) + "," + $b[1].ToString("0.000", $inv) + "," + $b[2].ToString("0.000", $inv) + "," + $b[3].ToString("0.000", $inv))
                 [Console]::Out.Flush()
                 Start-Sleep -Milliseconds 33
@@ -500,9 +513,10 @@ public final class AudioSpectrumBridge {
         Path scriptPath;
         try {
             scriptPath = Files.createTempFile("opticume_audio_spectrum_", ".ps1");
-            scriptPath.toFile().deleteOnExit();
             Files.writeString(scriptPath, PS_SCRIPT, StandardCharsets.UTF_8);
-            activeScriptPath = scriptPath;
+            synchronized (this) {
+                activeScriptPath = scriptPath;
+            }
         } catch (Exception e) {
             System.err.println("[OpticumeClient] AudioSpectrumBridge failed to prepare temp script: " + e.getMessage());
             synchronized (this) {
@@ -603,8 +617,10 @@ public final class AudioSpectrumBridge {
                 }
             }
         } finally {
-            if (activeScriptPath == scriptPath) {
-                activeScriptPath = null;
+            synchronized (this) {
+                if (activeScriptPath == scriptPath) {
+                    activeScriptPath = null;
+                }
             }
             deleteScriptQuietly(scriptPath);
         }

@@ -25,8 +25,8 @@ public class BotSession {
 
     private final String name;
     private volatile String serverAddress;
-    private String password = "";
-    private boolean autoReconnect;
+    private volatile String password = "";
+    private volatile boolean autoReconnect;
     private volatile SessionState state;
 
     private volatile Connection connection;
@@ -69,13 +69,13 @@ public class BotSession {
     private volatile long connectedTime;
     private long nextRespawnAtMs;
     private volatile String disconnectReason;
-    private String actionBar;
-    private long actionBarAtMs;
+    private volatile String actionBar;
+    private volatile long actionBarAtMs;
 
-    private String pendingAuthCommand;
-    private long pendingAuthAtMs;
-    private boolean registerSent;
-    private boolean loginSent;
+    private volatile String pendingAuthCommand;
+    private volatile long pendingAuthAtMs;
+    private volatile boolean registerSent;
+    private volatile boolean loginSent;
 
     public BotSession(String name) {
         this.name = name;
@@ -173,7 +173,11 @@ public class BotSession {
         return packetProcessor;
     }
 
-    public void setPacketProcessor(PacketProcessor packetProcessor) {
+    public synchronized void setPacketProcessor(PacketProcessor packetProcessor) {
+        PacketProcessor old = this.packetProcessor;
+        if (old != null && old != packetProcessor && old != CLOSED_BOT_PROCESSOR) {
+            old.close();
+        }
         this.packetProcessor = packetProcessor;
     }
 
@@ -244,6 +248,16 @@ public class BotSession {
             this.packetProcessor = new PacketProcessor(Minecraft.getInstance().getRunningThread());
         }
         BotConnectionUtil.connectBot(this, serverIp);
+        if (this.state == SessionState.DISCONNECTED) {
+            Connection late;
+            synchronized (this) {
+                late = this.connection;
+                this.connection = null;
+            }
+            if (late != null && late.isConnected()) {
+                late.disconnect(Component.literal("Disconnected"));
+            }
+        }
     }
 
     public void disconnect() {

@@ -293,7 +293,7 @@ public final class ThemesPage {
                 ColorUtils.withAlphaFactor(autoSw ? accent : SystemTheme.border(), alpha));
         String asLbl = compact ? (autoSw ? "AS:ON" : "AS:OFF") : "Auto-Switch";
         int asText = autoSw
-                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                ? SystemTheme.ensureContrastOn(accent, SystemTheme.surface())
                 : SystemTheme.mutedFg();
         Render2DHelper.drawScaledText(context, asLbl,
                 l.autoSwX + (l.autoSwW - Render2DHelper.getTextWidth(asLbl, ts - 0.03f)) * 0.5f, l.barY + 6.5f,
@@ -316,7 +316,7 @@ public final class ThemesPage {
                     ColorUtils.withAlphaFactor(gAct ? accent : SystemTheme.border(), alpha));
             String gLbl = "Glass";
             int gText = gAct
-                    ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                    ? SystemTheme.ensureContrastOn(accent, SystemTheme.surface())
                     : SystemTheme.foreground();
             Render2DHelper.drawScaledText(context, gLbl,
                     l.glassX + (l.glassW - Render2DHelper.getTextWidth(gLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
@@ -333,7 +333,7 @@ public final class ThemesPage {
                 ColorUtils.withAlphaFactor(pVis ? accent : SystemTheme.border(), alpha));
         String pLbl = "Preview";
         int pText = pVis
-                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                ? SystemTheme.ensureContrastOn(accent, SystemTheme.surface())
                 : SystemTheme.mutedFg();
         Render2DHelper.drawScaledText(context, pLbl,
                 l.prevX + (l.prevW - Render2DHelper.getTextWidth(pLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
@@ -379,7 +379,7 @@ public final class ThemesPage {
         Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0f, ColorUtils.withAlphaFactor(bg, alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.85f, ColorUtils.withAlphaFactor(border, alpha));
         int col = active
-                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                ? SystemTheme.ensureContrastOn(accent, SystemTheme.surface())
                 : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
         float tw = Render2DHelper.getTextWidth(label, 0.66f);
         Render2DHelper.drawScaledText(context, label, x + (w - tw) * 0.5f, y + 4.5f,
@@ -1782,6 +1782,9 @@ public final class ThemesPage {
         for (int i = 0; i < scopes.length; i++) {
             float cx = ix + (i % 2) * (cellW + colGap);
             float cy = gridY + (i / 2) * (cellH + rowGap);
+            if (cy + cellH > listY + listH + 1.0f) {
+                break;
+            }
             if (isInside(mx, my, cx, cy, cellW, cellH)) {
                 ThemeShimmerScope sc = scopes[i];
                 current.setShimmerEnabled(sc, !current.isShimmerEnabled(sc));

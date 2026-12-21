@@ -173,12 +173,7 @@ public final class OpticumeButtonStyle {
     }
 
     public static int resolveIconTint(Object key, boolean active, boolean hovered, float alpha, int idleOverride) {
-        ButtonPalette p = computeButtonPalette(
-                SystemTheme.style(),
-                resolveEffectiveDarkMode(),
-                ThemeManager.getInstance().getCurrentTheme(),
-                active
-        );
+        ButtonPalette p = getCurrentButtonPalette(active, 0);
         if (!active) {
             return ColorUtils.withAlphaFactor(p.textMuted(), alpha);
         }

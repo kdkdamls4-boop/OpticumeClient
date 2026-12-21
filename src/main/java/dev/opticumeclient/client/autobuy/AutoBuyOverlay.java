@@ -38,6 +38,9 @@ public final class AutoBuyOverlay {
     private static boolean isDraggingDurabilitySlider = false;
     private static float openAnim = 1.0F;
     private static long lastRenderNs = 0L;
+    private static final List<PurchaseRecord> CACHED_HISTORY = new ArrayList<>();
+    private static int cachedHistorySize = -1;
+    private static long cachedHistoryLastTs = Long.MIN_VALUE;
     private static final int[] GRAD_PAIR = new int[2];
     private static final Map<String, ItemStack> DISPLAY_STACK_CACHE = new HashMap<>();
     private static java.lang.ref.WeakReference<net.minecraft.client.gui.screens.Screen> lastScreenRef = null;
@@ -259,7 +262,16 @@ public final class AutoBuyOverlay {
 
         final List<PurchaseRecord> history;
         synchronized (AutoBuyConfig.class) {
-            history = new ArrayList<>(AutoBuyConfig.cfg().history);
+            List<PurchaseRecord> src = AutoBuyConfig.cfg().history;
+            int sz = src.size();
+            long lastTs = sz > 0 ? src.get(sz - 1).time : Long.MIN_VALUE;
+            if (sz != cachedHistorySize || lastTs != cachedHistoryLastTs) {
+                CACHED_HISTORY.clear();
+                CACHED_HISTORY.addAll(src);
+                cachedHistorySize = sz;
+                cachedHistoryLastTs = lastTs;
+            }
+            history = CACHED_HISTORY;
         }
         drawText(context, tr, "§fИстория", panelX + 6, panelY + 5, 0xFFFFFF);
         String countStr = "§7(" + history.size() + ")";
@@ -325,7 +337,9 @@ public final class AutoBuyOverlay {
             }
         }
 
-        if (hoveredRecord != null) {
+        if (!hoveredStack.isEmpty()) {
+            context.setTooltipForNextFrame(tr, hoveredStack, mouseX, mouseY);
+        } else if (hoveredRecord != null) {
             List<Component> tooltip = new ArrayList<>();
             tooltip.add(Component.literal(hoveredRecord.success ? "§aУспешно куплено" : "§cОшибка покупки"));
             String title = hoveredRecord.label != null && !hoveredRecord.label.isBlank()
@@ -339,8 +353,6 @@ public final class AutoBuyOverlay {
                 tooltip.add(Component.literal("§cПричина: §7" + hoveredRecord.failReason));
             }
             context.setComponentTooltipForNextFrame(tr, tooltip, mouseX, mouseY);
-        } else if (!hoveredStack.isEmpty()) {
-            context.setTooltipForNextFrame(tr, hoveredStack, mouseX, mouseY);
         }
     }
 
