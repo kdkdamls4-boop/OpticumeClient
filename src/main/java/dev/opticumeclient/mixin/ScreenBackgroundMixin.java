@@ -28,8 +28,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import java.lang.ref.WeakReference;
-
 /**
  * Renders the user's selected menu wallpaper on vanilla non-in-world menu screens
  * and applies Light/Dark Global UI frosted tinting to in-world pause/options screens.
@@ -47,11 +45,11 @@ public abstract class ScreenBackgroundMixin {
     public int height;
 
     @Unique
-    private static WeakReference<Screen> opticume$lastAnimScreen = null;
+    private boolean opticume$screenAnimInitialized = false;
     @Unique
-    private static float opticume$screenOpenAnim = 1.0f;
+    private float opticume$screenOpenAnim = 0.0f;
     @Unique
-    private static long opticume$screenLastNs = 0L;
+    private long opticume$screenLastNs = 0L;
     @Unique
     private boolean opticume$screenPosePushed = false;
     @Unique
@@ -89,24 +87,23 @@ public abstract class ScreenBackgroundMixin {
         if (!opticume$shouldAnimateScreen(self) || context == null) {
             return;
         }
-        Screen prev = opticume$lastAnimScreen != null ? opticume$lastAnimScreen.get() : null;
         long nowNs = System.nanoTime();
-        if (self != prev) {
-            opticume$lastAnimScreen = new WeakReference<>(self);
-            opticume$screenLastNs = nowNs;
-            opticume$screenOpenAnim = 0.0f;
-        } else if (opticume$screenOpenAnim < 1.0f) {
-            float dt = Math.max(0.0001f, Math.min(0.05f, opticume$screenLastNs > 0L ? (nowNs - opticume$screenLastNs) * 1.0e-9f : 0.016f));
-            opticume$screenLastNs = nowNs;
-            opticume$screenOpenAnim += (1.0f - opticume$screenOpenAnim) * (1.0f - (float) Math.exp(-16.0f * dt));
-            if (opticume$screenOpenAnim > 0.996f) {
-                opticume$screenOpenAnim = 1.0f;
+        if (!this.opticume$screenAnimInitialized) {
+            this.opticume$screenAnimInitialized = true;
+            this.opticume$screenLastNs = nowNs;
+            this.opticume$screenOpenAnim = 0.0f;
+        } else if (this.opticume$screenOpenAnim < 1.0f) {
+            float dt = Math.max(0.0001f, Math.min(0.05f, this.opticume$screenLastNs > 0L ? (nowNs - this.opticume$screenLastNs) * 1.0e-9f : 0.016f));
+            this.opticume$screenLastNs = nowNs;
+            this.opticume$screenOpenAnim += (1.0f - this.opticume$screenOpenAnim) * (1.0f - (float) Math.exp(-16.0f * dt));
+            if (this.opticume$screenOpenAnim > 0.996f) {
+                this.opticume$screenOpenAnim = 1.0f;
             }
         } else {
-            opticume$screenLastNs = nowNs;
+            this.opticume$screenLastNs = nowNs;
         }
-        if (opticume$screenOpenAnim < 0.996f) {
-            float zoom = BetterInventoryModule.computeBetterTabZoom(opticume$screenOpenAnim);
+        if (this.opticume$screenOpenAnim < 0.996f) {
+            float zoom = BetterInventoryModule.computeBetterTabZoom(this.opticume$screenOpenAnim);
             float cx = this.width * 0.5f;
             float cy = this.height * 0.5f;
             context.pose().pushMatrix();
@@ -118,7 +115,7 @@ public abstract class ScreenBackgroundMixin {
         }
     }
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
     private void opticume$animateScreenExit(GuiGraphicsExtractor context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (this.opticume$screenPosePushed) {
             if (context != null && context == this.opticume$screenPushedGraphics) {

@@ -44,6 +44,7 @@ public abstract class AbstractButtonMixin {
             return;
         }
         AbstractButton self = (AbstractButton) (Object) this;
+        this.opticume$currentContext = context;
         OpticumeButtonStyle.renderVanillaButton(
                 context,
                 self,

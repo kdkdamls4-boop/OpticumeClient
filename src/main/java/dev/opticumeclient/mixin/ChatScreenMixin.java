@@ -31,6 +31,8 @@ public abstract class ChatScreenMixin extends Screen {
     private boolean opticume$inputPosePushed = false;
     @Unique
     private GuiGraphicsExtractor opticume$inputPushedGraphics = null;
+    @Unique
+    private final int[] opticume$gradPair = new int[2];
 
     protected ChatScreenMixin(Component title) {
         super(title);
@@ -38,16 +40,20 @@ public abstract class ChatScreenMixin extends Screen {
 
     @Inject(method = "init", at = @At("HEAD"))
     private void opticume$resetChatOpenAnim(CallbackInfo ci) {
-        this.opticume$chatOpenAnim = 0.0f;
-        this.opticume$chatLastNs = System.nanoTime();
-        this.opticume$currentSlideY = 14.0f;
+        // Only animate on first open, not on window resize re-init.
+        if (this.opticume$chatLastNs == 0L) {
+            this.opticume$chatOpenAnim = 0.0f;
+            this.opticume$chatLastNs = System.nanoTime();
+            this.opticume$currentSlideY = 14.0f;
+        }
     }
 
     @Redirect(
             method = "extractRenderState",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V",
+                    ordinal = 0
             )
     )
     private void opticume$renderAnimatedChatInputBar(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2, int color) {
@@ -71,9 +77,8 @@ public abstract class ChatScreenMixin extends Screen {
             float by = y1 + this.opticume$currentSlideY;
             float bw = x2 - x1;
             float bh = y2 - y1;
-            int[] pair = new int[2];
-            ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
-            int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(pair[0], pair[1], 0.5f), 145);
+            ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, this.opticume$gradPair);
+            int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(this.opticume$gradPair[0], this.opticume$gradPair[1], 0.5f), 145);
             Render2DHelper.drawRoundedRectFloat(graphics, bx, by, bw, bh, 4.0f, 0xCC10131C);
             Render2DHelper.drawRoundedOutlineFloat(graphics, bx, by, bw, bh, 4.0f, 0.8f, borderCol);
         } else {
@@ -109,8 +114,30 @@ public abstract class ChatScreenMixin extends Screen {
         }
     }
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    // Pop immediately after Screen.extractRenderState so commandSuggestions and chat hover tooltips never shift.
+    @Inject(
+            method = "extractRenderState",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/screens/Screen;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;IIF)V",
+                    shift = At.Shift.AFTER
+            )
+    )
     private void opticume$slideChatInputPost(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+        if (this.opticume$inputPosePushed) {
+            if (graphics != null && graphics == this.opticume$inputPushedGraphics) {
+                try {
+                    graphics.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+            this.opticume$inputPosePushed = false;
+            this.opticume$inputPushedGraphics = null;
+        }
+    }
+
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
+    private void opticume$slideChatInputCleanup(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (this.opticume$inputPosePushed) {
             if (graphics != null && graphics == this.opticume$inputPushedGraphics) {
                 try {

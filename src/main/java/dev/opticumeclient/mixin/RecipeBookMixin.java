@@ -48,6 +48,8 @@ public abstract class RecipeBookMixin {
     private boolean opticume$bookPosePushed = false;
     @Unique
     private GuiGraphicsExtractor opticume$bookPushedGraphics = null;
+    @Unique
+    private final int[] opticume$gradPair = new int[2];
 
     @Inject(method = "extractRenderState", at = @At("HEAD"))
     private void opticume$animateRecipeBookOpen(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
@@ -61,7 +63,10 @@ public abstract class RecipeBookMixin {
             this.opticume$bookPosePushed = false;
             this.opticume$bookPushedGraphics = null;
         }
-        if (!this.isVisible()) {
+        BetterInventoryModule bi = BetterInventoryModule.getInstance();
+        boolean customActive = OpticumeButtonStyle.isGlobalMcThemeEnabled()
+                || (bi != null && bi.isEnabled() && bi.isCustomUiEnabled());
+        if (!customActive || !this.isVisible()) {
             this.opticume$wasVisible = false;
             this.opticume$bookOpenAnim = 0.0f;
             return;
@@ -97,7 +102,7 @@ public abstract class RecipeBookMixin {
         }
     }
 
-    @Inject(method = "extractRenderState", at = @At("TAIL"))
+    @Inject(method = "extractRenderState", at = @At("RETURN"))
     private void opticume$animateRecipeBookClose(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         if (this.opticume$bookPosePushed) {
             if (graphics != null && graphics == this.opticume$bookPushedGraphics) {
@@ -129,9 +134,8 @@ public abstract class RecipeBookMixin {
             return;
         }
         TextureAssets.ensureInitialized();
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
-        int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(pair[0], pair[1], 0.5f), 125);
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, this.opticume$gradPair);
+        int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(this.opticume$gradPair[0], this.opticume$gradPair[1], 0.5f), 125);
         HudPanelRenderer.beginWidget("BetterInventory");
         try {
             HudPanelRenderer.drawSurface(graphics, "BetterInventory",

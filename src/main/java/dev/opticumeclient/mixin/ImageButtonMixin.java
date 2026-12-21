@@ -1,6 +1,7 @@
 package dev.opticumeclient.mixin;
 
 import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
+import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
@@ -37,10 +38,14 @@ public abstract class ImageButtonMixin extends Button {
         String path = spriteId.getPath();
         Identifier customIcon = null;
         boolean forceForCustomUi = false;
+        boolean isUnmute = false;
         if (path.startsWith("recipe_book/button")) {
             customIcon = TextureAssets.UI_BOOK_ICON;
             forceForCustomUi = true;
-        } else if (path.startsWith("social_interactions/mute_button") || path.startsWith("social_interactions/unmute_button")) {
+        } else if (path.startsWith("social_interactions/unmute_button")) {
+            customIcon = TextureAssets.UI_FEEDBACK_ICON;
+            isUnmute = true;
+        } else if (path.startsWith("social_interactions/mute_button")) {
             customIcon = TextureAssets.UI_FEEDBACK_ICON;
         } else if (path.startsWith("social_interactions/report_button")) {
             customIcon = TextureAssets.UI_REPORT_ICON;
@@ -69,7 +74,9 @@ public abstract class ImageButtonMixin extends Button {
         float iconS = Math.min(this.getWidth(), this.getHeight()) - 6.0f;
         float ix = this.getX() + (this.getWidth() - iconS) * 0.5f;
         float iy = this.getY() + (this.getHeight() - iconS) * 0.5f;
-        int tint = OpticumeButtonStyle.resolveIconTint(this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
+        int tint = isUnmute
+                ? ColorUtils.withAlphaFactor(0xFFFF6B6B, this.getAlpha())
+                : OpticumeButtonStyle.resolveIconTint(this.isActive(), this.isHoveredOrFocused(), this.getAlpha());
         Render2DHelper.drawTextureFloat(graphics, customIcon, ix, iy, iconS, iconS, tint);
         ci.cancel();
     }

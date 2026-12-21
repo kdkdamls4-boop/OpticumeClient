@@ -1,7 +1,6 @@
 package dev.opticumeclient.mixin;
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.modules.visuals.BetterInventoryModule;
 import dev.opticumeclient.client.render.ColorUtils;
 import dev.opticumeclient.client.render.Render2DHelper;
@@ -14,12 +13,16 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookTabButton;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Environment(EnvType.CLIENT)
 @Mixin(RecipeBookTabButton.class)
 public abstract class RecipeBookTabMixin {
+    @Unique
+    private final int[] opticume$gradPair = new int[2];
+
     @Redirect(
             method = "extractContents",
             at = @At(
@@ -37,14 +40,13 @@ public abstract class RecipeBookTabMixin {
             return;
         }
         boolean selected = sprite != null && sprite.getPath().endsWith("_selected");
-        boolean dark = SystemTheme.isDark();
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, this.opticume$gradPair);
         int fill = selected
-                ? ColorUtils.withAlpha(pair[0], dark ? 155 : 120)
+                ? ColorUtils.withAlpha(this.opticume$gradPair[0], dark ? 155 : 120)
                 : (dark ? ColorUtils.rgba(20, 22, 30, 185) : ColorUtils.rgba(245, 247, 252, 200));
         int border = selected
-                ? ColorUtils.withAlpha(pair[1], 215)
+                ? ColorUtils.withAlpha(this.opticume$gradPair[1], 215)
                 : (dark ? ColorUtils.rgba(255, 255, 255, 42) : ColorUtils.rgba(25, 30, 42, 48));
         Render2DHelper.drawRoundedRectFloat(graphics, x + 1.0f, y + 1.0f, width - 2.0f, height - 2.0f, 5.5f, fill);
         Render2DHelper.drawRoundedOutlineFloat(graphics, x + 1.0f, y + 1.0f, width - 2.0f, height - 2.0f, 5.5f,

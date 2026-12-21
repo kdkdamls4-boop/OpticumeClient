@@ -133,7 +133,9 @@ public final class OpticumeButtonStyle {
                 ThemeManager.getInstance().getCurrentTheme(),
                 active
         );
-        int base = (hovered && active) ? p.textHover() : (active ? p.textIdle() : p.textMuted());
+        HoverFx fx = getActiveHoverFx();
+        boolean fillsBackground = fx == HoverFx.FILL_SWEEP || fx == HoverFx.CENTER_FILL;
+        int base = !active ? p.textMuted() : ((hovered && fillsBackground) ? p.textHover() : p.textIdle());
         return ColorUtils.withAlphaFactor(base, alpha);
     }
 

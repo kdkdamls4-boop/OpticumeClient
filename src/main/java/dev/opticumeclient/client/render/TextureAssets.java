@@ -106,6 +106,7 @@ public final class TextureAssets {
     public static final Identifier UI_BUG_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_bug_icon");
     public static final Identifier UI_FEEDBACK_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_feedback_icon");
     public static final Identifier UI_REPORT_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_report_icon");
+    public static final Identifier UI_ARROW_RIGHT_ICON = Identifier.fromNamespaceAndPath("opticumeclient", "dynamic/ui_arrow_right_icon");
 
     public static final int CORNER_ATLAS_W = 512;
     public static final int CORNER_ATLAS_H = 64;
@@ -319,6 +320,7 @@ public final class TextureAssets {
             registerSdfIcon(mc, UI_BUG_ICON, "opticume_ui_bug_icon", TextureAssets::sdBug);
             registerSdfIcon(mc, UI_FEEDBACK_ICON, "opticume_ui_feedback_icon", TextureAssets::sdFeedback);
             registerSdfIcon(mc, UI_REPORT_ICON, "opticume_ui_report_icon", TextureAssets::sdReport);
+            registerSdfIcon(mc, UI_ARROW_RIGHT_ICON, "opticume_ui_arrow_right_icon", TextureAssets::sdArrowRight);
 
             initialized = true;
         } catch (Throwable ignored) {
@@ -393,8 +395,8 @@ public final class TextureAssets {
 
     private static float sdLeggings(float x, float y) {
         float waist = sdBox(x, y, 0.0f, -0.44f, 0.52f, 0.18f, 0.08f);
-        float legL = sdBox(x, y, -0.28f, 0.14f, 0.22f, 0.52f, 0.07f);
-        float legR = sdBox(x, y, 0.28f, 0.14f, 0.22f, 0.52f, 0.07f);
+        float legL = sdBox(x, y, -0.31f, 0.14f, 0.21f, 0.52f, 0.07f);
+        float legR = sdBox(x, y, 0.31f, 0.14f, 0.21f, 0.52f, 0.07f);
         return Math.min(waist, Math.min(legL, legR));
     }
 
@@ -408,16 +410,16 @@ public final class TextureAssets {
     private static float sdShield(float x, float y) {
         float ax = Math.abs(x);
         float top = sdBox(x, y, 0.0f, -0.22f, 0.56f, 0.38f, 0.10f);
-        float taper = (ax * 0.92f + Math.max(y - 0.02f, 0.0f) * 0.72f) - 0.55f;
-        float bottom = Math.max(taper, -(y - 0.0f));
+        // Align taper at y=0 with hw=0.56 (0.56 * 0.92 = 0.5152) to eliminate side ears.
+        float taper = (ax * 0.92f + Math.max(y, 0.0f) * 0.68f) - 0.5152f;
+        float bottom = Math.max(taper, -y);
         float outer = Math.min(top, Math.max(bottom, y - 0.72f));
         outer = Math.max(outer, -(y + 0.64f));
-        // Subtle inner cutout ring so it reads clearly as a shield emblem
-        float innerTop = sdBox(x, y, 0.0f, -0.20f, 0.38f, 0.26f, 0.06f);
-        float innerBot = Math.max((ax * 0.92f + Math.max(y - 0.02f, 0.0f) * 0.72f) - 0.37f, -(y - 0.0f));
-        float inner = Math.min(innerTop, Math.max(innerBot, y - 0.52f));
-        inner = Math.max(inner, -(y + 0.46f));
-        float centerLine = sdBox(x, y, 0.0f, -0.02f, 0.06f, 0.46f, 0.03f);
+        float innerTop = sdBox(x, y, 0.0f, -0.20f, 0.36f, 0.24f, 0.06f);
+        float innerBot = Math.max((ax * 0.92f + Math.max(y, 0.0f) * 0.68f) - 0.3312f, -y);
+        float inner = Math.min(innerTop, Math.max(innerBot, y - 0.50f));
+        inner = Math.max(inner, -(y + 0.44f));
+        float centerLine = sdBox(x, y, 0.0f, 0.04f, 0.085f, 0.48f, 0.035f);
         return Math.min(Math.max(outer, -inner), centerLine);
     }
 
@@ -427,10 +429,10 @@ public final class TextureAssets {
         float spine = sdBox(x, y, 0.0f, 0.06f, 0.06f, 0.36f, 0.03f);
         float cover = sdBox(x, y, 0.0f, 0.40f, 0.70f, 0.10f, 0.05f);
         float body = Math.min(Math.min(leftPage, rightPage), Math.min(spine, cover));
-        float lineL1 = sdBox(x, y, -0.35f, -0.18f, 0.16f, 0.035f, 0.02f);
-        float lineL2 = sdBox(x, y, -0.35f, 0.00f, 0.16f, 0.035f, 0.02f);
-        float lineR1 = sdBox(x, y, 0.35f, -0.18f, 0.16f, 0.035f, 0.02f);
-        float lineR2 = sdBox(x, y, 0.35f, 0.00f, 0.16f, 0.035f, 0.02f);
+        float lineL1 = sdBox(x, y, -0.35f, -0.18f, 0.16f, 0.055f, 0.025f);
+        float lineL2 = sdBox(x, y, -0.35f, 0.04f, 0.16f, 0.055f, 0.025f);
+        float lineR1 = sdBox(x, y, 0.35f, -0.18f, 0.16f, 0.055f, 0.025f);
+        float lineR2 = sdBox(x, y, 0.35f, 0.04f, 0.16f, 0.055f, 0.025f);
         float lines = Math.min(Math.min(lineL1, lineL2), Math.min(lineR1, lineR2));
         return Math.max(body, -lines);
     }
@@ -443,7 +445,7 @@ public final class TextureAssets {
         float leg2 = sdSegment(ax, y, 0.32f, 0.16f, 0.74f, 0.16f, 0.055f);
         float leg3 = sdSegment(ax, y, 0.26f, 0.38f, 0.68f, 0.56f, 0.055f);
         float ant = sdSegment(ax, y, 0.10f, -0.52f, 0.32f, -0.76f, 0.048f);
-        float split = sdBox(x, y, 0.0f, 0.20f, 0.032f, 0.40f, 0.015f);
+        float split = sdBox(x, y, 0.0f, 0.20f, 0.055f, 0.40f, 0.02f);
         float legs = Math.min(Math.min(leg1, leg2), Math.min(leg3, ant));
         return Math.min(Math.max(Math.min(body, head), -split), legs);
     }
@@ -457,12 +459,34 @@ public final class TextureAssets {
         return Math.max(base, -Math.min(line1, line2));
     }
 
-    private static float sdReport(float x, float y) {
-        // Rounded warning shield/triangle with crisp exclamation mark cutout
-        float ax = Math.abs(x);
-        float tri = Math.max(Math.max(ax * 0.88f + y * 0.52f - 0.36f, -(y + 0.68f)), y - 0.56f) - 0.10f;
-        float bar = sdBox(x, y, 0.0f, -0.06f, 0.085f, 0.24f, 0.045f);
-        float dot = sdCircle(x, y, 0.0f, 0.34f, 0.085f);
+    /**
+     * Public pure-math upward-pointing rounded equilateral warning triangle with exclamation cutout.
+     */
+    public static float sdReport(float x, float y) {
+        // Exact Euclidean rounded equilateral triangle pointing UP (apex near y=-0.62, base near y=+0.58)
+        float px = Math.abs(x);
+        float py = -(y - 0.14f); // flip so +py is upward
+        float r = 0.52f;
+        float k = 1.7320508f; // sqrt(3)
+        px = px - r;
+        py = py + r / k;
+        if (px + k * py > 0.0f) {
+            float nx = (px - k * py) * 0.5f;
+            float ny = (-k * px - py) * 0.5f;
+            px = nx;
+            py = ny;
+        }
+        px -= Math.max(-2.0f * r, Math.min(0.0f, px));
+        float tri = -(float) Math.hypot(px, py) * Math.signum(py) - 0.12f;
+        float bar = sdBox(x, y, 0.0f, -0.06f, 0.085f, 0.22f, 0.045f);
+        float dot = sdCircle(x, y, 0.0f, 0.33f, 0.085f);
         return Math.max(tri, -Math.min(bar, dot));
+    }
+
+    private static float sdArrowRight(float x, float y) {
+        float shaft = sdSegment(x, y, -0.62f, 0.0f, 0.50f, 0.0f, 0.13f);
+        float headTop = sdSegment(x, y, 0.06f, -0.44f, 0.54f, 0.0f, 0.13f);
+        float headBot = sdSegment(x, y, 0.06f, 0.44f, 0.54f, 0.0f, 0.13f);
+        return Math.min(shaft, Math.min(headTop, headBot));
     }
 }

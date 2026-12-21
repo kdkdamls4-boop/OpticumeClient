@@ -28,6 +28,8 @@ public abstract class TooltipRenderUtilMixin {
     private static int opticume$lastTooltipW = -1;
     @Unique
     private static int opticume$lastTooltipH = -1;
+    @Unique
+    private static final int[] opticume$gradPair = new int[2];
 
     @Inject(method = "extractTooltipBackground", at = @At("HEAD"), cancellable = true)
     private static void opticume$renderAnimatedGlassTooltip(GuiGraphicsExtractor graphics, int x, int y,
@@ -37,43 +39,49 @@ public abstract class TooltipRenderUtilMixin {
             return;
         }
         long nowNs = System.nanoTime();
-        if (nowNs - opticume$lastTooltipNs > 180_000_000L
-                || width != opticume$lastTooltipW
-                || height != opticume$lastTooltipH) {
+        long elapsedNs = nowNs - opticume$lastTooltipNs;
+        boolean sizeJump = elapsedNs > 2_000_000L
+                && (Math.abs(width - opticume$lastTooltipW) > 6 || Math.abs(height - opticume$lastTooltipH) > 6);
+        if (elapsedNs > 180_000_000L || sizeJump) {
             opticume$tooltipAnim = 0.0f;
             opticume$lastTooltipW = width;
             opticume$lastTooltipH = height;
             opticume$lastTooltipNs = nowNs;
-        } else if (opticume$tooltipAnim < 1.0f) {
-            float dt = Math.max(0.0001f, Math.min(0.05f, (nowNs - opticume$lastTooltipNs) * 1.0e-9f));
+        } else if (elapsedNs > 500_000L && opticume$tooltipAnim < 1.0f) {
+            float dt = Math.max(0.0001f, Math.min(0.05f, elapsedNs * 1.0e-9f));
             opticume$lastTooltipNs = nowNs;
             opticume$tooltipAnim += (1.0f - opticume$tooltipAnim) * (1.0f - (float) Math.exp(-20.0f * dt));
             if (opticume$tooltipAnim > 0.996f) {
                 opticume$tooltipAnim = 1.0f;
             }
-        } else {
+        } else if (elapsedNs > 500_000L) {
             opticume$lastTooltipNs = nowNs;
         }
 
-        if (opticume$tooltipAnim < 0.996f) {
-            float zoom = BetterInventoryModule.computeBetterTabZoom(opticume$tooltipAnim);
-            float cx = x + width * 0.5f;
-            float cy = y + height * 0.5f;
-            graphics.pose().translate(cx, cy);
-            graphics.pose().scale(zoom, zoom);
-            graphics.pose().translate(-cx, -cy);
-        }
+        // Animate card geometry directly to stay leak-proof regardless of caller matrix state.
+        float inv = 1.0f - opticume$tooltipAnim;
+        float ease = 1.0f - inv * inv * inv;
+        float zoom = BetterInventoryModule.computeBetterTabZoom(opticume$tooltipAnim);
+        float alphaFrac = Math.max(0.25f, ease);
 
-        float bx = x - 4.0f;
-        float by = y - 4.0f;
-        float bw = width + 8.0f;
-        float bh = height + 8.0f;
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
-        int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(pair[0], pair[1], 0.5f), 175);
+        float baseW = width + 8.0f;
+        float baseH = height + 8.0f;
+        float cx = x + width * 0.5f;
+        float cy = y + height * 0.5f;
+        float bw = baseW * zoom;
+        float bh = baseH * zoom;
+        float bx = cx - bw * 0.5f;
+        float by = cy - bh * 0.5f;
 
-        Render2DHelper.drawGlow(graphics, bx, by + 1.5f, bw, bh, 5.5f, 0x66000000);
-        Render2DHelper.drawRoundedRectFloat(graphics, bx, by, bw, bh, 5.5f, 0xE210121A);
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, opticume$gradPair);
+        int borderCol = ColorUtils.withAlpha(
+                ColorUtils.interpolateColor(opticume$gradPair[0], opticume$gradPair[1], 0.5f),
+                Math.round(175.0f * alphaFrac));
+
+        Render2DHelper.drawGlow(graphics, bx, by + 1.5f, bw, bh, 5.5f,
+                ColorUtils.rgba(0, 0, 0, Math.round(102.0f * alphaFrac)));
+        Render2DHelper.drawRoundedRectFloat(graphics, bx, by, bw, bh, 5.5f,
+                ColorUtils.rgba(16, 18, 26, Math.round(226.0f * alphaFrac)));
         Render2DHelper.drawRoundedOutlineFloat(graphics, bx, by, bw, bh, 5.5f, 0.9f, borderCol);
         ci.cancel();
     }

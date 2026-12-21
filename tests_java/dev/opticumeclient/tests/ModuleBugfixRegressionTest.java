@@ -255,9 +255,9 @@ public final class ModuleBugfixRegressionTest {
                 TestSupport.assertTrue(mixin.contains("@Inject(method = \"extractContents\", at = @At(\"HEAD\"))")
                                 && mixin.contains("opticume$renderBetterInventoryPre"),
                         "HandledScreenMixin injects BetterInventory pre on extractContents HEAD");
-                TestSupport.assertTrue(mixin.contains("@Inject(method = \"extractContents\", at = @At(\"TAIL\"))")
+                TestSupport.assertTrue(mixin.contains("@Inject(method = \"extractContents\", at = @At(\"RETURN\"))")
                                 && mixin.contains("opticume$renderBetterInventoryPost"),
-                        "HandledScreenMixin injects BetterInventory post on extractContents TAIL");
+                        "HandledScreenMixin injects BetterInventory post on extractContents RETURN");
                 int renderStateIdx = mixin.indexOf("@Inject(method = \"extractRenderState\", at = @At(\"TAIL\"))");
                 TestSupport.assertTrue(renderStateIdx > 0
                                 && !mixin.substring(renderStateIdx).contains("onScreenRenderPost"),
@@ -402,6 +402,47 @@ public final class ModuleBugfixRegressionTest {
                         "TooltipRenderUtilMixin animates and renders float SDF glass tooltip");
             } catch (IOException e) {
                 throw new AssertionError("Failed to verify animation mixins: " + e.getMessage(), e);
+            }
+        });
+
+        TestSupport.test("Strict audit fixes: RETURN popMatrix, dark obsidian glass lists, XP badge contrast, upward sdReport", () -> {
+            // XP badge contrast in Light vs Dark mode
+            int lightBadge = CustomHotbarHud.resolveXpBadgeTextColor(false, 0xFF6366F1);
+            int darkBadge = CustomHotbarHud.resolveXpBadgeTextColor(true, 0xFF6366F1);
+            double lLum = (((lightBadge >> 16) & 0xFF) * 0.2126 + ((lightBadge >> 8) & 0xFF) * 0.7152 + (lightBadge & 0xFF) * 0.0722) / 255.0;
+            double dLum = (((darkBadge >> 16) & 0xFF) * 0.2126 + ((darkBadge >> 8) & 0xFF) * 0.7152 + (darkBadge & 0xFF) * 0.0722) / 255.0;
+            TestSupport.assertTrue(lLum < 0.35, "Light-mode XP badge uses dark ink");
+            TestSupport.assertTrue(dLum > 0.50, "Dark-mode XP badge uses bright ink");
+
+            // sdReport must point UP (inside at apex y=-0.42, wider near base y=+0.38 than near top y=-0.32)
+            TestSupport.assertTrue(TextureAssets.sdReport(0.0f, -0.40f) < 0.0f, "sdReport apex is filled");
+            TestSupport.assertTrue(TextureAssets.sdReport(0.45f, -0.32f) > 0.0f, "sdReport upper side is narrow (outside)");
+            TestSupport.assertTrue(TextureAssets.sdReport(0.45f, 0.38f) < 0.0f, "sdReport lower base is wide (inside)");
+            TestSupport.assertTrue(TextureAssets.sdReport(0.0f, 0.90f) > 0.0f, "sdReport stays clear of bottom edge");
+            TestSupport.assertTrue(TextureAssets.sdReport(0.0f, -0.90f) > 0.0f, "sdReport stays clear of top edge");
+
+            try {
+                TestSupport.assertTrue(Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/ScreenBackgroundMixin.java"))
+                        .contains("at = @At(\"RETURN\")"), "ScreenBackgroundMixin pops on RETURN");
+                TestSupport.assertTrue(Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/RecipeBookMixin.java"))
+                        .contains("at = @At(\"RETURN\")"), "RecipeBookMixin pops on RETURN");
+                TestSupport.assertTrue(Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/HandledScreenMixin.java"))
+                        .contains("extractContents\", at = @At(\"RETURN\")"), "HandledScreenMixin pops on RETURN");
+
+                String chatCompact = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/ChatCompactMixin.java"));
+                TestSupport.assertTrue(chatCompact.contains("opticume$slideNewMessagesEnd") && chatCompact.contains("pushMatrix()"),
+                        "ChatCompactMixin pairs pushMatrix/popMatrix for new message slide");
+
+                String tooltip = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/TooltipRenderUtilMixin.java"));
+                TestSupport.assertFalse(tooltip.contains("graphics.pose()"),
+                        "TooltipRenderUtilMixin never mutates graphics.pose() without push/pop");
+
+                String selList = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/AbstractSelectionListMixin.java"));
+                TestSupport.assertTrue(selList.contains("0xBA10131C"), "AbstractSelectionListMixin uses dark obsidian glass");
+                String social = Files.readString(Path.of("src/main/java/dev/opticumeclient/mixin/SocialInteractionsScreenMixin.java"));
+                TestSupport.assertTrue(social.contains("0xCC10131C"), "SocialInteractionsScreenMixin uses dark obsidian glass");
+            } catch (IOException e) {
+                throw new AssertionError("Failed to verify strict audit invariants: " + e.getMessage(), e);
             }
         });
     }

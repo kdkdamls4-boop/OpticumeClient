@@ -38,6 +38,8 @@ public abstract class ChatCompactMixin {
     @Unique private String opticume$lastCleanString = null;
     @Unique private int opticume$lastMessageCount = 1;
     @Unique private long opticume$lastNewMsgNs = 0L;
+    @Unique private boolean opticume$chatSlidePushed = false;
+    @Unique private GuiGraphicsExtractor opticume$chatSlideGraphics = null;
 
     @ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private Component opticume$protectChatName(Component message) {
@@ -72,8 +74,12 @@ public abstract class ChatCompactMixin {
         if (raw == null || raw.isBlank()) return;
 
         String clean = PriceParser.stripFormatting(raw).trim();
-        // Strip leading [HH:mm:ss] timestamp so identical server lines stack even when timestamps differ
-        if (clean.length() > 11 && clean.charAt(0) == '[' && clean.charAt(9) == ']') {
+        // Strip leading [HH:mm:ss] timestamp strictly so 8-char player/channel tags are never merged
+        if (clean.length() > 11 && clean.charAt(0) == '[' && clean.charAt(9) == ']'
+                && clean.charAt(3) == ':' && clean.charAt(6) == ':'
+                && Character.isDigit(clean.charAt(1)) && Character.isDigit(clean.charAt(2))
+                && Character.isDigit(clean.charAt(4)) && Character.isDigit(clean.charAt(5))
+                && Character.isDigit(clean.charAt(7)) && Character.isDigit(clean.charAt(8))) {
             clean = clean.substring(10).trim();
         }
         if (clean.isEmpty()) return;
@@ -111,14 +117,50 @@ public abstract class ChatCompactMixin {
     private void opticume$slideNewMessages(GuiGraphicsExtractor graphics, Font font, int currentTick,
                                            int mouseX, int mouseY, ChatComponent.DisplayMode displayMode,
                                            boolean insertionClickMode, CallbackInfo ci) {
+        if (this.opticume$chatSlidePushed) {
+            if (graphics == this.opticume$chatSlideGraphics) {
+                try {
+                    graphics.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+            this.opticume$chatSlidePushed = false;
+            this.opticume$chatSlideGraphics = null;
+        }
         if (this.chatScrollbarPos == 0 && this.opticume$lastNewMsgNs > 0L && graphics != null) {
             float elapsed = (System.nanoTime() - this.opticume$lastNewMsgNs) * 1.0e-9f;
             if (elapsed >= 0.0f && elapsed < 0.24f) {
                 float t = Math.min(1.0f, elapsed / 0.24f);
                 float inv = 1.0f - t;
                 float ease = 1.0f - inv * inv * inv;
+                graphics.pose().pushMatrix();
                 graphics.pose().translate(0.0f, (1.0f - ease) * 7.0f);
+                this.opticume$chatSlidePushed = true;
+                this.opticume$chatSlideGraphics = graphics;
             }
+        }
+    }
+
+    @Inject(
+            method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V",
+                    shift = At.Shift.AFTER
+            )
+    )
+    private void opticume$slideNewMessagesEnd(GuiGraphicsExtractor graphics, Font font, int currentTick,
+                                              int mouseX, int mouseY, ChatComponent.DisplayMode displayMode,
+                                              boolean insertionClickMode, CallbackInfo ci) {
+        if (this.opticume$chatSlidePushed) {
+            if (graphics != null && graphics == this.opticume$chatSlideGraphics) {
+                try {
+                    graphics.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+            this.opticume$chatSlidePushed = false;
+            this.opticume$chatSlideGraphics = null;
         }
     }
 

@@ -2,6 +2,7 @@ package dev.opticumeclient.client.modules.visuals;
 
 import dev.opticumeclient.client.gui.SystemTheme;
 import dev.opticumeclient.client.hud.HudPanelRenderer;
+import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
 import dev.opticumeclient.client.modules.Category;
 import dev.opticumeclient.client.modules.Module;
 import dev.opticumeclient.client.render.ColorUtils;
@@ -53,7 +54,7 @@ public class BetterInventoryModule extends Module {
     private WeakReference<AbstractContainerScreen<?>> lastScreenRef = null;
     private float openProgress = 1.0f;
     private long lastRenderNs = 0L;
-    private long lastAdvanceFrameNs = 0L;
+    private GuiGraphicsExtractor lastAdvanceGraphics = null;
     private boolean posePushed = false;
     private GuiGraphicsExtractor pushedGraphics = null;
 
@@ -102,7 +103,7 @@ public class BetterInventoryModule extends Module {
         Identifier icon = resolveCustomEmptySlotIcon(vanillaSprite);
         if (icon == null) return false;
         TextureAssets.ensureInitialized();
-        boolean dark = SystemTheme.isDark();
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
         int tint = dark ? ColorUtils.rgba(255, 255, 255, 96) : ColorUtils.withAlpha(SystemTheme.mutedFg(), 150);
         Render2DHelper.drawTextureFloat(graphics, icon, x + 2.0f, y + 2.0f, 12.0f, 12.0f, tint);
         return true;
@@ -117,7 +118,7 @@ public class BetterInventoryModule extends Module {
         lastScreenRef = null;
         openProgress = 1.0f;
         lastRenderNs = 0L;
-        lastAdvanceFrameNs = 0L;
+        lastAdvanceGraphics = null;
         posePushed = false;
         pushedGraphics = null;
     }
@@ -153,15 +154,17 @@ public class BetterInventoryModule extends Module {
         return 0.90f + 0.10f * ease;
     }
 
-    private void updateOpenAnim(AbstractContainerScreen<?> screen) {
+    private void updateOpenAnim(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics) {
         AbstractContainerScreen<?> prev = lastScreenRef != null ? lastScreenRef.get() : null;
         long nowNs = System.nanoTime();
         if (screen != prev) {
             lastScreenRef = screen != null ? new WeakReference<>(screen) : null;
             lastRenderNs = nowNs;
-            lastAdvanceFrameNs = nowNs;
+            lastAdvanceGraphics = graphics;
             openProgress = openAnimation.isEnabled() ? 0.0f : 1.0f;
-        } else if (nowNs - lastAdvanceFrameNs > 1_000_000L) {
+        } else if (graphics != lastAdvanceGraphics) {
+            // Advance strictly once per GuiGraphicsExtractor frame so background and slots share identical zoom.
+            lastAdvanceGraphics = graphics;
             if (openAnimation.isEnabled() && openProgress < 1.0f) {
                 float dt = lastRenderNs > 0L ? (nowNs - lastRenderNs) * 1.0e-9f : 1.0f / 60.0f;
                 openProgress = advanceOpenProgress(openProgress, animSpeed.getFloatValue(), dt);
@@ -169,7 +172,6 @@ public class BetterInventoryModule extends Module {
                 openProgress = 1.0f;
             }
             lastRenderNs = nowNs;
-            lastAdvanceFrameNs = nowNs;
         }
     }
 
@@ -177,7 +179,7 @@ public class BetterInventoryModule extends Module {
                                   int leftPos, int topPos, int imageWidth, int imageHeight) {
         safePopIfSameFrame(graphics);
         if (!isEnabled() || graphics == null) return;
-        updateOpenAnim(screen);
+        updateOpenAnim(screen, graphics);
 
         if (openAnimation.isEnabled() && openProgress < 0.996f) {
             float zoom = computeBetterTabZoom(openProgress);
@@ -205,10 +207,10 @@ public class BetterInventoryModule extends Module {
                                                 int leftPos, int topPos, int imageWidth, int imageHeight,
                                                 int mouseX, int mouseY) {
         if (screen == null || graphics == null || !isCustomUiActiveFor(screen)) return;
-        updateOpenAnim(screen);
+        updateOpenAnim(screen, graphics);
 
         boolean bgPosePushed = false;
-        if (openAnimation.isEnabled() && openProgress < 0.996f) {
+        if (!(posePushed && pushedGraphics == graphics) && openAnimation.isEnabled() && openProgress < 0.996f) {
             float zoom = computeBetterTabZoom(openProgress);
             float cx = leftPos + imageWidth * 0.5f;
             float cy = topPos + imageHeight * 0.5f;
@@ -223,7 +225,7 @@ public class BetterInventoryModule extends Module {
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
         int c1 = pair[0];
         int c2 = pair[1];
-        boolean dark = SystemTheme.isDark();
+        boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();
 
         HudPanelRenderer.beginWidget("BetterInventory");
         try {
@@ -255,17 +257,15 @@ public class BetterInventoryModule extends Module {
                 }
             }
 
-            // Subtle vector crafting arrow in theme accent
+            // Smooth SDF crafting arrow centered in the gap between crafting grid and result slot
             if (screen instanceof InventoryScreen) {
-                drawCraftingArrow(graphics, leftPos + 135.5f, topPos + 31.0f, c1, dark);
+                drawCraftingArrow(graphics, leftPos + 135.5f, topPos + 35.5f, c1, dark);
             } else if (screen instanceof CraftingScreen) {
-                drawCraftingArrow(graphics, leftPos + 90.0f, topPos + 37.0f, c1, dark);
+                drawCraftingArrow(graphics, leftPos + 96.5f, topPos + 43.0f, c1, dark);
             }
 
-            // Subtle 1px section divider above player inventory slots
-            if (mc.player != null && (screen instanceof ContainerScreen
-                    || screen instanceof ShulkerBoxScreen
-                    || screen instanceof CraftingScreen)) {
+            // Subtle 1px section divider above player inventory label (ContainerScreen only; Crafting/Shulker lack vertical gap)
+            if (mc.player != null && screen instanceof ContainerScreen) {
                 Inventory inv = mc.player.getInventory();
                 int minInvY = Integer.MAX_VALUE;
                 for (Slot slot : screen.getMenu().slots) {
@@ -275,7 +275,7 @@ public class BetterInventoryModule extends Module {
                 }
                 if (minInvY < Integer.MAX_VALUE) {
                     int divCol = dark ? ColorUtils.rgba(255, 255, 255, 28) : ColorUtils.rgba(20, 24, 34, 36);
-                    Render2DHelper.drawRect(graphics, leftPos + 8.0f, topPos + minInvY - 12.5f, imageWidth - 16.0f, 1.0f, divCol);
+                    Render2DHelper.drawRect(graphics, leftPos + 8.0f, topPos + minInvY - 14.5f, imageWidth - 16.0f, 1.0f, divCol);
                 }
             }
 
@@ -307,13 +307,9 @@ public class BetterInventoryModule extends Module {
     }
 
     private static void drawCraftingArrow(GuiGraphicsExtractor graphics, float x, float cy, int accent, boolean dark) {
-        int col = ColorUtils.withAlpha(accent, dark ? 210 : 195);
-        Render2DHelper.drawRoundedRectFloat(graphics, x, cy - 1.2f, 11.5f, 2.4f, 1.0f, col);
-        Render2DHelper.drawRect(graphics, x + 8.5f, cy - 3.6f, 2.0f, 1.6f, col);
-        Render2DHelper.drawRect(graphics, x + 10.0f, cy - 2.4f, 2.0f, 1.6f, col);
-        Render2DHelper.drawRect(graphics, x + 11.2f, cy - 0.8f, 1.6f, 1.6f, col);
-        Render2DHelper.drawRect(graphics, x + 10.0f, cy + 0.8f, 2.0f, 1.6f, col);
-        Render2DHelper.drawRect(graphics, x + 8.5f, cy + 2.0f, 2.0f, 1.6f, col);
+        TextureAssets.ensureInitialized();
+        int col = ColorUtils.withAlpha(accent, dark ? 225 : 210);
+        Render2DHelper.drawTextureFloat(graphics, TextureAssets.UI_ARROW_RIGHT_ICON, x, cy - 7.0f, 14.0f, 14.0f, col);
     }
 
     public void renderCustomLabels(AbstractContainerScreen<?> screen, GuiGraphicsExtractor graphics,

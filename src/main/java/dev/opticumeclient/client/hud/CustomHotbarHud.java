@@ -292,7 +292,7 @@ public class CustomHotbarHud extends Module {
             }
             if (cornerDigits) {
                 int col = resolveSlotDigitColor(dark, i == selected, stack.isEmpty(), false, c1, c2);
-                Render2DHelper.drawScaledText(context, String.valueOf(i + 1), ix + 1.0f, iy + 0.5f, col, 0.56f, false);
+                Render2DHelper.drawScaledText(context, String.valueOf(i + 1), ix + 1.0f, iy + 0.5f, col, 0.56f, dark);
             }
         }
 
@@ -325,6 +325,11 @@ public class CustomHotbarHud extends Module {
         }
     }
 
+    public static int resolveXpBadgeTextColor(boolean dark, int accentCol) {
+        int baseText = dark ? 0xFFF8FAFC : 0xFF0F172A;
+        return ColorUtils.interpolateColor(baseText, accentCol, 0.40f);
+    }
+
     private void renderXpLevelBadge(GuiGraphicsExtractor context, float centerX, float statusY, float statusH,
                                     int level, int accentCol) {
         String lvlText = String.valueOf(level);
@@ -335,7 +340,7 @@ public class CustomHotbarHud extends Module {
         HudPanelRenderer.drawSurface(context, "CustomHotbar", bx, statusY, badgeW, statusH, 3.6f, 228, 28);
         Render2DHelper.drawRoundedOutlineFloat(context, bx, statusY, badgeW, statusH, 3.6f, 0.75f,
                 ColorUtils.withAlpha(accentCol, 175));
-        int textCol = ColorUtils.interpolateColor(0xFFF8FAFC, accentCol, 0.45f);
+        int textCol = resolveXpBadgeTextColor(SystemTheme.isDark(), accentCol);
         HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_BOLD, lvlText,
                 centerX - tw * 0.5f, statusY + (statusH - pxSize) * 0.5f - 0.3f, pxSize, textCol);
     }

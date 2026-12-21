@@ -2,6 +2,10 @@ package dev.opticumeclient.client.autobuy;
 
 import dev.opticumeclient.client.gui.ClickGuiScreen;
 import dev.opticumeclient.client.modules.other.AutoBuyModule;
+import dev.opticumeclient.client.render.ColorUtils;
+import dev.opticumeclient.client.render.Render2DHelper;
+import dev.opticumeclient.client.render.ThemeManager;
+import dev.opticumeclient.client.render.ThemeShimmerScope;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -32,6 +36,8 @@ public final class AutoBuyOverlay {
     private static boolean isDraggingDurabilitySlider = false;
     private static float openAnim = 1.0F;
     private static long lastRenderNs = 0L;
+    private static final int[] GRAD_PAIR = new int[2];
+    private static java.lang.ref.WeakReference<net.minecraft.client.gui.screens.Screen> lastScreenRef = null;
     public static volatile long suspiciousNotificationUntil = 0L;
 
     public static void showSuspiciousNotification() {
@@ -78,11 +84,14 @@ public final class AutoBuyOverlay {
         int leftPanelH = Math.max(gh, sliderDurabilityY + btnH + 6 - leftPanelY);
 
         long nowNs = System.nanoTime();
-        if (nowNs - lastRenderNs > 250_000_000L) {
+        net.minecraft.client.gui.screens.Screen curScreen = mc.gui != null ? mc.gui.screen() : null;
+        net.minecraft.client.gui.screens.Screen prevScreen = lastScreenRef != null ? lastScreenRef.get() : null;
+        if (curScreen != prevScreen) {
+            lastScreenRef = curScreen != null ? new java.lang.ref.WeakReference<>(curScreen) : null;
             openAnim = 0.0F;
             lastRenderNs = nowNs;
         } else if (openAnim < 1.0F) {
-            float dt = Math.max(0.0001F, Math.min(0.05F, (nowNs - lastRenderNs) * 1.0e-9F));
+            float dt = Math.max(0.0001F, Math.min(0.05F, lastRenderNs > 0L ? (nowNs - lastRenderNs) * 1.0e-9F : 0.016F));
             lastRenderNs = nowNs;
             openAnim += (1.0F - openAnim) * (1.0F - (float) Math.exp(-16.0F * dt));
             if (openAnim > 0.996F) openAnim = 1.0F;
@@ -171,13 +180,11 @@ public final class AutoBuyOverlay {
     }
 
     private static void drawVanillaBox(GuiGraphicsExtractor ctx, int x, int y, int w, int h) {
-        ctx.fill(x, y, x + w, y + h, 0xE81C1C22);
-        ctx.fill(x, y, x + w, y + 1, 0xFF000000);
-        ctx.fill(x, y + h - 1, x + w, y + h, 0xFF000000);
-        ctx.fill(x, y, x + 1, y + h, 0xFF000000);
-        ctx.fill(x + w - 1, y, x + w, y + h, 0xFF000000);
-        ctx.fill(x + 1, y + 1, x + w - 1, y + 2, 0xFF3E3E48);
-        ctx.fill(x + 1, y + 1, x + 2, y + h - 1, 0xFF3E3E48);
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, GRAD_PAIR);
+        int borderCol = ColorUtils.withAlpha(ColorUtils.interpolateColor(GRAD_PAIR[0], GRAD_PAIR[1], 0.5F), 135);
+        Render2DHelper.drawGlow(ctx, x, y + 1.5F, w, h, 5.5F, 0x55000000);
+        Render2DHelper.drawRoundedRectFloat(ctx, x, y, w, h, 6.0F, 0xDC10131C);
+        Render2DHelper.drawRoundedOutlineFloat(ctx, x, y, w, h, 6.0F, 0.85F, borderCol);
     }
 
     private static void renderVanillaButton(GuiGraphicsExtractor ctx, Font tr, int x, int y, int w, int h,

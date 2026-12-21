@@ -1130,17 +1130,26 @@ public final class ThemesPage {
 
     public void renderOverlay(GuiGraphicsExtractor context, float winX, float winY, float winW, float winH,
                               int mouseX, int mouseY, float alpha) {
+        if (!glassPopoverOpen && glassPopoverAnim <= 0.0f) {
+            lastGlassPopoverNs = 0L;
+            return;
+        }
+        if (!SystemTheme.isOpticumeStyle() || alpha <= 0.01f) {
+            glassPopoverAnim = 0.0f;
+            lastGlassPopoverNs = 0L;
+            return;
+        }
         long nowNs = System.nanoTime();
         float dt = lastGlassPopoverNs > 0L ? Math.max(0.0001f, Math.min(0.05f, (nowNs - lastGlassPopoverNs) * 1.0e-9f)) : 0.016f;
         lastGlassPopoverNs = nowNs;
-        float target = (glassPopoverOpen && SystemTheme.isOpticumeStyle()) ? 1.0f : 0.0f;
+        float target = glassPopoverOpen ? 1.0f : 0.0f;
         glassPopoverAnim += (target - glassPopoverAnim) * (1.0f - (float) Math.exp(-(target > glassPopoverAnim ? 16.0f : 14.0f) * dt));
         if (target == 0.0f && glassPopoverAnim < 0.01f) {
             glassPopoverAnim = 0.0f;
+            lastGlassPopoverNs = 0L;
             return;
         }
         if (target == 1.0f && glassPopoverAnim > 0.996f) glassPopoverAnim = 1.0f;
-        if (!SystemTheme.isOpticumeStyle() || alpha <= 0.01f) return;
 
         float inv = 1.0f - glassPopoverAnim;
         float ease = 1.0f - inv * inv * inv;
@@ -1217,7 +1226,7 @@ public final class ThemesPage {
     }
 
     public boolean mouseClickedOverlay(double mx, double my, int button, ClickGuiScreen host) {
-        if (!glassPopoverOpen) return false;
+        if (!glassPopoverOpen || !SystemTheme.isOpticumeStyle()) return false;
         if (!isInside(mx, my, popX, popY, POPOVER_W, POPOVER_H)) {
             glassPopoverOpen = false;
             return true;

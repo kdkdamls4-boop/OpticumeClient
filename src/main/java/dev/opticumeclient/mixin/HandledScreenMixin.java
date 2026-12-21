@@ -94,7 +94,7 @@ public abstract class HandledScreenMixin<T extends AbstractContainerMenu> extend
         }
     }
 
-    @Inject(method = "extractContents", at = @At("TAIL"))
+    @Inject(method = "extractContents", at = @At("RETURN"))
     private void opticume$renderBetterInventoryPost(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         BetterInventoryModule inv = BetterInventoryModule.getInstance();
         if (inv != null) {

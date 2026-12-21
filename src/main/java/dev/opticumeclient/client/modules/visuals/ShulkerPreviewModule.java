@@ -42,6 +42,13 @@ public class ShulkerPreviewModule extends Module {
         return instance;
     }
 
+    @Override
+    public void onDisable() {
+        lastPreviewHash = 0;
+        previewAnim = 0.0f;
+        lastPreviewNs = 0L;
+    }
+
     public void renderHoveredTooltip(GuiGraphicsExtractor graphics, ItemStack stack, int mouseX, int mouseY) {
         if (!isEnabled() || graphics == null || stack == null || stack.isEmpty() || mc == null || mc.font == null) {
             return;
@@ -103,7 +110,14 @@ public class ShulkerPreviewModule extends Module {
         if (y < 6) y = Math.min(sh - boxH - 6, mouseY + 18);
 
         long nowNs = System.nanoTime();
-        int previewHash = title != null ? title.hashCode() * 31 + cols * 7 + rows : 0;
+        int firstItemHash = 0;
+        for (ItemStack s : slots) {
+            if (!s.isEmpty()) {
+                firstItemHash = s.getItem().hashCode() * 31 + s.getCount();
+                break;
+            }
+        }
+        int previewHash = (title != null ? title.hashCode() * 31 : 0) + cols * 7 + rows + firstItemHash * 17;
         if (previewHash != lastPreviewHash || nowNs - lastPreviewNs > 250_000_000L) {
             lastPreviewHash = previewHash;
             previewAnim = 0.0f;
@@ -148,8 +162,10 @@ public class ShulkerPreviewModule extends Module {
                     int idx = r * cols + c;
                     int sx = gridX + c * slotSize;
                     int sy = gridY + r * slotSize;
-                    Render2DHelper.drawRoundedRectFloat(graphics, sx + 1.0f, sy + 1.0f, slotSize - 2.0f, slotSize - 2.0f, 2.5f,
-                            SystemTheme.isDark() ? 0x55181C28 : SystemTheme.fade(SystemTheme.elevated(), 0.85f));
+                    int slotCol = SystemTheme.isDark()
+                            ? ColorUtils.rgba(24, 28, 40, Math.round(85.0f * Math.max(0.2f, ease)))
+                            : SystemTheme.fade(SystemTheme.elevated(), 0.85f * Math.max(0.2f, ease));
+                    Render2DHelper.drawRoundedRectFloat(graphics, sx + 1.0f, sy + 1.0f, slotSize - 2.0f, slotSize - 2.0f, 2.5f, slotCol);
                     if (idx < slots.size()) {
                         ItemStack item = slots.get(idx);
                         if (!item.isEmpty()) {
