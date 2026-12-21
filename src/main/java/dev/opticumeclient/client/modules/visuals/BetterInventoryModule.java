@@ -56,6 +56,7 @@ public class BetterInventoryModule extends Module {
     private GuiGraphicsExtractor lastAdvanceGraphics = null;
     private boolean posePushed = false;
     private GuiGraphicsExtractor pushedGraphics = null;
+    private final int[] gradPair = new int[2];
 
     public BetterInventoryModule() {
         super("BetterInventory", "Кастомный Liquid Glass инвентарь, плавное открытие, прочность, подсветка слота и подсказка брони", Category.VISUALS);
@@ -220,10 +221,9 @@ public class BetterInventoryModule extends Module {
             bgPosePushed = true;
         }
 
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
-        int c1 = pair[0];
-        int c2 = pair[1];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, this.gradPair);
+        int c1 = this.gradPair[0];
+        int c2 = this.gradPair[1];
         boolean dark = SystemTheme.isDark();
 
         HudPanelRenderer.beginWidget("BetterInventory");
@@ -258,9 +258,9 @@ public class BetterInventoryModule extends Module {
 
             // Smooth SDF crafting arrow centered in the gap between crafting grid and result slot
             if (screen instanceof InventoryScreen) {
-                drawCraftingArrow(graphics, leftPos + 135.5f, topPos + 35.5f, c1, dark);
+                drawCraftingArrow(graphics, leftPos + 136.0f, topPos + 35.5f, c1, dark);
             } else if (screen instanceof CraftingScreen) {
-                drawCraftingArrow(graphics, leftPos + 96.5f, topPos + 43.0f, c1, dark);
+                drawCraftingArrow(graphics, leftPos + 96.0f, topPos + 43.0f, c1, dark);
             }
 
             // Subtle 1px section divider above player inventory label (ContainerScreen only; Crafting/Shulker lack vertical gap)

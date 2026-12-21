@@ -323,7 +323,9 @@ public final class TextureAssets {
             registerSdfIcon(mc, UI_ARROW_RIGHT_ICON, "opticume_ui_arrow_right_icon", TextureAssets::sdArrowRight);
 
             initialized = true;
-        } catch (Throwable ignored) {
+        } catch (Throwable t) {
+            System.err.println("[OpticumeClient] TextureAssets.ensureInitialized failed: " + t.getMessage());
+            initialized = true;
         }
     }
 
@@ -409,16 +411,13 @@ public final class TextureAssets {
 
     private static float sdShield(float x, float y) {
         float ax = Math.abs(x);
-        // Clip top and innerTop at y <= 0 and normalize taper gradient (hypot(0.92, 0.68) = 1.144028).
-        float top = Math.max(sdBox(x, y, 0.0f, -0.22f, 0.56f, 0.38f, 0.10f), y);
-        float taper = (ax * 0.8042f + Math.max(y, 0.0f) * 0.5944f) - 0.4503f;
-        float bottom = Math.max(taper, -y);
-        float outer = Math.min(top, Math.max(bottom, y - 0.72f));
-        outer = Math.max(outer, -(y + 0.64f));
-        float innerTop = Math.max(sdBox(x, y, 0.0f, -0.20f, 0.36f, 0.24f, 0.06f), y);
-        float innerBot = Math.max((ax * 0.8042f + Math.max(y, 0.0f) * 0.5944f) - 0.2895f, -y);
-        float inner = Math.min(innerTop, Math.max(innerBot, y - 0.50f));
-        inner = Math.max(inner, -(y + 0.44f));
+        // Seam-free convex intersection of rounded box and normalized lower taper half-planes.
+        float outerBox = sdBox(x, y, 0.0f, 0.04f, 0.56f, 0.68f, 0.10f);
+        float outerTaper = (ax * 0.8042f + y * 0.5944f) - 0.4503f;
+        float outer = Math.max(outerBox, outerTaper);
+        float innerBox = sdBox(x, y, 0.0f, 0.03f, 0.36f, 0.47f, 0.06f);
+        float innerTaper = (ax * 0.8042f + y * 0.5944f) - 0.2895f;
+        float inner = Math.max(innerBox, innerTaper);
         float centerLine = sdBox(x, y, 0.0f, 0.04f, 0.085f, 0.48f, 0.035f);
         return Math.min(Math.max(outer, -inner), centerLine);
     }
@@ -477,7 +476,7 @@ public final class TextureAssets {
             py = ny;
         }
         px -= Math.max(-2.0f * r, Math.min(0.0f, px));
-        float tri = -(float) Math.hypot(px, py) * Math.signum(py) - 0.12f;
+        float tri = -(float) Math.hypot(px, py) * (py >= 0.0f ? 1.0f : -1.0f) - 0.12f;
         float bar = sdBox(x, y, 0.0f, -0.08f, 0.085f, 0.20f, 0.045f);
         float dot = sdCircle(x, y, 0.0f, 0.33f, 0.085f);
         return Math.max(tri, -Math.min(bar, dot));

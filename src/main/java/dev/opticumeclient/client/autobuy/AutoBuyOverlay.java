@@ -116,62 +116,62 @@ public final class AutoBuyOverlay {
         }
         try {
             drawVanillaBox(context, leftPanelX, leftPanelY, leftPanelW, leftPanelH);
-        drawText(context, tr, "§fУправление", leftPanelX + 6, leftPanelY + 5, 0xFFFFFF);
-        context.fill(leftPanelX + 2, leftPanelY + 16, leftPanelX + leftPanelW - 2, leftPanelY + 17, 0xFF373737);
+            drawText(context, tr, "§fУправление", leftPanelX + 6, leftPanelY + 5, 0xFFFFFF);
+            context.fill(leftPanelX + 2, leftPanelY + 16, leftPanelX + leftPanelW - 2, leftPanelY + 17, 0xFF373737);
 
-        boolean leftDown = mc.mouseHandler != null && mc.mouseHandler.isLeftPressed();
-        if (isDraggingSlider) {
-            if (!leftDown) {
-                isDraggingSlider = false;
-            } else {
-                updateSliderFromMouse(mouseX, btnX, btnW);
+            boolean leftDown = mc.mouseHandler != null && mc.mouseHandler.isLeftPressed();
+            if (isDraggingSlider) {
+                if (!leftDown) {
+                    isDraggingSlider = false;
+                } else {
+                    updateSliderFromMouse(mouseX, btnX, btnW);
+                }
             }
-        }
-        if (isDraggingDurabilitySlider) {
-            if (!leftDown) {
-                isDraggingDurabilitySlider = false;
-            } else {
-                updateDurabilitySliderFromMouse(mouseX, btnX, btnW);
+            if (isDraggingDurabilitySlider) {
+                if (!leftDown) {
+                    isDraggingDurabilitySlider = false;
+                } else {
+                    updateDurabilitySliderFromMouse(mouseX, btnX, btnW);
+                }
             }
-        }
 
-        renderVanillaButton(context, tr, btnX, btn0Y, btnW, btnH,
-                cfg.enabled ? "§aAutoBuy: ВКЛ" : "§cAutoBuy: ВЫКЛ", isHovered(mouseX, mouseY, btnX, btn0Y, btnW, btnH));
-        renderVanillaButton(context, tr, btnX, btn1Y, btnW, btnH,
-                cfg.autoSell ? "§aAutoSell: ВКЛ" : "§cAutoSell: ВЫКЛ", isHovered(mouseX, mouseY, btnX, btn1Y, btnW, btnH));
-        renderVanillaButton(context, tr, btnX, btn2Y, btnW, btnH,
-                cfg.safeMode ? "§aSafeMode: ВКЛ" : "§cSafeMode: ВЫКЛ", isHovered(mouseX, mouseY, btnX, btn2Y, btnW, btnH));
-        renderVanillaButton(context, tr, btnX, btn3Y, btnW, btnH,
-                parsingActive ? "§eПарсер: СТОП" : "§fПарсить цены", isHovered(mouseX, mouseY, btnX, btn3Y, btnW, btnH));
-        boolean hov4 = isHovered(mouseX, mouseY, btnX, btn4Y, btnW, btnH);
-        renderVanillaButton(context, tr, btnX, btn4Y, btnW, btnH,
-                hov4 ? "§eВыбор предметов" : "§fВыбор предметов", hov4);
+            renderVanillaButton(context, tr, btnX, btn0Y, btnW, btnH,
+                    cfg.enabled ? "§aAutoBuy: ВКЛ" : "§cAutoBuy: ВЫКЛ", isHovered(mouseX, mouseY, btnX, btn0Y, btnW, btnH));
+            renderVanillaButton(context, tr, btnX, btn1Y, btnW, btnH,
+                    cfg.autoSell ? "§aAutoSell: ВКЛ" : "§cAutoSell: ВЫКЛ", isHovered(mouseX, mouseY, btnX, btn1Y, btnW, btnH));
+            renderVanillaButton(context, tr, btnX, btn2Y, btnW, btnH,
+                    cfg.safeMode ? "§aSafeMode: ВКЛ" : "§cSafeMode: ВЫКЛ", isHovered(mouseX, mouseY, btnX, btn2Y, btnW, btnH));
+            renderVanillaButton(context, tr, btnX, btn3Y, btnW, btnH,
+                    parsingActive ? "§eПарсер: СТОП" : "§fПарсить цены", isHovered(mouseX, mouseY, btnX, btn3Y, btnW, btnH));
+            boolean hov4 = isHovered(mouseX, mouseY, btnX, btn4Y, btnW, btnH);
+            renderVanillaButton(context, tr, btnX, btn4Y, btnW, btnH,
+                    hov4 ? "§eВыбор предметов" : "§fВыбор предметов", hov4);
 
-        renderPercentSlider(context, tr, btnX, sliderDiscountY, btnW, btnH,
-                "Скидка: " + cfg.sellDiscountPercent + "%", cfg.sellDiscountPercent, 50,
-                isHovered(mouseX, mouseY, btnX, sliderDiscountY, btnW, btnH), isDraggingSlider);
-        renderPercentSlider(context, tr, btnX, sliderDurabilityY, btnW, btnH,
-                "Броня: ≥" + cfg.armorDurabilityPercent + "%", cfg.armorDurabilityPercent, 100,
-                isHovered(mouseX, mouseY, btnX, sliderDurabilityY, btnW, btnH), isDraggingDurabilitySlider);
+            renderPercentSlider(context, tr, btnX, sliderDiscountY, btnW, btnH,
+                    "Скидка: " + cfg.sellDiscountPercent + "%", cfg.sellDiscountPercent, 50,
+                    isHovered(mouseX, mouseY, btnX, sliderDiscountY, btnW, btnH), isDraggingSlider);
+            renderPercentSlider(context, tr, btnX, sliderDurabilityY, btnW, btnH,
+                    "Броня: ≥" + cfg.armorDurabilityPercent + "%", cfg.armorDurabilityPercent, 100,
+                    isHovered(mouseX, mouseY, btnX, sliderDurabilityY, btnW, btnH), isDraggingDurabilitySlider);
 
-        int infoY = sliderDurabilityY + btnH + 6;
-        if (parsingActive) {
-            String trimmed = trimVanillaText(tr, AutoBuyEngine.INSTANCE.parser.statusLine(), leftPanelW - 8);
-            drawText(context, tr, "§e" + trimmed, leftPanelX + 4, infoY, 0xFFFFA0);
-        }
+            int infoY = sliderDurabilityY + btnH + 6;
+            if (parsingActive) {
+                String trimmed = trimVanillaText(tr, AutoBuyEngine.INSTANCE.parser.statusLine(), leftPanelW - 8);
+                drawText(context, tr, "§e" + trimmed, leftPanelX + 4, infoY, 0xFFFFA0);
+            }
 
-        renderHistoryPanel(context, tr, gx, gy, gw, gh, mouseX, mouseY);
+            renderHistoryPanel(context, tr, gx, gy, gw, gh, mouseX, mouseY);
 
-        if (System.currentTimeMillis() < suspiciousNotificationUntil) {
-            String warnText = "§c§lВНИМАНИЕ: ПОДОЗРИТЕЛЬНАЯ ЦЕНА!";
-            int textW = tr.width(warnText);
-            int bannerW = Math.max(160, textW + 20);
-            int bannerH = 18;
-            int bannerX = gx + (gw - bannerW) / 2;
-            int bannerY = Math.max(2, gy - bannerH - 4);
-            drawVanillaBox(context, bannerX, bannerY, bannerW, bannerH);
-            drawText(context, tr, warnText, bannerX + (bannerW - textW) / 2, bannerY + 5, 0xFF5555);
-        }
+            if (System.currentTimeMillis() < suspiciousNotificationUntil) {
+                String warnText = "§c§lВНИМАНИЕ: ПОДОЗРИТЕЛЬНАЯ ЦЕНА!";
+                int textW = tr.width(warnText);
+                int bannerW = Math.max(160, textW + 20);
+                int bannerH = 18;
+                int bannerX = gx + (gw - bannerW) / 2;
+                int bannerY = Math.max(2, gy - bannerH - 4);
+                drawVanillaBox(context, bannerX, bannerY, bannerW, bannerH);
+                drawText(context, tr, warnText, bannerX + (bannerW - textW) / 2, bannerY + 5, 0xFF5555);
+            }
         } finally {
             if (pushed) {
                 try {
@@ -217,7 +217,8 @@ public final class AutoBuyOverlay {
     }
 
     private static void updateSliderFromMouse(double mouseX, int bx, int bw) {
-        int val = Mth.clamp((int) Math.round(((mouseX - bx) / Math.max(1, bw)) * 50.0), 1, 50);
+        double inner = Math.max(1.0, bw - 10.0);
+        int val = Mth.clamp((int) Math.round(((mouseX - (bx + 5.0)) / inner) * 50.0), 1, 50);
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         if (cfg.sellDiscountPercent != val) {
             cfg.sellDiscountPercent = val;
@@ -228,7 +229,8 @@ public final class AutoBuyOverlay {
     }
 
     private static void updateDurabilitySliderFromMouse(double mouseX, int bx, int bw) {
-        int val = Mth.clamp((int) Math.round(((mouseX - bx) / Math.max(1, bw)) * 100.0), 0, 100);
+        double inner = Math.max(1.0, bw - 10.0);
+        int val = Mth.clamp((int) Math.round(((mouseX - (bx + 5.0)) / inner) * 100.0), 0, 100);
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         if (cfg.armorDurabilityPercent != val) {
             cfg.armorDurabilityPercent = val;

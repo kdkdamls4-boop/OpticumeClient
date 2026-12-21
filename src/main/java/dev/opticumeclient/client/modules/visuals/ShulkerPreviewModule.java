@@ -109,14 +109,14 @@ public class ShulkerPreviewModule extends Module {
         if (y < 6) y = Math.max(6, Math.min(sh - boxH - 6, mouseY + 18));
 
         long nowNs = System.nanoTime();
-        int firstItemHash = 0;
-        for (ItemStack s : slots) {
+        int slotHash = 0;
+        for (int i = 0; i < slots.size(); i++) {
+            ItemStack s = slots.get(i);
             if (!s.isEmpty()) {
-                firstItemHash = s.getItem().hashCode() * 31 + s.getCount();
-                break;
+                slotHash = slotHash * 31 + (i * 37 + s.getItem().hashCode() * 17 + s.getCount());
             }
         }
-        int previewHash = (title != null ? title.hashCode() * 31 : 0) + cols * 7 + rows + firstItemHash * 17;
+        int previewHash = (title != null ? title.hashCode() * 31 : 0) + cols * 7 + rows + slotHash;
         if (previewHash != lastPreviewHash || nowNs - lastPreviewNs > 250_000_000L) {
             lastPreviewHash = previewHash;
             previewAnim = 0.0f;
@@ -152,7 +152,7 @@ public class ShulkerPreviewModule extends Module {
                 HudPanelRenderer.endWidget();
             }
             String shortTitle = Render2DHelper.trimToWidth(title, 0.72f, boxW - pad * 2.0f);
-            Render2DHelper.drawScaledText(graphics, shortTitle, x + pad, y + 4.5f, HudPanelRenderer.hudTextColor(Math.max(0.2f, ease)), 0.72f, false);
+            Render2DHelper.drawScaledText(graphics, shortTitle, x + pad, y + 6.5f, HudPanelRenderer.hudTextColor(Math.max(0.2f, ease)), 0.72f, false);
 
             int gridX = x + pad;
             int gridY = y + pad + headerH;
