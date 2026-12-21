@@ -30,11 +30,11 @@ public class BotSession {
     private volatile SessionState state;
 
     private volatile Connection connection;
-    private ClientPacketListener networkHandler;
-    private LocalPlayer player;
-    private ClientLevel world;
-    private MultiPlayerGameMode interactionManager;
-    private Screen screen;
+    private volatile ClientPacketListener networkHandler;
+    private volatile LocalPlayer player;
+    private volatile ClientLevel world;
+    private volatile MultiPlayerGameMode interactionManager;
+    private volatile Screen screen;
     private volatile PacketProcessor packetProcessor;
 
     private static final PacketProcessor CLOSED_BOT_PROCESSOR = createClosedProcessor();
@@ -66,7 +66,7 @@ public class BotSession {
 
     private final Deque<String> chatLog = new ArrayDeque<>();
 
-    private long connectedTime;
+    private volatile long connectedTime;
     private long nextRespawnAtMs;
     private volatile String disconnectReason;
     private String actionBar;
@@ -237,6 +237,10 @@ public class BotSession {
             this.pendingAuthCommand = null;
             this.registerSent = false;
             this.loginSent = false;
+            PacketProcessor old = this.packetProcessor;
+            if (old != null) {
+                old.close();
+            }
             this.packetProcessor = new PacketProcessor(Minecraft.getInstance().getRunningThread());
         }
         BotConnectionUtil.connectBot(this, serverIp);
@@ -289,8 +293,9 @@ public class BotSession {
             return;
         }
         try {
-            if (this.packetProcessor != null) {
-                this.packetProcessor.processQueuedPackets();
+            PacketProcessor pp = this.packetProcessor;
+            if (pp != null) {
+                pp.processQueuedPackets();
             }
             Minecraft mc = Minecraft.getInstance();
             if (mc.gameMode != null && mc.player != null && mc.level != null) {
@@ -298,7 +303,9 @@ public class BotSession {
             } else if (current.isConnected()) {
                 current.tick();
             }
-        } catch (Throwable t) {
+        } catch (Exception t) {
+            System.err.println("[OpticumeClient] BotSession '" + this.name + "' tick failed: " + t.getMessage());
+            t.printStackTrace(System.err);
             this.disconnectReason = "Ошибка: " + t.getMessage();
             current.disconnect(Component.literal("Bot crashed"));
         } finally {
@@ -324,7 +331,8 @@ public class BotSession {
         }
 
         mc.gameMode.tick();
-        if (mc.level == null || mc.player == null || !this.connection.isConnected()) {
+        Connection conn = this.connection;
+        if (mc.level == null || mc.player == null || conn == null || !conn.isConnected()) {
             return;
         }
 
@@ -342,7 +350,10 @@ public class BotSession {
             mc.player.sendChanges();
         }
         mc.level.tick(() -> true);
-        this.connection.send(ServerboundClientTickEndPacket.INSTANCE);
+        Connection endConn = this.connection;
+        if (endConn != null && endConn.isConnected()) {
+            endConn.send(ServerboundClientTickEndPacket.INSTANCE);
+        }
     }
 
     public void addChatLine(String line) {
@@ -358,6 +369,9 @@ public class BotSession {
     }
 
     public List<String> getRecentChat(int count) {
+        if (count <= 0) {
+            return List.of();
+        }
         synchronized (this.chatLog) {
             List<String> all = new ArrayList<>(this.chatLog);
             return all.subList(Math.max(0, all.size() - count), all.size());
@@ -394,6 +408,8 @@ public class BotSession {
         this.networkHandler = null;
         this.connection = null;
         this.screen = null;
+        this.password = "";
+        this.pendingAuthCommand = null;
     }
 
     public long getUptime() {

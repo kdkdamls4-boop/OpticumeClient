@@ -92,6 +92,7 @@ public class DynamicIslandHud extends Module {
 
     private final float[] rawBands = new float[4];
     private final float[] smoothBands = new float[4];
+    private final float[] waveLevels = new float[5];
 
     private String cachedTimeStr = "12:00:00";
     private String cachedUser = "Player";
@@ -315,7 +316,11 @@ public class DynamicIslandHud extends Module {
             float b1 = smoothBands[1];
             float b2 = smoothBands[2];
             float b3 = smoothBands[3];
-            float[] waveLevels = {b0, b1, (b1 + b2) * 0.5f, b2, b3};
+            waveLevels[0] = b0;
+            waveLevels[1] = b1;
+            waveLevels[2] = (b1 + b2) * 0.5f;
+            waveLevels[3] = b2;
+            waveLevels[4] = b3;
             float barW = 1.6f;
             float step = 2.8f;
             float startX = vx + (vizW - (step * 4.0f + barW)) * 0.5f;
@@ -570,6 +575,7 @@ public class DynamicIslandHud extends Module {
                             HudPanelRenderer.hudTextColor(idleAlpha));
 
                     float subY = drawY + 13.8f;
+                    int islandBg = SystemTheme.isDark() ? 0xFF141517 : SystemTheme.surface();
                     if (lyric != null) {
                         float subW = HudPanelRenderer.measureHud(mediumFont, musicSub, 6.1f);
                         HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
@@ -577,17 +583,19 @@ public class DynamicIslandHud extends Module {
                         int scL = Math.max(Math.round(drawX + 3.0f), Math.round(tx));
                         int scR = Math.min(Math.round(drawX + curW - 3.0f), Math.round(tx + subW * lyric.progress()));
                         if (scR > scL) {
+                            int lyricCol = SystemTheme.ensureContrastOn(c2, islandBg);
                             context.enableScissor(scL, Math.round(subY - 1.0f), scR, Math.round(subY + 9.0f));
                             try {
                                 HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
-                                        ColorUtils.withAlpha(c2, Math.round(250 * idleAlpha)));
+                                        ColorUtils.withAlpha(lyricCol, Math.round(250 * idleAlpha)));
                             } finally {
                                 context.disableScissor();
                             }
                         }
                     } else {
+                        int statusCol = SystemTheme.ensureContrastOn(c1, islandBg);
                         HudPanelRenderer.drawHudText(context, mediumFont, musicSub, tx, subY, 6.1f,
-                                ColorUtils.withAlpha(c1, Math.round(220 * idleAlpha)));
+                                ColorUtils.withAlpha(statusCol, Math.round(220 * idleAlpha)));
                     }
 
                     float pct = track.durationSec() > 0.1
@@ -642,15 +650,17 @@ public class DynamicIslandHud extends Module {
                     }
                     String statusTag = lastAlert.getTag();
 
+                    int alertIslandBg = SystemTheme.isDark() ? 0xFF141517 : SystemTheme.surface();
+                    int alertTextCol = SystemTheme.ensureContrastOn(badgeCol, alertIslandBg);
                     HudPanelRenderer.drawHudText(context, mediumFont, title, tx, drawY + 5.2f, 6.2f,
-                            ColorUtils.withAlpha(badgeCol, Math.round(235 * alertAlpha)));
+                            ColorUtils.withAlpha(alertTextCol, Math.round(235 * alertAlpha)));
                     HudPanelRenderer.drawHudText(context, semiboldFont, descName, tx, drawY + 13.8f, 7.6f,
                             HudPanelRenderer.hudTextColor(alertAlpha));
 
                     if (!statusTag.isEmpty()) {
                         float nameW = HudPanelRenderer.measureHud(semiboldFont, descName, 7.6f);
                         HudPanelRenderer.drawHudText(context, mediumFont, statusTag, tx + nameW + 1.5f, drawY + 14.3f, 6.6f,
-                                ColorUtils.withAlpha(badgeCol, Math.round(230 * alertAlpha)));
+                                ColorUtils.withAlpha(alertTextCol, Math.round(230 * alertAlpha)));
                     }
 
                     float agePct = Mth.clamp(1.0f - (lastAlert.getAgeSeconds() / 2.1f), 0.0f, 1.0f);

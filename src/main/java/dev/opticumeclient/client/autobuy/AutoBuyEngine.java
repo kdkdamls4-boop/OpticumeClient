@@ -13,7 +13,6 @@ import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
-import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 
 public class AutoBuyEngine {
@@ -23,8 +22,9 @@ public class AutoBuyEngine {
         return INSTANCE;
     }
 
-    private static final Minecraft mc = Minecraft.getInstance();
-    private static final Random RNG = ThreadLocalRandom.current();
+    private static Minecraft mc() {
+        return Minecraft.getInstance();
+    }
 
     public final PriceAutoParser parser = new PriceAutoParser();
     public final AutoSeller seller = new AutoSeller();
@@ -35,7 +35,6 @@ public class AutoBuyEngine {
     private final AutoBuyConfirmProcessor confirmProcessor = new AutoBuyConfirmProcessor();
 
     private int relistCooldown = -1;
-    private boolean relistPending = false;
     private int buyCooldownTicks = 0;
     private long lastSlotsHash = 0L;
     private int unchangedHashTicks = 0;
@@ -52,7 +51,8 @@ public class AutoBuyEngine {
     }
 
     public void onTick() {
-        if (mc.player == null || mc.gameMode == null) {
+        Minecraft mc = mc();
+        if (mc == null || mc.player == null || mc.gameMode == null) {
             if (this.parser.isActive() || this.seller.isActive() || this.relist.isActive()) {
                 this.resetRuntimeState();
             }
@@ -62,14 +62,16 @@ public class AutoBuyEngine {
         try {
             AutoBuyModule mod = AutoBuyModule.getInstance();
             if (mod != null) mod.syncSettings();
-        } catch (Throwable ignored) {
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AutoBuyEngine syncSettings error: " + e.getMessage());
         }
 
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         if (cfg.autoPay) {
             try {
                 this.autoPay.tick();
-            } catch (Throwable ignored) {
+            } catch (Exception e) {
+                System.err.println("[OpticumeClient] AutoBuyEngine autoPay tick error: " + e.getMessage());
             }
         }
 
@@ -83,7 +85,8 @@ public class AutoBuyEngine {
         boolean wasParserActive = this.parser.isActive();
         try {
             this.parser.tick();
-        } catch (Throwable ignored) {
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AutoBuyEngine parser tick error: " + e.getMessage());
             this.parser.stop(false);
         }
         if (wasParserActive && !this.parser.isActive()) {
@@ -104,15 +107,17 @@ public class AutoBuyEngine {
         }
 
         try {
-            if (RNG.nextInt(2) == 0) this.relist.tick();
-        } catch (Throwable ignored) {
+            if (ThreadLocalRandom.current().nextInt(2) == 0) this.relist.tick();
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AutoBuyEngine relist tick error: " + e.getMessage());
         }
         if (this.relist.isActive()) return;
 
         if (cfg.autoSell) {
             try {
-                if (RNG.nextInt(2) == 0) this.seller.tick();
-            } catch (Throwable ignored) {
+                if (ThreadLocalRandom.current().nextInt(2) == 0) this.seller.tick();
+            } catch (Exception e) {
+                System.err.println("[OpticumeClient] AutoBuyEngine seller tick error: " + e.getMessage());
             }
         } else if (this.seller.isActive()) {
             this.seller.stop();
@@ -121,16 +126,17 @@ public class AutoBuyEngine {
 
         try {
             this.confirmProcessor.tickAwaitingConfirmation(mc);
-            if (this.checkAutoParseTimer(cfg)) return;
+            if (this.checkAutoParseTimer(mc, cfg)) return;
             this.checkAutoRelistTimer();
-            this.processAuctionScreen();
+            this.processAuctionScreen(mc);
             this.confirmProcessor.process(this, mc);
-            this.processAutoRefresh();
-        } catch (Throwable ignored) {
+            this.processAutoRefresh(mc);
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AutoBuyEngine core pipeline error: " + e.getMessage());
         }
     }
 
-    private boolean checkAutoParseTimer(AutoBuyConfig cfg) {
+    private boolean checkAutoParseTimer(Minecraft mc, AutoBuyConfig cfg) {
         if (!PriceAutoParser.canRunMarketAnalysis(mc)) {
             return false;
         }
@@ -182,9 +188,9 @@ public class AutoBuyEngine {
         this.commandCooldownTicks = Math.max(this.commandCooldownTicks, ticks);
     }
 
-    private void processAutoRefresh() {
+    private void processAutoRefresh(Minecraft mc) {
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
-        if (!cfg.autoRefresh) return;
+        if (!cfg.autoRefresh || mc == null || mc.gui == null) return;
         if (mc.gui.screen() instanceof ContainerScreen gcs && isAuctionScreen(gcs)) {
             ChestMenu handler = gcs.getMenu();
             int lotSlotsCount = (handler.getRowCount() - 1) * 9;
@@ -201,7 +207,7 @@ public class AutoBuyEngine {
                     }
                 } else {
                     this.unchangedHashTicks++;
-                    if (this.unchangedHashTicks >= 1 + RNG.nextInt(2) && this.refreshCooldownTicks <= 0) {
+                    if (this.unchangedHashTicks >= 1 + ThreadLocalRandom.current().nextInt(2) && this.refreshCooldownTicks <= 0) {
                         this.triggerRefreshClick(handler, handler.containerId, handler.getRowCount());
                         this.refreshCooldownTicks = AutoBuyFilter.calcRefreshDelayTicks(cfg);
                         this.unchangedHashTicks = 0;
@@ -214,13 +220,8 @@ public class AutoBuyEngine {
     private void checkAutoRelistTimer() {
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         if (!cfg.enabled) {
-            this.relistPending = false;
             this.relistCooldown = -1;
             return;
-        }
-        if (this.relistPending) {
-            this.relistPending = false;
-            cfg.enabled = true;
         }
         if (cfg.autoRelist) {
             if (this.relistCooldown < 0) {
@@ -229,7 +230,7 @@ public class AutoBuyEngine {
             if (--this.relistCooldown <= 0) {
                 int base = Math.max(5, cfg.relistIntervalSeconds * 10);
                 this.relistCooldown = base + AutoBuyFilter.randomBetween(-base / 4, base / 3);
-                if (RNG.nextInt(3) == 0) {
+                if (ThreadLocalRandom.current().nextInt(3) == 0) {
                     this.relistCooldown += AutoBuyFilter.randomBetween(5, 20);
                 } else {
                     this.relist.start();
@@ -253,6 +254,7 @@ public class AutoBuyEngine {
     }
 
     public void onPlayerTeleport() {
+        Minecraft mc = mc();
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         AutoBuyModule mod = AutoBuyModule.getInstance();
         boolean parserWasActive = this.parser.isActive();
@@ -261,23 +263,24 @@ public class AutoBuyEngine {
         this.resetRuntimeState();
         if (activeRuntime) {
             cfg.enabled = false;
-            if (mod != null) {
+            if (mod != null && mc != null) {
                 mc.execute(() -> mod.setEnabled(false));
             }
             AutoBuyConfig.save();
-            if (mc.player != null) {
+            if (mc != null && mc.player != null) {
                 ChatUtils.sendClientMessage("§c[AutoBuy] Персонаж телепортировался — AutoBuy отключён!");
             }
         }
     }
 
-    private void processAuctionScreen() {
+    private void processAuctionScreen(Minecraft mc) {
+        if (mc == null || mc.gui == null) return;
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
         if (this.buyCooldownTicks > 0) this.buyCooldownTicks--;
         if (this.refreshCooldownTicks > 0) this.refreshCooldownTicks--;
         if (this.commandCooldownTicks > 0) this.commandCooldownTicks--;
 
-        if (RNG.nextInt(20) == 0) {
+        if (ThreadLocalRandom.current().nextInt(20) == 0) {
             this.randomMicroPauseTicks = AutoBuyFilter.randomBetween(1, 3);
             return;
         }
@@ -288,7 +291,7 @@ public class AutoBuyEngine {
             if (screen == null) {
                 this.noScreenTicks++;
                 if (this.noScreenTicks >= Math.max(1, AutoBuyFilter.calcCommandCooldownTicks(cfg) / 2)) {
-                    this.reopenAuction();
+                    this.reopenAuction(mc);
                 }
             } else {
                 this.noScreenTicks = 0;
@@ -344,7 +347,7 @@ public class AutoBuyEngine {
                 }
             }
             this.buyCooldownTicks = AutoBuyFilter.calcBuyClickDelayTicks(cfg);
-            if (RNG.nextInt(8) == 0) {
+            if (ThreadLocalRandom.current().nextInt(8) == 0) {
                 this.buyCooldownTicks += Math.max(1, AutoBuyFilter.calcPreActionDelayTicks(cfg));
                 this.confirmProcessor.targetedItemId = null;
                 this.confirmProcessor.targetedSeller = null;
@@ -372,9 +375,9 @@ public class AutoBuyEngine {
         return false;
     }
 
-    private void reopenAuction() {
+    private void reopenAuction(Minecraft mc) {
         AutoBuyConfig cfg = AutoBuyConfig.cfg();
-        if (this.commandCooldownTicks <= 0 && mc.player != null && mc.player.connection != null) {
+        if (this.commandCooldownTicks <= 0 && mc != null && mc.player != null && mc.player.connection != null) {
             mc.player.connection.sendCommand("ah");
             this.commandCooldownTicks = AutoBuyFilter.calcCommandCooldownTicks(cfg);
         }
@@ -415,7 +418,8 @@ public class AutoBuyEngine {
     }
 
     void clickSlot(int syncId, int slot) {
-        if (mc.gameMode != null && mc.player != null) {
+        Minecraft mc = mc();
+        if (mc != null && mc.gameMode != null && mc.player != null) {
             mc.gameMode.handleContainerInput(syncId, slot, 0, ContainerInput.PICKUP, mc.player);
         }
     }
@@ -425,15 +429,19 @@ public class AutoBuyEngine {
     }
 
     public synchronized void triggerSuspiciousEscape() {
-        this.confirmProcessor.triggerSuspiciousEscape(mc);
+        Minecraft mc = mc();
+        if (mc != null) {
+            this.confirmProcessor.triggerSuspiciousEscape(mc);
+        }
     }
 
     public void forceRefresh() {
+        Minecraft mc = mc();
         this.refreshCooldownTicks = 0;
         this.lastSlotsHash = 0L;
         this.unchangedHashTicks = 999;
         this.lastRefreshCheckMs = 0L;
-        if (mc.gui.screen() instanceof ContainerScreen gcs && isAuctionScreen(gcs)) {
+        if (mc != null && mc.gui != null && mc.gui.screen() instanceof ContainerScreen gcs && isAuctionScreen(gcs)) {
             ChestMenu handler = gcs.getMenu();
             this.triggerRefreshClick(handler, handler.containerId, handler.getRowCount());
         }

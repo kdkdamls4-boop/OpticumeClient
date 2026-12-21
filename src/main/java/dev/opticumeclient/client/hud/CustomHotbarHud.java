@@ -59,6 +59,7 @@ public class CustomHotbarHud extends Module {
     private float prevRawHealth = 20.0f;
     private int lastPlayerId = Integer.MIN_VALUE;
     private long lastNanos = System.nanoTime();
+    private final int[] gradPair = new int[2];
 
     public CustomHotbarHud() {
         super("CustomHotbar", "Стеклянный кастомный хотбар, полосы здоровья, голода и опыта", Category.HUD);
@@ -123,15 +124,14 @@ public class CustomHotbarHud extends Module {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
 
-        float barW = 186.0f;
+        float barW = 184.0f;
         float barH = 22.0f;
         float barX = (sw - barW) * 0.5f;
         float barY = sh - barH - 2.0f;
 
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.HUD_WIDGETS, 0, 28, pair);
-        int c1 = pair[0];
-        int c2 = pair[1];
+        ThemeManager.getInstance().getGradientPair(dev.opticumeclient.client.render.ThemeShimmerScope.HUD_WIDGETS, 0, 28, this.gradPair);
+        int c1 = this.gradPair[0];
+        int c2 = this.gradPair[1];
 
         HudPanelRenderer.beginWidget("CustomHotbar");
         try {
@@ -425,16 +425,24 @@ public class CustomHotbarHud extends Module {
         float pxSize = 6.6f;
         float ty = y + (h - pxSize) * 0.5f - 0.3f;
         float rightEdge = x + w - 3.5f;
+        float fillRightX = hpFrac > 0.005f ? (innerX + Math.max(3.5f, innerW * hpFrac)) : innerX;
+        int surfaceBg = SystemTheme.isDark() ? 0xFF141517 : SystemTheme.surface();
         if (rawAbs > 0.05f) {
             String absText = " +" + formatHalfValue(rawAbs);
             float absW = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_SEMIBOLD, absText, pxSize);
+            float absX = rightEdge - absW;
+            int absBg = (fillRightX >= absX + absW * 0.5f) ? colEnd : surfaceBg;
+            int absCol = SystemTheme.ensureContrastOn(0xFFFDE047, absBg);
             HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_SEMIBOLD, absText,
-                    rightEdge - absW, ty, pxSize, 0xFFFDE047);
+                    absX, ty, pxSize, absCol);
             rightEdge -= absW;
         }
         float hpW = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_BOLD, hpText, pxSize);
+        float hpX = rightEdge - hpW;
+        int hpBg = (fillRightX >= hpX + hpW * 0.5f) ? colEnd : surfaceBg;
+        int hpCol = SystemTheme.contrastOn(hpBg);
         HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_BOLD, hpText,
-                rightEdge - hpW, ty, pxSize, 0xFFF8FAFC);
+                hpX, ty, pxSize, hpCol);
     }
 
     private void renderHeartIcons(GuiGraphicsExtractor context, float x, float y, float w, float h,
@@ -500,9 +508,10 @@ public class CustomHotbarHud extends Module {
         float innerH = h - 2.0f;
 
         float foodFrac = Mth.clamp(animFood / 20.0f, 0.0f, 1.0f);
+        float fillX = innerX + innerW;
         if (foodFrac > 0.005f) {
             float fillW = Math.max(3.5f, innerW * foodFrac);
-            float fillX = innerX + innerW - fillW;
+            fillX = innerX + innerW - fillW;
             Render2DHelper.drawGradientRoundedRectFloat(context, fillX, innerY, fillW, innerH, 2.8f,
                     colEnd, colEnd, colStart, colStart);
         }
@@ -520,8 +529,12 @@ public class CustomHotbarHud extends Module {
 
         String foodText = String.valueOf(rawFood);
         float pxSize = 6.6f;
+        float foodW = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_BOLD, foodText, pxSize);
+        boolean overFill = foodFrac > 0.005f && fillX <= (x + 3.5f + foodW * 0.5f);
+        int foodBg = overFill ? colEnd : (SystemTheme.isDark() ? 0xFF141517 : SystemTheme.surface());
+        int foodCol = SystemTheme.contrastOn(foodBg);
         HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_BOLD, foodText,
-                x + 3.5f, y + (h - pxSize) * 0.5f - 0.3f, pxSize, 0xFFF8FAFC);
+                x + 3.5f, y + (h - pxSize) * 0.5f - 0.3f, pxSize, foodCol);
     }
 
     private void renderHungerIcons(GuiGraphicsExtractor context, float x, float y, float w, float h,

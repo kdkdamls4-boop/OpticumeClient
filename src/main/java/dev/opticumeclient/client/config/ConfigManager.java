@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Full Configuration & Auto-Load Manager for OpticumeClient (Minecraft 26.3).
@@ -37,14 +38,18 @@ public class ConfigManager {
             "1.0.0", "1.1.0"
     );
 
+    private static final int MAX_CONFIG_NAME_LENGTH = 64;
+    private static final Pattern WINDOWS_RESERVED_NAME =
+            Pattern.compile("^(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$");
+
     private File rootDir;
     private File configsDir;
     private File autoLoadFile;
     private JsonObject baselineSnapshot;
-    private String activeConfigName = "Default";
-    private String autoLoadConfigName = "Default";
-    private boolean initialized = false;
-    private boolean activeConfigWritable = false;
+    private volatile String activeConfigName = "Default";
+    private volatile String autoLoadConfigName = "Default";
+    private volatile boolean initialized = false;
+    private volatile boolean activeConfigWritable = false;
 
     private ConfigManager() {
     }
@@ -117,9 +122,8 @@ public class ConfigManager {
         return canAutoSaveConfig(activeConfigName);
     }
 
-    public void init() {
+    public synchronized void init() {
         if (initialized) return;
-        initialized = true;
         try {
             ensureDirectories();
             ConfigPolicyStore.getInstance().ensureLoaded();
@@ -148,26 +152,33 @@ public class ConfigManager {
 
             boolean loaded = false;
             if (getConfigFile(autoLoadConfigName).exists()) {
-                loaded = loadConfig(autoLoadConfigName);
+                loaded = loadConfigInternal(autoLoadConfigName, false);
             }
             if (!loaded && !"Default".equalsIgnoreCase(autoLoadConfigName) && getConfigFile("Default").exists()) {
-                loaded = loadConfig("Default");
+                loaded = loadConfigInternal("Default", false);
             }
             if (!loaded) {
                 activeConfigWritable = false;
                 ConfigDirtyTracker.getInstance().markCleanCurrentState();
             }
             ConfigRecoveryManager.getInstance().onStartupScan();
+            initialized = true;
             System.out.println("[OpticumeClient] ConfigManager initialized. Auto-loaded config: " + activeConfigName);
-        } catch (Throwable t) {
+        } catch (Exception t) {
             System.err.println("[OpticumeClient] ConfigManager init warning: " + t.getMessage());
         }
     }
 
     public String sanitizeName(String raw) {
         if (raw == null) return "Custom";
-        String cleaned = raw.trim().replaceAll("[^a-zA-Z0-9_\\- ]", "");
-        return cleaned.isEmpty() ? "Custom" : cleaned;
+        String cleaned = raw.replaceAll("[^a-zA-Z0-9_\\- ]", "").trim();
+        if (cleaned.length() > MAX_CONFIG_NAME_LENGTH) {
+            cleaned = cleaned.substring(0, MAX_CONFIG_NAME_LENGTH).trim();
+        }
+        if (cleaned.isEmpty() || WINDOWS_RESERVED_NAME.matcher(cleaned).matches()) {
+            return "Custom";
+        }
+        return cleaned;
     }
 
     private File getConfigFile(String name) {
@@ -330,6 +341,10 @@ public class ConfigManager {
     }
 
     public boolean loadConfig(String name) {
+        return loadConfigInternal(name, true);
+    }
+
+    private boolean loadConfigInternal(String name, boolean saveDirtyBeforeSwitch) {
         String clean = sanitizeName(name);
         File file = getConfigFile(clean);
         if (!file.exists()) return false;
@@ -340,7 +355,7 @@ public class ConfigManager {
             }
             boolean wasLegacy = root.has("version") && root.get("version").isJsonPrimitive()
                     && !CONFIG_FORMAT_VERSION.equals(root.get("version").getAsString().trim());
-            if (initialized && ConfigDirtyTracker.getInstance().isDirty()) {
+            if (saveDirtyBeforeSwitch && initialized && ConfigDirtyTracker.getInstance().isDirty()) {
                 if (canAutoSaveActive()) {
                     performAutoSaveIfDirty();
                 } else {
@@ -360,7 +375,7 @@ public class ConfigManager {
             ConfigDirtyTracker.getInstance().markCleanCurrentState();
             WindowLifecycleController.getInstance().clearPendingPrompt();
             return true;
-        } catch (Throwable t) {
+        } catch (Exception t) {
             System.err.println("[OpticumeClient] Failed to load config '" + clean + "': " + t.getMessage());
             return false;
         }
@@ -371,7 +386,7 @@ public class ConfigManager {
             return false;
         }
         String target = sanitizeName(activeConfigName);
-        boolean ok = loadConfig(target);
+        boolean ok = loadConfigInternal(target, false);
         if (ok) {
             ConfigRecoveryManager.getInstance().clearRecoveryFor(target);
         }
@@ -392,7 +407,8 @@ public class ConfigManager {
                 try (Reader reader = Files.newBufferedReader(diskFile.toPath(), StandardCharsets.UTF_8)) {
                     JsonObject diskRoot = JsonParser.parseReader(reader).getAsJsonObject();
                     baselineLoaded = deserializeState(diskRoot);
-                } catch (Throwable ignoredErr) {
+                } catch (Exception e) {
+                    System.err.println("[OpticumeClient] Failed to read disk baseline for recovery '" + target + "': " + e.getMessage());
                 }
             }
             if (!baselineLoaded && baselineSnapshot != null) {
@@ -408,7 +424,7 @@ public class ConfigManager {
             ConfigPolicyStore.getInstance().ensureEntry(target);
             ConfigDirtyTracker.getInstance().forceDirtyCheckBump();
             return true;
-        } catch (Throwable t) {
+        } catch (Exception t) {
             System.err.println("[OpticumeClient] Failed to restore recovery: " + t.getMessage());
             return false;
         }
@@ -467,7 +483,7 @@ public class ConfigManager {
                 }
             }
             return new PartialLoadResult(true, clean, Collections.unmodifiableList(loaded), Collections.unmodifiableList(missing));
-        } catch (Throwable t) {
+        } catch (Exception t) {
             System.err.println("[OpticumeClient] Failed to partially load config '" + clean + "': " + t.getMessage());
             return new PartialLoadResult(false, clean, Collections.emptyList(),
                     moduleNames != null ? new ArrayList<>(moduleNames) : Collections.emptyList());
@@ -484,9 +500,10 @@ public class ConfigManager {
             ConfigPolicyStore.getInstance().removeConfigPolicy(clean);
             ConfigRecoveryManager.getInstance().clearRecoveryFor(clean);
             if (activeConfigName.equalsIgnoreCase(clean)) {
-                if (!loadConfig("Default")) {
+                if (!loadConfigInternal("Default", false)) {
                     activeConfigName = "Default";
                     activeConfigWritable = false;
+                    ConfigDirtyTracker.getInstance().markCleanCurrentState();
                 }
             }
             if (autoLoadConfigName.equalsIgnoreCase(clean)) {
@@ -500,10 +517,11 @@ public class ConfigManager {
     public void setAutoLoadConfig(String name) {
         ensureDirectories();
         String clean = sanitizeName(name);
-        this.autoLoadConfigName = clean;
         try {
-            Files.writeString(autoLoadFile.toPath(), clean, StandardCharsets.UTF_8);
-        } catch (Throwable ignored) {
+            AtomicFileWriter.writeUtf8(autoLoadFile, writer -> writer.write(clean));
+            this.autoLoadConfigName = clean;
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] Failed to persist autoload config '" + clean + "': " + e.getMessage());
         }
     }
 
@@ -538,7 +556,8 @@ public class ConfigManager {
                 WindowLifecycleController.getInstance().clearPendingPrompt();
             }
             return ok;
-        } catch (Throwable ignored) {
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] Auto-save failed for '" + clean + "': " + e.getMessage());
             return false;
         }
     }
@@ -587,7 +606,7 @@ public class ConfigManager {
         try {
             AtomicFileWriter.writeUtf8(file, writer -> GSON.toJson(obj, writer));
             return true;
-        } catch (Throwable t) {
+        } catch (Exception t) {
             System.err.println("[OpticumeClient] Failed to write config file: " + t.getMessage());
             return false;
         }

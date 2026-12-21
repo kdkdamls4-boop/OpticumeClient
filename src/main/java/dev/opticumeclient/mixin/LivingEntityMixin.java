@@ -53,7 +53,7 @@ public abstract class LivingEntityMixin {
         }
     }
 
-    @Inject(method = "jumpFromGround", at = @At("TAIL"))
+    @Inject(method = "jumpFromGround", at = @At("RETURN"))
     private void opticume$afterJumpFromGround(CallbackInfo ci) {
         if (opticume$swappedJumpYaw) {
             ((LivingEntity) (Object) this).setYRot(opticume$savedJumpYaw);

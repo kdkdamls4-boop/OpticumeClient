@@ -18,10 +18,13 @@ import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CraftingScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -29,6 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.equipment.Equippable;
 
 import java.lang.ref.WeakReference;
+import java.util.function.BiConsumer;
 
 /**
  * Container & Inventory UX enhancements:
@@ -57,6 +61,24 @@ public class BetterInventoryModule extends Module {
     private boolean posePushed = false;
     private GuiGraphicsExtractor pushedGraphics = null;
     private final int[] gradPair = new int[2];
+    private final ArmorScoreAccumulator armorScoreAcc = new ArmorScoreAccumulator();
+
+    private static final class ArmorScoreAccumulator implements BiConsumer<Holder<Attribute>, AttributeModifier> {
+        double score;
+
+        void reset() {
+            score = 0.0;
+        }
+
+        @Override
+        public void accept(Holder<Attribute> attr, AttributeModifier mod) {
+            if (attr.equals(Attributes.ARMOR)) {
+                score += mod.amount();
+            } else if (attr.equals(Attributes.ARMOR_TOUGHNESS)) {
+                score += mod.amount() * 0.35;
+            }
+        }
+    }
 
     public BetterInventoryModule() {
         super("BetterInventory", "Кастомный Liquid Glass инвентарь, плавное открытие, прочность, подсветка слота и подсказка брони", Category.VISUALS);
@@ -376,16 +398,10 @@ public class BetterInventoryModule extends Module {
         }
     }
 
-    private static double getArmorScore(ItemStack stack, EquipmentSlot slot) {
+    private double getArmorScore(ItemStack stack, EquipmentSlot slot) {
         if (stack == null || stack.isEmpty()) return 0.0;
-        final double[] score = {0.0};
-        stack.forEachModifier(slot, (attr, mod) -> {
-            if (attr.equals(Attributes.ARMOR)) {
-                score[0] += mod.amount();
-            } else if (attr.equals(Attributes.ARMOR_TOUGHNESS)) {
-                score[0] += mod.amount() * 0.35;
-            }
-        });
-        return score[0];
+        armorScoreAcc.reset();
+        stack.forEachModifier(slot, armorScoreAcc);
+        return armorScoreAcc.score;
     }
 }

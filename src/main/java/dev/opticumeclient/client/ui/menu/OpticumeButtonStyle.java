@@ -78,6 +78,44 @@ public final class OpticumeButtonStyle {
 
     private static final WeakHashMap<Object, AnimState> WIDGET_STATES = new WeakHashMap<>();
 
+    private static final class PaletteCacheSlot {
+        boolean valid;
+        ClickGuiStyle style;
+        boolean dark;
+        int accent1;
+        int accent2;
+        int themeCard;
+        int themeText;
+        Theme.ThemeTone tone;
+        ButtonPalette palette;
+
+        boolean matches(ClickGuiStyle s, boolean d, int a1, int a2, int card, int txt, Theme.ThemeTone t) {
+            return valid && style == s && dark == d && accent1 == a1 && accent2 == a2
+                    && themeCard == card && themeText == txt && tone == t;
+        }
+
+        void store(ClickGuiStyle s, boolean d, int a1, int a2, int card, int txt, Theme.ThemeTone t, ButtonPalette p) {
+            style = s;
+            dark = d;
+            accent1 = a1;
+            accent2 = a2;
+            themeCard = card;
+            themeText = txt;
+            tone = t;
+            palette = p;
+            valid = true;
+        }
+    }
+
+    private static final class ThreadScratch {
+        final int[] gradPair = new int[2];
+        final int[] contrastPair = new int[2];
+        final PaletteCacheSlot inactiveSlot = new PaletteCacheSlot();
+        final PaletteCacheSlot activeSlot = new PaletteCacheSlot();
+    }
+
+    private static final ThreadLocal<ThreadScratch> SCRATCH = ThreadLocal.withInitial(ThreadScratch::new);
+
     private static final class AnimState {
         final UiSpring hoverSpring = new UiSpring(0.0f, 340.0f, 0.86f);
         final UiSpring fillSpring = new UiSpring(0.0f, 240.0f, 0.88f);
@@ -188,12 +226,19 @@ public final class OpticumeButtonStyle {
         int p1 = forceOpaque(accent1);
         int p2 = forceOpaque(accent2);
 
+        ThreadScratch scratch = SCRATCH.get();
+        PaletteCacheSlot slot = active ? scratch.activeSlot : scratch.inactiveSlot;
+        if (slot.matches(resolvedStyle, dark, p1, p2, themeCard, themeText, tone)) {
+            return slot.palette;
+        }
+
+        ButtonPalette computed;
         if (!active) {
             if (dark) {
                 int bg = systemStyle ? 0xD7141416 : 0xA80A0D16;
                 int border = systemStyle ? 0x80323236 : 0x26FFFFFF;
                 int txt = 0xFFA1A1AA;
-                return new ButtonPalette(
+                computed = new ButtonPalette(
                         bg, bg, border, border, txt, txt, 0xFF71717A,
                         bg, bg, forceOpaque(bg), 0x00FFFFFF, 0x00000000,
                         bg, border, 0x908892A4, 0x400A0A0A, true
@@ -202,15 +247,13 @@ public final class OpticumeButtonStyle {
                 int bg = systemStyle ? 0xEBE5E7EB : 0xCCE6EBF4;
                 int border = systemStyle ? 0xFFD4D4D8 : 0x450F172A;
                 int txt = systemStyle ? 0xFF52525B : 0xFF475569;
-                return new ButtonPalette(
+                computed = new ButtonPalette(
                         bg, bg, border, border, txt, txt, 0xFF64748B,
                         bg, bg, forceOpaque(bg), 0x00FFFFFF, 0x00000000,
                         bg, border, 0xFFA1A1AA, 0x8071717A, false
                 );
             }
-        }
-
-        if (systemStyle) {
+        } else if (systemStyle) {
             if (dark) {
                 int bgIdle = 0xEB171717;
                 int bgHover = 0xF5262626;
@@ -219,7 +262,7 @@ public final class OpticumeButtonStyle {
                 int fillL = 0xFFFAFAFA;
                 int fillR = 0xFFE5E5E5;
                 int fillMid = lerpOpaque(fillL, fillR, 0.5f);
-                return new ButtonPalette(
+                computed = new ButtonPalette(
                         bgIdle, bgHover, borderIdle, borderHover,
                         0xFFFAFAFA, bestContrastText(fillMid), 0xFFA1A1AA,
                         fillL, fillR, fillMid, 0x18FFFFFF, 0x22FFFFFF,
@@ -233,17 +276,14 @@ public final class OpticumeButtonStyle {
                 int fillL = 0xFF171717;
                 int fillR = 0xFF262626;
                 int fillMid = lerpOpaque(fillL, fillR, 0.5f);
-                return new ButtonPalette(
+                computed = new ButtonPalette(
                         bgIdle, bgHover, borderIdle, borderHover,
                         0xFF0A0A0A, bestContrastText(fillMid), 0xFF52525B,
                         fillL, fillR, fillMid, 0x60FFFFFF, 0x200F172A,
                         0xEBE5E7EB, 0xFFD4D4D8, 0xFFFFFFFF, 0xFF71717A, false
                 );
             }
-        }
-
-        // Opticume style (Dark vs Light)
-        if (dark) {
+        } else if (dark) {
             boolean cardIsDark = relativeLuminance(themeCard) < 0.25f;
             int baseCard = cardIsDark ? lerpOpaque(0xFF0A0E18, forceOpaque(themeCard), 0.35f) : 0xFF0B101C;
             int bgIdle = ColorUtils.withAlpha(baseCard, 178);
@@ -251,16 +291,16 @@ public final class OpticumeButtonStyle {
             int borderIdle = 0x30FFFFFF;
             int borderHover = ColorUtils.withAlpha(lerpOpaque(0xFFFFFFFF, p1, 0.62f), 175);
 
-            int[] safeFill = ensureFillContrastPair(p1, p2, true);
-            int fillL = ColorUtils.withAlpha(safeFill[0], 235);
-            int fillR = ColorUtils.withAlpha(safeFill[1], 235);
-            int fillMid = lerpOpaque(safeFill[0], safeFill[1], 0.5f);
+            ensureFillContrastPair(p1, p2, true, scratch.contrastPair);
+            int fillL = ColorUtils.withAlpha(scratch.contrastPair[0], 235);
+            int fillR = ColorUtils.withAlpha(scratch.contrastPair[1], 235);
+            int fillMid = lerpOpaque(scratch.contrastPair[0], scratch.contrastPair[1], 0.5f);
             int textIdle = (tone == Theme.ThemeTone.DARK && SystemTheme.wcagContrast(forceOpaque(themeText), baseCard) >= 4.5f)
                     ? forceOpaque(themeText)
                     : 0xFFF8FAFC;
             int textHover = bestContrastText(fillMid);
             int trackBg = ColorUtils.withAlpha(baseCard, 185);
-            return new ButtonPalette(
+            computed = new ButtonPalette(
                     bgIdle, bgHover, borderIdle, borderHover,
                     textIdle, textHover, 0xFFCBD5E1,
                     fillL, fillR, fillMid, 0x26FFFFFF, ColorUtils.withAlpha(p1, 56),
@@ -276,22 +316,24 @@ public final class OpticumeButtonStyle {
             int borderIdle = 0x480F172A;
             int borderHover = ColorUtils.withAlpha(contrastAccent, 185);
 
-            int[] safeFill = ensureFillContrastPair(p1, p2, false);
-            int fillL = ColorUtils.withAlpha(safeFill[0], 236);
-            int fillR = ColorUtils.withAlpha(safeFill[1], 236);
-            int fillMid = lerpOpaque(safeFill[0], safeFill[1], 0.5f);
+            ensureFillContrastPair(p1, p2, false, scratch.contrastPair);
+            int fillL = ColorUtils.withAlpha(scratch.contrastPair[0], 236);
+            int fillR = ColorUtils.withAlpha(scratch.contrastPair[1], 236);
+            int fillMid = lerpOpaque(scratch.contrastPair[0], scratch.contrastPair[1], 0.5f);
             int textIdle = (tone == Theme.ThemeTone.LIGHT && SystemTheme.wcagContrast(forceOpaque(themeText), baseCard) >= 4.5f)
                     ? forceOpaque(themeText)
                     : 0xFF0F172A;
             int textHover = bestContrastText(fillMid);
             int trackBg = ColorUtils.withAlpha(lerpOpaque(0xFFE7ECF5, baseCard, 0.45f), 228);
-            return new ButtonPalette(
+            computed = new ButtonPalette(
                     bgIdle, bgHover, borderIdle, borderHover,
                     textIdle, textHover, 0xFF475569,
                     fillL, fillR, fillMid, 0x80FFFFFF, ColorUtils.withAlpha(contrastAccent, 36),
                     trackBg, 0x550F172A, 0xFFFFFFFF, 0xFF64748B, false
             );
         }
+        slot.store(resolvedStyle, dark, p1, p2, themeCard, themeText, tone, computed);
+        return computed;
     }
 
     /**
@@ -310,7 +352,7 @@ public final class OpticumeButtonStyle {
         ClickGuiStyle style = SystemTheme.style();
         boolean dark = resolveEffectiveDarkMode();
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int[] pair = new int[2];
+        int[] pair = SCRATCH.get().gradPair;
         if (overrideAccent != 0) {
             pair[0] = overrideAccent;
             pair[1] = ColorUtils.interpolateColor(overrideAccent, theme != null ? theme.getSecondaryColor() : overrideAccent, 0.35f);
@@ -502,7 +544,7 @@ public final class OpticumeButtonStyle {
 
         int color = resolveVanillaButtonTextColor(key, active, hoveredOrFocused, alpha);
         if (((color >>> 24) & 0xFF) <= 2) return;
-        boolean shadow = shouldDrawTextShadow();
+        boolean shadow = shouldDrawTextShadow() && relativeLuminance(color) >= 0.35f;
 
         int minX = x + margin;
         int maxX = x + width - margin;
@@ -587,7 +629,7 @@ public final class OpticumeButtonStyle {
                 : Math.min(8.0f, Math.min(width, height) * 0.36f);
 
         ButtonPalette pal = getCurrentButtonPalette(active, 0);
-        int[] pair = new int[2];
+        int[] pair = SCRATCH.get().gradPair;
         ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.VANILLA_UI, 0, 30, pair);
         int accent1 = systemStyle ? (dark ? 0xFFFAFAFA : 0xFF171717) : pair[0];
         int accent2 = systemStyle ? (dark ? 0xFFD4D4D8 : 0xFF52525B) : pair[1];
@@ -935,7 +977,7 @@ public final class OpticumeButtonStyle {
                 ColorUtils.withAlpha(thumbCol, Math.round((dark ? 85.0f : 72.0f) * alpha)));
     }
 
-    private static int[] ensureFillContrastPair(int p1, int p2, boolean dark) {
+    private static void ensureFillContrastPair(int p1, int p2, boolean dark, int[] out2) {
         int c1 = p1;
         int c2 = p2;
         for (int i = 0; i < 6; i++) {
@@ -953,7 +995,8 @@ public final class OpticumeButtonStyle {
                 c2 = lerpOpaque(c2, 0xFFFFFFFF, 0.24f);
             }
         }
-        return new int[]{c1, c2};
+        out2[0] = c1;
+        out2[1] = c2;
     }
 
     private static int bestContrastText(int bgOpaque) {

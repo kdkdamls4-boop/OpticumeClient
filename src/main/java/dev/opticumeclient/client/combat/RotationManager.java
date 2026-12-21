@@ -1,6 +1,7 @@
 package dev.opticumeclient.client.combat;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -48,7 +49,9 @@ public final class RotationManager {
     ) {
     }
 
-    private final Minecraft mc = Minecraft.getInstance();
+    private static Minecraft mc() {
+        return Minecraft.getInstance();
+    }
 
     private boolean active = false;
     private boolean returning = false;
@@ -118,25 +121,32 @@ public final class RotationManager {
     }
 
     private boolean hasPlayerContext() {
-        return headlessMode || (mc != null && mc.player != null);
+        if (headlessMode) return true;
+        Minecraft mc = mc();
+        return mc != null && mc.player != null;
     }
 
     private boolean hasWorldContext() {
-        return headlessMode || (mc != null && mc.player != null && mc.level != null);
+        if (headlessMode) return true;
+        Minecraft mc = mc();
+        return mc != null && mc.player != null && mc.level != null;
     }
 
     private float getClientYaw() {
         if (headlessMode) return headlessClientYaw;
+        Minecraft mc = mc();
         return (mc != null && mc.player != null) ? mc.player.getYRot() : 0.0f;
     }
 
     private float getClientPitch() {
         if (headlessMode) return headlessClientPitch;
+        Minecraft mc = mc();
         return (mc != null && mc.player != null) ? mc.player.getXRot() : 0.0f;
     }
 
     private double getSensitivityValue() {
         if (headlessMode) return headlessSensitivity;
+        Minecraft mc = mc();
         return (mc != null && mc.options != null) ? mc.options.sensitivity().get() : 0.5;
     }
 
@@ -145,7 +155,7 @@ public final class RotationManager {
             double f = headlessSensitivity * 0.6 + 0.2;
             return f * f * f * 8.0 * 0.15;
         }
-        return getMouseGcd(mc);
+        return getMouseGcd(mc());
     }
 
     public boolean isActive() {
@@ -233,6 +243,7 @@ public final class RotationManager {
         if (headlessMode) {
             return calculateViewVector(headlessClientPitch, headlessClientYaw);
         }
+        Minecraft mc = mc();
         return (mc != null && mc.player != null) ? mc.player.getViewVector(1.0f) : Vec3.ZERO;
     }
 
@@ -275,7 +286,7 @@ public final class RotationManager {
      * @return true if this request won priority and was applied.
      */
     public boolean requestImmediate(String owner, float yaw, float pitch, int priority, MoveFixMode moveFix, boolean gcdFix) {
-        if (!hasPlayerContext()) return false;
+        if (!hasPlayerContext() || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return false;
         if (priority < appliedPriorityThisTick) {
             return false;
         }
@@ -296,7 +307,7 @@ public final class RotationManager {
             prevServerYaw = serverYaw;
             prevServerPitch = serverPitch;
         }
-        activeMoveFix = moveFix;
+        activeMoveFix = moveFix != null ? moveFix : MoveFixMode.FREE;
         activeGcdFix = gcdFix;
         activeReturnSpeed = 65.0f;
         holdRemaining = 2;
@@ -314,25 +325,27 @@ public final class RotationManager {
      */
     public boolean runWithSilentAngles(String owner, float yaw, float pitch, int priority, MoveFixMode moveFix,
                                         boolean gcdFix, Runnable action) {
-        if (mc == null || mc.player == null || action == null) return false;
+        Minecraft mc = mc();
+        LocalPlayer player = mc != null ? mc.player : null;
+        if (player == null || action == null) return false;
         boolean applied = requestImmediate(owner, yaw, pitch, priority, moveFix, gcdFix);
         if (!applied) {
             return false;
         }
-        if (mc.player.connection != null) {
-            mc.player.connection.send(new ServerboundMovePlayerPacket.Rot(
-                    serverYaw, serverPitch, mc.player.onGround(), mc.player.horizontalCollision
+        if (player.connection != null) {
+            player.connection.send(new ServerboundMovePlayerPacket.Rot(
+                    serverYaw, serverPitch, player.onGround(), player.horizontalCollision
             ));
         }
-        float oldYaw = mc.player.getYRot();
-        float oldPitch = mc.player.getXRot();
-        mc.player.setYRot(serverYaw);
-        mc.player.setXRot(serverPitch);
+        float oldYaw = player.getYRot();
+        float oldPitch = player.getXRot();
+        player.setYRot(serverYaw);
+        player.setXRot(serverPitch);
         try {
             action.run();
         } finally {
-            mc.player.setYRot(oldYaw);
-            mc.player.setXRot(oldPitch);
+            player.setYRot(oldYaw);
+            player.setXRot(oldPitch);
         }
         return true;
     }
@@ -474,6 +487,9 @@ public final class RotationManager {
     }
 
     private void applyRequest(RotationRequest req) {
+        if (req == null || !Float.isFinite(req.yaw()) || !Float.isFinite(req.pitch())) {
+            return;
+        }
         if (!active) {
             serverYaw = getClientYaw();
             serverPitch = getClientPitch();
@@ -485,22 +501,28 @@ public final class RotationManager {
         }
 
         returning = false;
-        activeMoveFix = req.moveFix();
+        activeMoveFix = req.moveFix() != null ? req.moveFix() : MoveFixMode.FREE;
         activeGcdFix = req.gcdFix();
-        activeReturnSpeed = Math.max(8.0f, req.returnSpeed());
+        float returnSpeed = Float.isFinite(req.returnSpeed()) ? req.returnSpeed() : 48.0f;
+        activeReturnSpeed = Math.max(8.0f, returnSpeed);
         holdRemaining = Math.max(0, req.holdTicks());
-        activeOwner = req.owner();
+        activeOwner = req.owner() != null ? req.owner() : "";
 
         stepTowards(req.yaw(), req.pitch(), req.maxTurnYaw(), req.maxTurnPitch(), req.gcdFix());
     }
 
     private void stepTowards(float targetYaw, float targetPitch, float maxYawStep, float maxPitchStep, boolean gcdFix) {
+        if (!Float.isFinite(targetYaw) || !Float.isFinite(targetPitch)) {
+            return;
+        }
+        float safeMaxYaw = (Float.isFinite(maxYawStep) && maxYawStep >= 0.0f) ? maxYawStep : 180.0f;
+        float safeMaxPitch = (Float.isFinite(maxPitchStep) && maxPitchStep >= 0.0f) ? maxPitchStep : 180.0f;
         float clampedTargetPitch = Mth.clamp(targetPitch, -90.0f, 90.0f);
         float deltaYaw = Mth.wrapDegrees(targetYaw - serverYaw);
         float deltaPitch = clampedTargetPitch - serverPitch;
 
-        float stepYaw = Mth.clamp(deltaYaw, -maxYawStep, maxYawStep);
-        float stepPitch = Mth.clamp(deltaPitch, -maxPitchStep, maxPitchStep);
+        float stepYaw = Mth.clamp(deltaYaw, -safeMaxYaw, safeMaxYaw);
+        float stepPitch = Mth.clamp(deltaPitch, -safeMaxPitch, safeMaxPitch);
         float rawStepYaw = stepYaw;
         float rawStepPitch = stepPitch;
 
@@ -648,14 +670,16 @@ public final class RotationManager {
      * Called at HEAD of LocalPlayer.sendPosition() to spoof outgoing rotation packets silently.
      */
     public void onBeforeSendPosition() {
-        if (!isActive() || mc == null || mc.player == null) {
+        Minecraft mc = mc();
+        LocalPlayer player = mc != null ? mc.player : null;
+        if (!isActive() || player == null) {
             swappedForPacket = false;
             return;
         }
-        savedClientYaw = mc.player.getYRot();
-        savedClientPitch = mc.player.getXRot();
-        mc.player.setYRot(serverYaw);
-        mc.player.setXRot(serverPitch);
+        savedClientYaw = player.getYRot();
+        savedClientPitch = player.getXRot();
+        player.setYRot(serverYaw);
+        player.setXRot(serverPitch);
         swappedForPacket = true;
     }
 
@@ -663,10 +687,14 @@ public final class RotationManager {
      * Called at RETURN/TAIL of LocalPlayer.sendPosition() to restore the player's camera rotation.
      */
     public void onAfterSendPosition() {
-        if (swappedForPacket && mc != null && mc.player != null) {
+        if (!swappedForPacket) {
+            return;
+        }
+        swappedForPacket = false;
+        Minecraft mc = mc();
+        if (mc != null && mc.player != null) {
             mc.player.setYRot(savedClientYaw);
             mc.player.setXRot(savedClientPitch);
-            swappedForPacket = false;
         }
     }
 }

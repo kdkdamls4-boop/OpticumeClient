@@ -93,7 +93,7 @@ public abstract class ClientPlayerEntityMixin {
         RotationManager.getInstance().onBeforeSendPosition();
     }
 
-    @Inject(method = "sendPosition", at = @At("TAIL"))
+    @Inject(method = "sendPosition", at = @At("RETURN"))
     private void opticume$afterSendPosition(CallbackInfo ci) {
         if (BotContext.isBackgroundContextActive()) return;
         RotationManager.getInstance().onAfterSendPosition();

@@ -29,6 +29,11 @@ public class ShulkerPreviewModule extends Module {
     private int lastPreviewHash = 0;
     private float previewAnim = 0.0f;
     private long lastPreviewNs = 0L;
+    private final NonNullList<ItemStack> previewSlots = NonNullList.withSize(27, ItemStack.EMPTY);
+    private ItemContainerContents lastContainerRef = null;
+    private boolean lastContainerHasAny = false;
+    private BundleContents lastBundleRef = null;
+    private int lastBundleCount = 0;
 
     public ShulkerPreviewModule() {
         super("ShulkerPreview", "Предпросмотр содержимого шалкеров, сундуков и мешков при наведении", Category.VISUALS);
@@ -46,6 +51,17 @@ public class ShulkerPreviewModule extends Module {
         lastPreviewHash = 0;
         previewAnim = 0.0f;
         lastPreviewNs = 0L;
+        lastContainerRef = null;
+        lastContainerHasAny = false;
+        lastBundleRef = null;
+        lastBundleCount = 0;
+        clearPreviewSlots();
+    }
+
+    private void clearPreviewSlots() {
+        for (int i = 0; i < previewSlots.size(); i++) {
+            previewSlots.set(i, ItemStack.EMPTY);
+        }
     }
 
     public void renderHoveredTooltip(GuiGraphicsExtractor graphics, ItemStack stack, int mouseX, int mouseY) {
@@ -55,35 +71,48 @@ public class ShulkerPreviewModule extends Module {
 
         ItemContainerContents container = stack.get(DataComponents.CONTAINER);
         if (container != null) {
-            NonNullList<ItemStack> slots = NonNullList.withSize(27, ItemStack.EMPTY);
-            container.copyInto(slots);
-            boolean hasAny = false;
-            for (ItemStack s : slots) {
-                if (!s.isEmpty()) {
-                    hasAny = true;
-                    break;
+            if (container != lastContainerRef) {
+                clearPreviewSlots();
+                container.copyInto(previewSlots);
+                boolean hasAny = false;
+                for (int i = 0; i < previewSlots.size(); i++) {
+                    if (!previewSlots.get(i).isEmpty()) {
+                        hasAny = true;
+                        break;
+                    }
                 }
+                lastContainerRef = container;
+                lastContainerHasAny = hasAny;
+                lastBundleRef = null;
+                lastBundleCount = 0;
             }
-            if (!hasAny && compactEmpty.isEnabled()) {
+            if (!lastContainerHasAny && compactEmpty.isEnabled()) {
                 return;
             }
-            drawGridOverlay(graphics, stack.getHoverName().getString(), slots, 9, 3, mouseX, mouseY);
+            drawGridOverlay(graphics, stack.getHoverName().getString(), previewSlots, 27, 9, 3, mouseX, mouseY);
             return;
         }
 
         if (showBundles.isEnabled()) {
             BundleContents bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
             if (bundle != null && !bundle.isEmpty()) {
-                List<ItemStack> copies = bundle.itemCopies().toList();
-                int count = Math.min(27, copies.size());
+                if (bundle != lastBundleRef) {
+                    clearPreviewSlots();
+                    int count = 0;
+                    java.util.Iterator<ItemStack> it = bundle.itemCopies().iterator();
+                    while (it.hasNext() && count < 27) {
+                        previewSlots.set(count++, it.next());
+                    }
+                    lastBundleRef = bundle;
+                    lastBundleCount = count;
+                    lastContainerRef = null;
+                    lastContainerHasAny = false;
+                }
+                int count = lastBundleCount;
                 if (count == 0) return;
                 int cols = Math.min(9, Math.max(4, count));
                 int rows = (int) Math.ceil(count / (double) cols);
-                NonNullList<ItemStack> slots = NonNullList.withSize(cols * rows, ItemStack.EMPTY);
-                for (int i = 0; i < count; i++) {
-                    slots.set(i, copies.get(i));
-                }
-                drawGridOverlay(graphics, stack.getHoverName().getString(), slots, cols, rows, mouseX, mouseY);
+                drawGridOverlay(graphics, stack.getHoverName().getString(), previewSlots, cols * rows, cols, rows, mouseX, mouseY);
             }
         }
     }
@@ -91,6 +120,7 @@ public class ShulkerPreviewModule extends Module {
     private void drawGridOverlay(GuiGraphicsExtractor graphics,
                                  String title,
                                  List<ItemStack> slots,
+                                 int slotCount,
                                  int cols,
                                  int rows,
                                  int mouseX,
@@ -110,7 +140,8 @@ public class ShulkerPreviewModule extends Module {
 
         long nowNs = System.nanoTime();
         int slotHash = 0;
-        for (int i = 0; i < slots.size(); i++) {
+        int limit = Math.min(slotCount, slots.size());
+        for (int i = 0; i < limit; i++) {
             ItemStack s = slots.get(i);
             if (!s.isEmpty()) {
                 slotHash = slotHash * 31 + (i * 37 + s.getItem().hashCode() * 17 + s.getCount());
@@ -165,7 +196,7 @@ public class ShulkerPreviewModule extends Module {
                             ? ColorUtils.rgba(24, 28, 40, Math.round(85.0f * Math.max(0.2f, ease)))
                             : SystemTheme.fade(SystemTheme.elevated(), 0.85f * Math.max(0.2f, ease));
                     Render2DHelper.drawRoundedRectFloat(graphics, sx + 1.0f, sy + 1.0f, slotSize - 2.0f, slotSize - 2.0f, 2.5f, slotCol);
-                    if (idx < slots.size()) {
+                    if (idx < limit) {
                         ItemStack item = slots.get(idx);
                         if (!item.isEmpty()) {
                             graphics.item(item, sx + 1, sy + 1);

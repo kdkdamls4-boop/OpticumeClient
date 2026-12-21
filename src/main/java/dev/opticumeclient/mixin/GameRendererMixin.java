@@ -70,6 +70,14 @@ public abstract class GameRendererMixin {
     @Unique
     private final Matrix4f opticume$worldProjection = new Matrix4f();
     @Unique
+    private final PoseStack opticume$worldPoseStack = new PoseStack();
+    @Unique
+    private final Quaternionf opticume$worldCameraRot = new Quaternionf();
+    @Unique
+    private final Matrix4f opticume$worldViewMatrix = new Matrix4f();
+    @Unique
+    private final Matrix4f opticume$worldProjMatrix = new Matrix4f();
+    @Unique
     private float opticume$savedBob = Float.NaN;
     @Unique
     private CameraRenderState opticume$savedBobState = null;
@@ -106,16 +114,66 @@ public abstract class GameRendererMixin {
             return;
         }
 
-        CameraRenderState cameraState = this.gameRenderState.levelRenderState.cameraRenderState;
-        PoseStack poseStack = new PoseStack();
-        if (cameraState != null && cameraState.orientation != null) {
-            poseStack.rotate(new Quaternionf(cameraState.orientation).conjugate());
-        } else if (this.mainCamera != null) {
-            poseStack.rotate(new Quaternionf(this.mainCamera.rotation()).conjugate());
+        TargetEspModule targetEsp = TargetEspModule.getInstance();
+        boolean targetEspEnabled = targetEsp != null && targetEsp.isEnabled();
+        boolean targetEspFadeOut = !targetEspEnabled && TargetEspRenderer.hasActiveTarget();
+        PredictionsModule predictions = PredictionsModule.getInstance();
+        boolean predictionsEnabled = predictions != null && predictions.isEnabled();
+        BlockOverlayModule blockOverlay = BlockOverlayModule.getInstance();
+        boolean blockOverlayEnabled = blockOverlay != null && blockOverlay.isEnabled();
+        ParticlesModule particles = ParticlesModule.getInstance();
+        boolean particlesEnabled = particles != null && particles.isEnabled();
+        ChinaHatModule chinaHat = ChinaHatModule.getInstance();
+        boolean chinaHatEnabled = chinaHat != null && chinaHat.isEnabled();
+        JumpCirclesModule jumpCircles = JumpCirclesModule.getInstance();
+        boolean jumpCirclesEnabled = jumpCircles != null && jumpCircles.isEnabled();
+        PopChamsModule popChams = PopChamsModule.getInstance();
+        boolean popChamsEnabled = popChams != null && popChams.isEnabled();
+        TrailsModule trails = TrailsModule.getInstance();
+        boolean trailsEnabled = trails != null && trails.isEnabled();
+        KillEffectModule killEffect = KillEffectModule.getInstance();
+        boolean killEffectEnabled = killEffect != null && killEffect.isEnabled();
+        ObjectInfoModule objInfo = ObjectInfoModule.getInstance();
+        boolean objInfoEnabled = objInfo != null && objInfo.isEnabled();
+        BlockESPModule blockEsp = BlockESPModule.getInstance();
+        boolean blockEspEnabled = blockEsp != null && blockEsp.isEnabled();
+        TntTimerModule tntTimer = TntTimerModule.getInstance();
+        boolean tntTimerEnabled = tntTimer != null && tntTimer.isEnabled();
+        PotsTimerModule potsTimer = PotsTimerModule.getInstance();
+        boolean potsTimerEnabled = potsTimer != null && potsTimer.isEnabled();
+        FireworkESPModule fireworkEsp = FireworkESPModule.getInstance();
+        boolean fireworkEspEnabled = fireworkEsp != null && fireworkEsp.isEnabled();
+        FakeLagModule fakeLag = FakeLagModule.getInstance();
+        boolean fakeLagEnabled = fakeLag != null && fakeLag.isEnabled();
+        BlinkModule blink = BlinkModule.getInstance();
+        boolean blinkEnabled = blink != null && blink.isEnabled();
+        TargetStrafeModule targetStrafe = TargetStrafeModule.getInstance();
+        boolean targetStrafeEnabled = targetStrafe != null && targetStrafe.isEnabled();
+        ScaffoldModule scaffold = ScaffoldModule.getInstance();
+        boolean scaffoldEnabled = scaffold != null && scaffold.isEnabled();
+
+        if (!targetEspEnabled && !targetEspFadeOut && !predictionsEnabled && !blockOverlayEnabled
+                && !particlesEnabled && !chinaHatEnabled && !jumpCirclesEnabled && !popChamsEnabled
+                && !trailsEnabled && !killEffectEnabled && !objInfoEnabled && !blockEspEnabled
+                && !tntTimerEnabled && !potsTimerEnabled && !fireworkEspEnabled && !fakeLagEnabled
+                && !blinkEnabled && !targetStrafeEnabled && !scaffoldEnabled) {
+            return;
         }
 
-        Matrix4f viewMatrix = new Matrix4f(poseStack.last().pose());
-        Matrix4f projMatrix = new Matrix4f(this.opticume$worldProjection);
+        CameraRenderState cameraState = this.gameRenderState.levelRenderState.cameraRenderState;
+        PoseStack poseStack = this.opticume$worldPoseStack;
+        while (!poseStack.isEmpty()) {
+            poseStack.popPose();
+        }
+        poseStack.setIdentity();
+        if (cameraState != null && cameraState.orientation != null) {
+            poseStack.rotate(this.opticume$worldCameraRot.set(cameraState.orientation).conjugate());
+        } else if (this.mainCamera != null) {
+            poseStack.rotate(this.opticume$worldCameraRot.set(this.mainCamera.rotation()).conjugate());
+        }
+
+        Matrix4f viewMatrix = this.opticume$worldViewMatrix.set(poseStack.last().pose());
+        Matrix4f projMatrix = this.opticume$worldProjMatrix.set(this.opticume$worldProjection);
         WorldProjection.set(viewMatrix, projMatrix);
 
         DeltaTracker tracker = this.minecraft.getDeltaTracker();
@@ -130,95 +188,77 @@ public abstract class GameRendererMixin {
         );
 
         TargetEspRenderer.beginWorldFrame();
-        TargetEspModule targetEsp = TargetEspModule.getInstance();
-        if (targetEsp != null && targetEsp.isEnabled()) {
+        if (targetEspEnabled) {
             targetEsp.renderWorld(frame);
-        } else {
+        } else if (targetEspFadeOut) {
             TargetEspRenderer.renderFadeOut(frame);
         }
 
-        PredictionsModule predictions = PredictionsModule.getInstance();
-        if (predictions != null && predictions.isEnabled()) {
+        if (predictionsEnabled) {
             predictions.renderWorld(frame);
         }
 
-        BlockOverlayModule blockOverlay = BlockOverlayModule.getInstance();
-        if (blockOverlay != null && blockOverlay.isEnabled()) {
+        if (blockOverlayEnabled) {
             blockOverlay.renderWorld(frame);
         }
 
-        ParticlesModule particles = ParticlesModule.getInstance();
-        if (particles != null && particles.isEnabled()) {
+        if (particlesEnabled) {
             particles.renderWorld(frame);
         }
 
-        ChinaHatModule chinaHat = ChinaHatModule.getInstance();
-        if (chinaHat != null && chinaHat.isEnabled()) {
+        if (chinaHatEnabled) {
             chinaHat.renderWorld(frame);
         }
 
-        JumpCirclesModule jumpCircles = JumpCirclesModule.getInstance();
-        if (jumpCircles != null && jumpCircles.isEnabled()) {
+        if (jumpCirclesEnabled) {
             jumpCircles.renderWorld(frame);
         }
 
-        PopChamsModule popChams = PopChamsModule.getInstance();
-        if (popChams != null && popChams.isEnabled()) {
+        if (popChamsEnabled) {
             popChams.renderWorld(frame);
         }
 
-        TrailsModule trails = TrailsModule.getInstance();
-        if (trails != null && trails.isEnabled()) {
+        if (trailsEnabled) {
             trails.renderWorld(frame);
         }
 
-        KillEffectModule killEffect = KillEffectModule.getInstance();
-        if (killEffect != null && killEffect.isEnabled()) {
+        if (killEffectEnabled) {
             killEffect.renderWorld(frame);
         }
 
-        ObjectInfoModule objInfo = ObjectInfoModule.getInstance();
-        if (objInfo != null && objInfo.isEnabled()) {
+        if (objInfoEnabled) {
             objInfo.renderWorld(frame);
         }
 
-        BlockESPModule blockEsp = BlockESPModule.getInstance();
-        if (blockEsp != null && blockEsp.isEnabled()) {
+        if (blockEspEnabled) {
             blockEsp.renderWorld(frame);
         }
 
-        TntTimerModule tntTimer = TntTimerModule.getInstance();
-        if (tntTimer != null && tntTimer.isEnabled()) {
+        if (tntTimerEnabled) {
             tntTimer.renderWorld(frame);
         }
 
-        PotsTimerModule potsTimer = PotsTimerModule.getInstance();
-        if (potsTimer != null && potsTimer.isEnabled()) {
+        if (potsTimerEnabled) {
             potsTimer.renderWorld(frame);
         }
 
-        FireworkESPModule fireworkEsp = FireworkESPModule.getInstance();
-        if (fireworkEsp != null && fireworkEsp.isEnabled()) {
+        if (fireworkEspEnabled) {
             fireworkEsp.renderWorld(frame);
         }
 
-        FakeLagModule fakeLag = FakeLagModule.getInstance();
-        if (fakeLag != null && fakeLag.isEnabled()) {
+        if (fakeLagEnabled) {
             fakeLag.renderWorld(frame);
         }
 
-        BlinkModule blink = BlinkModule.getInstance();
-        if (blink != null && blink.isEnabled()) {
+        if (blinkEnabled) {
             blink.renderWorld(frame);
         }
 
-        TargetStrafeModule targetStrafe = TargetStrafeModule.getInstance();
-        if (targetStrafe != null && targetStrafe.isEnabled()) {
+        if (targetStrafeEnabled) {
             targetStrafe.renderWorld(frame);
         }
 
-        ScaffoldModule scaffold = ScaffoldModule.getInstance();
-        if (scaffold != null && scaffold.isEnabled()) {
+        if (scaffoldEnabled) {
             scaffold.renderWorld(frame);
         }
     }

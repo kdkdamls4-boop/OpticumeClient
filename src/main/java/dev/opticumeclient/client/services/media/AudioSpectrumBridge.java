@@ -91,6 +91,8 @@ public final class AudioSpectrumBridge {
                     int GetPeakValue(out float pfPeak);
                 }
 
+                private static readonly Guid KSDATAFORMAT_SUBTYPE_IEEE_FLOAT = new Guid("00000003-0000-0010-8000-00aa00389b71");
+                private static readonly Guid KSDATAFORMAT_SUBTYPE_PCM = new Guid("00000001-0000-0010-8000-00aa00389b71");
                 private static IAudioClient _audioClient;
                 private static IAudioCaptureClient _captureClient;
                 private static IAudioMeterInformation _meterInfo;
@@ -98,6 +100,8 @@ public final class AudioSpectrumBridge {
                 private static int _sampleRate = 48000;
                 private static int _bitsPerSample = 32;
                 private static int _formatTag = 3;
+                private static bool _isFloat32 = true;
+                private static bool _isPcm16 = false;
                 private static bool _loopbackOk = false;
                 private static bool _meterOk = false;
                 private static readonly float[] _ring = new float[RING_SIZE];
@@ -105,11 +109,18 @@ public final class AudioSpectrumBridge {
                 private static readonly float[] _smooth = new float[4];
                 private static readonly float[] _agc = { 0.08f, 0.07f, 0.06f, 0.04f };
 
+                private static void SafeRelease(object comObj) {
+                    if (comObj != null) {
+                        try { Marshal.ReleaseComObject(comObj); } catch {}
+                    }
+                }
+
                 public static bool Init() {
                     Dispose();
+                    IMMDeviceEnumerator enumerator = null;
+                    IMMDevice device = null;
                     try {
-                        var enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumerator());
-                        IMMDevice device;
+                        enumerator = (IMMDeviceEnumerator)(new MMDeviceEnumerator());
                         if (enumerator.GetDefaultAudioEndpoint(eRender, eConsole, out device) != 0 || device == null) {
                             return false;
                         }
@@ -127,14 +138,33 @@ public final class AudioSpectrumBridge {
                             object clientObj;
                             if (device.Activate(ref iidClient, CLSCTX_ALL, IntPtr.Zero, out clientObj) == 0 && clientObj != null) {
                                 _audioClient = (IAudioClient)clientObj;
-                                IntPtr pFmt;
+                                IntPtr pFmt = IntPtr.Zero;
                                 if (_audioClient.GetMixFormat(out pFmt) == 0 && pFmt != IntPtr.Zero) {
-                                    _formatTag = Marshal.ReadInt16(pFmt, 0) & 0xFFFF;
-                                    _channels = Math.Max(1, (int)Marshal.ReadInt16(pFmt, 2));
-                                    _sampleRate = Math.Max(8000, Marshal.ReadInt32(pFmt, 4));
-                                    _bitsPerSample = (int)Marshal.ReadInt16(pFmt, 14);
-                                    int hr = _audioClient.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 500000L, 0L, pFmt, IntPtr.Zero);
-                                    Marshal.FreeCoTaskMem(pFmt);
+                                    int hr;
+                                    try {
+                                        _formatTag = Marshal.ReadInt16(pFmt, 0) & 0xFFFF;
+                                        _channels = Math.Max(1, (int)Marshal.ReadInt16(pFmt, 2));
+                                        _sampleRate = Math.Max(8000, Marshal.ReadInt32(pFmt, 4));
+                                        _bitsPerSample = (int)Marshal.ReadInt16(pFmt, 14);
+                                        _isFloat32 = (_formatTag == 3 && _bitsPerSample == 32);
+                                        _isPcm16 = (_formatTag == 1 && _bitsPerSample == 16);
+                                        if (_formatTag == 0xFFFE) {
+                                            int cbSize = Marshal.ReadInt16(pFmt, 16) & 0xFFFF;
+                                            if (cbSize >= 22) {
+                                                byte[] guidBytes = new byte[16];
+                                                Marshal.Copy(IntPtr.Add(pFmt, 24), guidBytes, 0, 16);
+                                                Guid subFormat = new Guid(guidBytes);
+                                                if (subFormat == KSDATAFORMAT_SUBTYPE_IEEE_FLOAT && _bitsPerSample == 32) {
+                                                    _isFloat32 = true;
+                                                } else if (subFormat == KSDATAFORMAT_SUBTYPE_PCM && _bitsPerSample == 16) {
+                                                    _isPcm16 = true;
+                                                }
+                                            }
+                                        }
+                                        hr = _audioClient.Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK, 500000L, 0L, pFmt, IntPtr.Zero);
+                                    } finally {
+                                        Marshal.FreeCoTaskMem(pFmt);
+                                    }
                                     if (hr == 0) {
                                         Guid iidCap = new Guid("C8ADBD64-E71E-48a0-A4DE-185C395CD317");
                                         object capObj;
@@ -148,9 +178,18 @@ public final class AudioSpectrumBridge {
                                 }
                             }
                         } catch {}
+                        if (!_loopbackOk) {
+                            SafeRelease(_captureClient);
+                            _captureClient = null;
+                            SafeRelease(_audioClient);
+                            _audioClient = null;
+                        }
                         return _loopbackOk || _meterOk;
                     } catch {
                         return false;
+                    } finally {
+                        SafeRelease(device);
+                        SafeRelease(enumerator);
                     }
                 }
 
@@ -164,30 +203,33 @@ public final class AudioSpectrumBridge {
                                 uint frames, flags;
                                 ulong devPos, qpcPos;
                                 if (_captureClient.GetBuffer(out pData, out frames, out flags, out devPos, out qpcPos) != 0) break;
-                                bool silent = (flags & 2u) != 0u || pData == IntPtr.Zero;
-                                int frameBytes = _channels * Math.Max(1, _bitsPerSample / 8);
-                                for (uint f = 0; f < frames; f++) {
-                                    float mono = 0f;
-                                    if (!silent) {
-                                        int baseOff = (int)(f * frameBytes);
-                                        if ((_formatTag == 3 || _formatTag == 0xFFFE) && _bitsPerSample == 32) {
-                                            for (int ch = 0; ch < _channels; ch++) {
-                                                Marshal.Copy(IntPtr.Add(pData, baseOff + ch * 4), _f4, 0, 4);
-                                                mono += BitConverter.ToSingle(_f4, 0);
+                                try {
+                                    bool silent = (flags & 2u) != 0u || pData == IntPtr.Zero;
+                                    int frameBytes = _channels * Math.Max(1, _bitsPerSample / 8);
+                                    for (uint f = 0; f < frames; f++) {
+                                        float mono = 0f;
+                                        if (!silent) {
+                                            int baseOff = (int)(f * frameBytes);
+                                            if (_isFloat32) {
+                                                for (int ch = 0; ch < _channels; ch++) {
+                                                    Marshal.Copy(IntPtr.Add(pData, baseOff + ch * 4), _f4, 0, 4);
+                                                    mono += BitConverter.ToSingle(_f4, 0);
+                                                }
+                                                mono /= _channels;
+                                            } else if (_isPcm16) {
+                                                for (int ch = 0; ch < _channels; ch++) {
+                                                    mono += Marshal.ReadInt16(pData, baseOff + ch * 2) / 32768f;
+                                                }
+                                                mono /= _channels;
                                             }
-                                            mono /= _channels;
-                                        } else if (_formatTag == 1 && _bitsPerSample == 16) {
-                                            for (int ch = 0; ch < _channels; ch++) {
-                                                mono += Marshal.ReadInt16(pData, baseOff + ch * 2) / 32768f;
-                                            }
-                                            mono /= _channels;
                                         }
+                                        _ring[_ringIdx] = mono;
+                                        _ringIdx = (_ringIdx + 1) % RING_SIZE;
                                     }
-                                    _ring[_ringIdx] = mono;
-                                    _ringIdx = (_ringIdx + 1) % RING_SIZE;
+                                    gotLoopback = true;
+                                } finally {
+                                    _captureClient.ReleaseBuffer(frames);
                                 }
-                                _captureClient.ReleaseBuffer(frames);
-                                gotLoopback = true;
                             }
                             if (gotLoopback || _loopbackOk) {
                                 ComputeGoertzel();
@@ -252,6 +294,9 @@ public final class AudioSpectrumBridge {
                     _loopbackOk = false;
                     _meterOk = false;
                     try { if (_audioClient != null) _audioClient.Stop(); } catch {}
+                    SafeRelease(_captureClient);
+                    SafeRelease(_audioClient);
+                    SafeRelease(_meterInfo);
                     _captureClient = null;
                     _audioClient = null;
                     _meterInfo = null;
@@ -298,8 +343,10 @@ public final class AudioSpectrumBridge {
     private Thread watchdogThread;
     private volatile Process workerProcess;
     private BufferedWriter processStdin;
+    private volatile Path activeScriptPath;
     private volatile long lastConsumerUsageMs = 0L;
     private volatile long lastWorkerOutputMs = 0L;
+    private volatile long lastProcessStartMs = 0L;
     private final float[] bands = new float[4];
 
     private AudioSpectrumBridge() {
@@ -404,7 +451,8 @@ public final class AudioSpectrumBridge {
 
         int gen = generation.incrementAndGet();
         running.set(true);
-        lastWorkerOutputMs = System.currentTimeMillis();
+        lastWorkerOutputMs = 0L;
+        lastProcessStartMs = System.currentTimeMillis();
         workerThread = new Thread(() -> runWorkerLoop(gen), "opticume-audio-spectrum-" + gen);
         workerThread.setDaemon(true);
         workerThread.start();
@@ -424,29 +472,39 @@ public final class AudioSpectrumBridge {
             long now = System.currentTimeMillis();
             if (now - lastConsumerUsageMs > IDLE_STOP_MS) {
                 Process p;
+                BufferedWriter stdinToClose;
                 synchronized (this) {
                     if (generation.get() != gen) break;
-                    sendCommand("QUIT");
+                    sendCommandLocked("QUIT");
                     running.set(false);
                     generation.incrementAndGet();
                     p = workerProcess;
+                    stdinToClose = processStdin;
+                    workerProcess = null;
+                    processStdin = null;
                 }
+                closeQuietly(stdinToClose);
                 destroyProcess(p);
                 break;
             }
             Process p = workerProcess;
-            if (p != null && p.isAlive() && generation.get() == gen && now - lastWorkerOutputMs > STALE_RESTART_MS) {
-                lastWorkerOutputMs = now;
+            long lastActivity = Math.max(lastWorkerOutputMs, lastProcessStartMs);
+            if (p != null && p.isAlive() && generation.get() == gen && lastActivity > 0L && now - lastActivity > STALE_RESTART_MS) {
+                lastProcessStartMs = now;
                 destroyProcess(p);
             }
         }
     }
 
     private void runWorkerLoop(int gen) {
-        Path scriptPath = Path.of(System.getProperty("java.io.tmpdir", "."), "opticume_audio_spectrum.ps1");
+        Path scriptPath;
         try {
+            scriptPath = Files.createTempFile("opticume_audio_spectrum_", ".ps1");
+            scriptPath.toFile().deleteOnExit();
             Files.writeString(scriptPath, PS_SCRIPT, StandardCharsets.UTF_8);
-        } catch (Throwable ignored) {
+            activeScriptPath = scriptPath;
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AudioSpectrumBridge failed to prepare temp script: " + e.getMessage());
             synchronized (this) {
                 if (generation.get() == gen) running.set(false);
             }
@@ -456,93 +514,128 @@ public final class AudioSpectrumBridge {
         long backoffMs = 1_000L;
         float[] parsed = new float[4];
 
-        while (running.get() && generation.get() == gen) {
-            if (System.currentTimeMillis() - lastConsumerUsageMs > IDLE_STOP_MS) {
-                synchronized (this) {
-                    if (generation.get() == gen) {
-                        running.set(false);
-                        generation.incrementAndGet();
+        try {
+            while (running.get() && generation.get() == gen) {
+                if (System.currentTimeMillis() - lastConsumerUsageMs > IDLE_STOP_MS) {
+                    synchronized (this) {
+                        if (generation.get() == gen) {
+                            running.set(false);
+                            generation.incrementAndGet();
+                        }
                     }
-                }
-                break;
-            }
-            Process proc = null;
-            try {
-                ProcessBuilder pb = new ProcessBuilder(
-                        "powershell.exe",
-                        "-NoProfile",
-                        "-NonInteractive",
-                        "-WindowStyle", "Hidden",
-                        "-ExecutionPolicy", "Bypass",
-                        "-File", scriptPath.toAbsolutePath().toString()
-                );
-                pb.redirectErrorStream(true);
-                proc = pb.start();
-                boolean stillOwner;
-                synchronized (this) {
-                    stillOwner = running.get() && generation.get() == gen;
-                    if (stillOwner) {
-                        workerProcess = proc;
-                        processStdin = new BufferedWriter(new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8));
-                        lastWorkerOutputMs = System.currentTimeMillis();
-                    }
-                }
-                if (!stillOwner) {
-                    destroyProcess(proc);
                     break;
                 }
-
-                try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
-                    String line;
-                    while (running.get() && generation.get() == gen && (line = reader.readLine()) != null) {
-                        if (System.currentTimeMillis() - lastConsumerUsageMs > IDLE_STOP_MS) {
-                            synchronized (this) {
-                                if (generation.get() == gen) {
-                                    sendCommand("QUIT");
-                                    running.set(false);
-                                    generation.incrementAndGet();
-                                }
-                            }
-                            break;
-                        }
-                        if (parseBandsLine(line, parsed)) {
-                            lastWorkerOutputMs = System.currentTimeMillis();
-                            synchronized (bands) {
-                                System.arraycopy(parsed, 0, bands, 0, 4);
-                            }
-                            backoffMs = 1_000L;
-                        }
-                    }
-                }
-            } catch (Throwable ignored) {
-            } finally {
-                synchronized (this) {
-                    if (workerProcess == proc) {
-                        workerProcess = null;
-                        processStdin = null;
-                    }
-                }
-                destroyProcess(proc);
-            }
-
-            if (running.get() && generation.get() == gen) {
+                Process proc = null;
                 try {
-                    Thread.sleep(backoffMs);
-                } catch (InterruptedException ignored) {
-                    break;
+                    ProcessBuilder pb = new ProcessBuilder(
+                            "powershell.exe",
+                            "-NoProfile",
+                            "-NonInteractive",
+                            "-WindowStyle", "Hidden",
+                            "-ExecutionPolicy", "Bypass",
+                            "-File", scriptPath.toAbsolutePath().toString()
+                    );
+                    pb.redirectErrorStream(true);
+                    proc = pb.start();
+                    BufferedWriter prevStdin = null;
+                    boolean stillOwner;
+                    synchronized (this) {
+                        stillOwner = running.get() && generation.get() == gen;
+                        if (stillOwner) {
+                            prevStdin = processStdin;
+                            workerProcess = proc;
+                            processStdin = new BufferedWriter(new OutputStreamWriter(proc.getOutputStream(), StandardCharsets.UTF_8));
+                            lastProcessStartMs = System.currentTimeMillis();
+                        }
+                    }
+                    closeQuietly(prevStdin);
+                    if (!stillOwner) {
+                        destroyProcess(proc);
+                        break;
+                    }
+
+                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while (running.get() && generation.get() == gen && (line = reader.readLine()) != null) {
+                            if (System.currentTimeMillis() - lastConsumerUsageMs > IDLE_STOP_MS) {
+                                synchronized (this) {
+                                    if (generation.get() == gen) {
+                                        sendCommandLocked("QUIT");
+                                        running.set(false);
+                                        generation.incrementAndGet();
+                                    }
+                                }
+                                break;
+                            }
+                            if (parseBandsLine(line, parsed)) {
+                                lastWorkerOutputMs = System.currentTimeMillis();
+                                synchronized (bands) {
+                                    System.arraycopy(parsed, 0, bands, 0, 4);
+                                }
+                                backoffMs = 1_000L;
+                            }
+                        }
+                    }
+                } catch (Exception e) {
+                    if (running.get() && generation.get() == gen) {
+                        System.err.println("[OpticumeClient] AudioSpectrumBridge worker error: " + e.getMessage());
+                    }
+                } finally {
+                    BufferedWriter stdinToClose = null;
+                    synchronized (this) {
+                        if (workerProcess == proc) {
+                            workerProcess = null;
+                            stdinToClose = processStdin;
+                            processStdin = null;
+                        }
+                    }
+                    closeQuietly(stdinToClose);
+                    destroyProcess(proc);
                 }
-                backoffMs = Math.min(8_000L, backoffMs * 2L);
+
+                if (running.get() && generation.get() == gen) {
+                    try {
+                        Thread.sleep(backoffMs);
+                    } catch (InterruptedException ignored) {
+                        break;
+                    }
+                    backoffMs = Math.min(8_000L, backoffMs * 2L);
+                }
             }
+        } finally {
+            if (activeScriptPath == scriptPath) {
+                activeScriptPath = null;
+            }
+            deleteScriptQuietly(scriptPath);
         }
     }
 
-    private synchronized void sendCommand(String cmd) {
+    private void sendCommandLocked(String cmd) {
         if (!running.get() || processStdin == null) return;
         try {
             processStdin.write(cmd);
             processStdin.newLine();
             processStdin.flush();
-        } catch (Throwable ignored) {
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AudioSpectrumBridge sendCommand error: " + e.getMessage());
+        }
+    }
+
+    private static void closeQuietly(BufferedWriter writer) {
+        if (writer == null) return;
+        try {
+            writer.close();
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AudioSpectrumBridge failed to close stdin: " + e.getMessage());
+        }
+    }
+
+    private static void deleteScriptQuietly(Path path) {
+        if (path == null) return;
+        try {
+            Files.deleteIfExists(path);
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AudioSpectrumBridge failed to delete temp script: " + e.getMessage());
         }
     }
 
@@ -550,26 +643,56 @@ public final class AudioSpectrumBridge {
         if (p == null) return;
         try {
             if (!p.waitFor(250, TimeUnit.MILLISECONDS)) {
+                try {
+                    p.descendants().forEach(ProcessHandle::destroyForcibly);
+                } catch (Exception e) {
+                    System.err.println("[OpticumeClient] AudioSpectrumBridge failed to terminate child processes: " + e.getMessage());
+                }
                 p.destroyForcibly();
             }
-        } catch (InterruptedException ignored) {
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            try {
+                p.descendants().forEach(ProcessHandle::destroyForcibly);
+            } catch (Exception ex) {
+                System.err.println("[OpticumeClient] AudioSpectrumBridge failed to terminate child processes: " + ex.getMessage());
+            }
             p.destroyForcibly();
-        } catch (Throwable ignored) {
+        } catch (Exception e) {
+            System.err.println("[OpticumeClient] AudioSpectrumBridge destroyProcess error: " + e.getMessage());
         }
     }
 
-    public synchronized void shutdown() {
-        sendCommand("QUIT");
-        running.set(false);
-        generation.incrementAndGet();
-        Process p = workerProcess;
-        workerProcess = null;
-        processStdin = null;
+    public void shutdown() {
+        Process p;
+        BufferedWriter stdinToClose;
+        Thread wt;
+        Thread wd;
+        Path scriptToDelete;
+        synchronized (this) {
+            sendCommandLocked("QUIT");
+            running.set(false);
+            generation.incrementAndGet();
+            p = workerProcess;
+            stdinToClose = processStdin;
+            workerProcess = null;
+            processStdin = null;
+            wt = workerThread;
+            wd = watchdogThread;
+            workerThread = null;
+            watchdogThread = null;
+            scriptToDelete = activeScriptPath;
+            activeScriptPath = null;
+            lastWorkerOutputMs = 0L;
+            lastProcessStartMs = 0L;
+        }
+        closeQuietly(stdinToClose);
         destroyProcess(p);
+        deleteScriptQuietly(scriptToDelete);
         synchronized (bands) {
             bands[0] = bands[1] = bands[2] = bands[3] = 0.0f;
         }
-        if (workerThread != null) workerThread.interrupt();
-        if (watchdogThread != null) watchdogThread.interrupt();
+        if (wt != null) wt.interrupt();
+        if (wd != null) wd.interrupt();
     }
 }

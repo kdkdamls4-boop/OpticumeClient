@@ -20,8 +20,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public final class AutoBuyOverlay {
     private static final float LEFT_PANEL_WIDTH = 120.0F;
@@ -37,6 +39,7 @@ public final class AutoBuyOverlay {
     private static float openAnim = 1.0F;
     private static long lastRenderNs = 0L;
     private static final int[] GRAD_PAIR = new int[2];
+    private static final Map<String, ItemStack> DISPLAY_STACK_CACHE = new HashMap<>();
     private static java.lang.ref.WeakReference<net.minecraft.client.gui.screens.Screen> lastScreenRef = null;
     public static volatile long suspiciousNotificationUntil = 0L;
 
@@ -278,6 +281,7 @@ public final class AutoBuyOverlay {
         if (history.isEmpty()) {
             drawText(context, tr, "§7История пуста", panelX + 8, contentTop + 6, 0x888888);
         } else {
+            boolean inContentY = mouseY >= contentTop && mouseY < contentBottom;
             context.enableScissor(panelX + 1, contentTop, panelX + panelW - 1, contentBottom);
             try {
                 for (int i = 0; i < history.size(); i++) {
@@ -286,7 +290,7 @@ public final class AutoBuyOverlay {
                     if (rowY + ROW_HEIGHT < contentTop || rowY > contentBottom) continue;
 
                     int iry = (int) rowY;
-                    boolean isRowHovered = mouseX >= panelX + 2 && mouseX <= panelX + itemAreaWidth
+                    boolean isRowHovered = inContentY && mouseX >= panelX + 2 && mouseX <= panelX + itemAreaWidth
                             && mouseY >= iry && mouseY < iry + (int) ROW_HEIGHT;
                     if (isRowHovered) {
                         context.fill(panelX + 2, iry, panelX + itemAreaWidth, iry + (int) ROW_HEIGHT, 0x25FFFFFF);
@@ -296,7 +300,7 @@ public final class AutoBuyOverlay {
                     ItemStack stack = createDisplayStack(rec.itemId);
                     if (!stack.isEmpty()) {
                         context.item(stack, panelX + 4, iry + 3);
-                        if (mouseX >= panelX + 4 && mouseX <= panelX + 20 && mouseY >= iry + 3 && mouseY <= iry + 19) {
+                        if (inContentY && mouseX >= panelX + 4 && mouseX <= panelX + 20 && mouseY >= iry + 3 && mouseY <= iry + 19) {
                             hoveredStack = stack;
                         }
                     }
@@ -348,6 +352,7 @@ public final class AutoBuyOverlay {
         int btnW = leftPanelW - 8;
         int btnH = (int) BUTTON_HEIGHT;
         int sliderY = gy + 20 + (btnH + (int) BUTTON_GAP) * 5;
+        int sliderDurabilityY = sliderY + btnH + (int) BUTTON_GAP;
 
         if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= sliderY && mouseY <= sliderY + btnH) {
             int step = (int) Math.signum(verticalAmount);
@@ -357,6 +362,18 @@ public final class AutoBuyOverlay {
                 cfg.sellDiscountPercent = newPercent;
                 AutoBuyModule mod = AutoBuyModule.getInstance();
                 if (mod != null) mod.sellDiscount.setValue((double) newPercent);
+                AutoBuyConfig.save();
+            }
+            return true;
+        }
+        if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= sliderDurabilityY && mouseY <= sliderDurabilityY + btnH) {
+            int step = (int) Math.signum(verticalAmount);
+            AutoBuyConfig cfg = AutoBuyConfig.cfg();
+            int newPercent = Mth.clamp(cfg.armorDurabilityPercent + step, 0, 100);
+            if (newPercent != cfg.armorDurabilityPercent) {
+                cfg.armorDurabilityPercent = newPercent;
+                AutoBuyModule mod = AutoBuyModule.getInstance();
+                if (mod != null) mod.armorDurability.setValue((double) newPercent);
                 AutoBuyConfig.save();
             }
             return true;
@@ -393,14 +410,14 @@ public final class AutoBuyOverlay {
         int sliderDiscountY = btn4Y + btnH + (int) BUTTON_GAP;
         int sliderDurabilityY = sliderDiscountY + btnH + (int) BUTTON_GAP;
 
-        if (isHovered(mouseX, mouseY, btnX, btn0Y, btnW, btnH)) {
+        if (btn == 0 && isHovered(mouseX, mouseY, btnX, btn0Y, btnW, btnH)) {
             cfg.enabled = !cfg.enabled;
             AutoBuyModule mod = AutoBuyModule.getInstance();
             if (mod != null) mod.setEnabled(cfg.enabled);
             AutoBuyConfig.save();
             return true;
         }
-        if (isHovered(mouseX, mouseY, btnX, btn1Y, btnW, btnH)) {
+        if (btn == 0 && isHovered(mouseX, mouseY, btnX, btn1Y, btnW, btnH)) {
             cfg.autoSell = !cfg.autoSell;
             AutoBuyModule mod = AutoBuyModule.getInstance();
             if (mod != null) mod.autoSell.setValue(cfg.autoSell);
@@ -408,14 +425,14 @@ public final class AutoBuyOverlay {
             AutoBuyConfig.save();
             return true;
         }
-        if (isHovered(mouseX, mouseY, btnX, btn2Y, btnW, btnH)) {
+        if (btn == 0 && isHovered(mouseX, mouseY, btnX, btn2Y, btnW, btnH)) {
             cfg.safeMode = !cfg.safeMode;
             AutoBuyModule mod = AutoBuyModule.getInstance();
             if (mod != null) mod.safeMode.setValue(cfg.safeMode);
             AutoBuyConfig.save();
             return true;
         }
-        if (isHovered(mouseX, mouseY, btnX, btn3Y, btnW, btnH)) {
+        if (btn == 0 && isHovered(mouseX, mouseY, btnX, btn3Y, btnW, btnH)) {
             if (AutoBuyEngine.INSTANCE.parser.isActive()) {
                 AutoBuyEngine.INSTANCE.parser.stop();
             } else {
@@ -423,7 +440,7 @@ public final class AutoBuyOverlay {
             }
             return true;
         }
-        if (isHovered(mouseX, mouseY, btnX, btn4Y, btnW, btnH)) {
+        if (btn == 0 && isHovered(mouseX, mouseY, btnX, btn4Y, btnW, btnH)) {
             ClickGuiScreen.openOnAutoBuy();
             return true;
         }
@@ -456,10 +473,19 @@ public final class AutoBuyOverlay {
 
     private static ItemStack createDisplayStack(String itemId) {
         if (itemId == null || itemId.isBlank()) return ItemStack.EMPTY;
+        ItemStack cached = DISPLAY_STACK_CACHE.get(itemId);
+        if (cached != null) return cached;
         Identifier id = Identifier.tryParse(itemId);
-        if (id == null) return ItemStack.EMPTY;
+        if (id == null) {
+            if (DISPLAY_STACK_CACHE.size() >= 256) DISPLAY_STACK_CACHE.clear();
+            DISPLAY_STACK_CACHE.put(itemId, ItemStack.EMPTY);
+            return ItemStack.EMPTY;
+        }
         Item item = BuiltInRegistries.ITEM.getValue(id);
-        return item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+        ItemStack stack = item == Items.AIR ? ItemStack.EMPTY : new ItemStack(item);
+        if (DISPLAY_STACK_CACHE.size() >= 256) DISPLAY_STACK_CACHE.clear();
+        DISPLAY_STACK_CACHE.put(itemId, stack);
+        return stack;
     }
 
     private static String formatPrice(long v) {

@@ -62,7 +62,7 @@ public abstract class EntityMixin {
         }
     }
 
-    @Inject(method = "moveRelative", at = @At("TAIL"))
+    @Inject(method = "moveRelative", at = @At("RETURN"))
     private void opticume$afterMoveRelative(float amount, Vec3 relative, CallbackInfo ci) {
         if (opticume$swappedMoveYaw) {
             ((Entity) (Object) this).setYRot(opticume$savedMoveYaw);

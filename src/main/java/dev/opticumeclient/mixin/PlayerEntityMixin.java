@@ -36,7 +36,7 @@ public abstract class PlayerEntityMixin {
         }
     }
 
-    @Inject(method = "causeExtraKnockback", at = @At("TAIL"))
+    @Inject(method = "causeExtraKnockback", at = @At("RETURN"))
     private void opticume$afterKnockbackTarget(Entity target, float strength, Vec3 velocity, net.minecraft.world.damagesource.DamageSource damageSource, float yaw, boolean isCritical, CallbackInfo ci) {
         Player self = (Player) (Object) this;
         if (!BotContext.isBackgroundContextActive() && self == Minecraft.getInstance().player && opticume$savedVelocity != null) {

@@ -22,6 +22,7 @@ import net.minecraft.resources.Identifier;
 public final class HudPanelRenderer {
     private static String currentWidgetScope = null;
     private static float widgetAnimAlpha = 1.0f;
+    private static final int[] GRAD_PAIR = new int[2];
 
     private HudPanelRenderer() {
     }
@@ -64,10 +65,9 @@ public final class HudPanelRenderer {
         radius = Math.min(radius, Math.min(w, h) * 0.48f);
 
         Theme theme = ThemeManager.getInstance().getCurrentTheme();
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
-        int accent1 = pair[0];
-        int accent2 = pair[1];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, GRAD_PAIR);
+        int accent1 = GRAD_PAIR[0];
+        int accent2 = GRAD_PAIR[1];
         float alphaFrac = Math.max(0.0f, Math.min(1.0f, (baseAlpha / 235.0f) * widgetAnimAlpha));
         if (alphaFrac <= 0.01f) return;
 
@@ -83,7 +83,7 @@ public final class HudPanelRenderer {
                     ColorUtils.rgba(0, 0, 0, Math.round((dark ? 92.0f : 42.0f) * alphaFrac)));
             if (glowAlpha >= 42) {
                 Render2DHelper.drawGlow(context, x, y, w, h, 6.0f,
-                        ColorUtils.withAlpha(accent1, Math.round(glowAlpha * 0.72f)));
+                        ColorUtils.withAlpha(accent1, Math.round(glowAlpha * 0.72f * alphaFrac)));
             }
 
             // 2. Real Gaussian/Kawase backdrop blur clipped tightly to float SDF rounded box
@@ -112,7 +112,7 @@ public final class HudPanelRenderer {
             // Crisp Solid Obsidian / Light / System panel
             if (glowAlpha >= 46 && !systemStyle) {
                 Render2DHelper.drawGlow(context, x, y, w, h, 6.0f,
-                        ColorUtils.withAlpha(accent1, Math.round(glowAlpha * 0.65f)));
+                        ColorUtils.withAlpha(accent1, Math.round(glowAlpha * 0.65f * alphaFrac)));
             }
             int fillCol = systemStyle
                     ? SystemTheme.fade(SystemTheme.surface(), 0.96f * alphaFrac)
@@ -155,10 +155,9 @@ public final class HudPanelRenderer {
         }
 
         // Hairline separator below header
-        int[] pair = new int[2];
-        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, pair);
-        int c1 = pair[0];
-        int c2 = pair[1];
+        ThemeManager.getInstance().getGradientPair(ThemeShimmerScope.HUD_WIDGETS, 0, 30, GRAD_PAIR);
+        int c1 = GRAD_PAIR[0];
+        int c2 = GRAD_PAIR[1];
         if (relic) {
             int sepCol = dark ? ColorUtils.rgba(255, 255, 255, Math.round(24.0f * alpha))
                     : SystemTheme.fade(SystemTheme.border(), alpha);

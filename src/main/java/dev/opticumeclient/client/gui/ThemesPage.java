@@ -315,9 +315,12 @@ public final class ThemesPage {
             Render2DHelper.drawRoundedOutlineFloat(context, l.glassX, l.barY, l.glassW, l.barH, 4.5f, 0.85f,
                     ColorUtils.withAlphaFactor(gAct ? accent : SystemTheme.border(), alpha));
             String gLbl = "Glass";
+            int gText = gAct
+                    ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                    : SystemTheme.foreground();
             Render2DHelper.drawScaledText(context, gLbl,
                     l.glassX + (l.glassW - Render2DHelper.getTextWidth(gLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
-                    SystemTheme.fade(gAct ? accent : SystemTheme.foreground(), alpha),
+                    SystemTheme.fade(gText, alpha),
                     ts - 0.02f, false);
         }
 
@@ -329,9 +332,12 @@ public final class ThemesPage {
         Render2DHelper.drawRoundedOutlineFloat(context, l.prevX, l.barY, l.prevW, l.barH, 4.5f, 0.85f,
                 ColorUtils.withAlphaFactor(pVis ? accent : SystemTheme.border(), alpha));
         String pLbl = "Preview";
+        int pText = pVis
+                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                : SystemTheme.mutedFg();
         Render2DHelper.drawScaledText(context, pLbl,
                 l.prevX + (l.prevW - Render2DHelper.getTextWidth(pLbl, ts - 0.02f)) * 0.5f, l.barY + 6.5f,
-                SystemTheme.fade(pVis ? accent : SystemTheme.mutedFg(), alpha), ts - 0.02f, false);
+                SystemTheme.fade(pText, alpha), ts - 0.02f, false);
     }
 
     private static void drawToneTab(GuiGraphicsExtractor context, float x, float y, float w, float h,
@@ -372,7 +378,9 @@ public final class ThemesPage {
         int border = active ? accent : SystemTheme.border();
         Render2DHelper.drawRoundedRectFloat(context, x, y, w, h, 4.0f, ColorUtils.withAlphaFactor(bg, alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, x, y, w, h, 4.0f, 0.85f, ColorUtils.withAlphaFactor(border, alpha));
-        int col = active ? accent : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
+        int col = active
+                ? (SystemTheme.isDark() ? accent : SystemTheme.ensureContrastOn(accent, SystemTheme.surface()))
+                : (hov ? SystemTheme.foreground() : SystemTheme.mutedFg());
         float tw = Render2DHelper.getTextWidth(label, 0.66f);
         Render2DHelper.drawScaledText(context, label, x + (w - tw) * 0.5f, y + 4.5f,
                 ColorUtils.withAlphaFactor(col, alpha), 0.66f, false);
@@ -536,8 +544,10 @@ public final class ThemesPage {
 
                 if (isAuto) {
                     float starX = tx + tileW - (anim[1] > 0.01f ? 28.0f : 15.0f);
+                    int starBg = ColorUtils.interpolateColor(c2, scrimTop, 0.20f);
+                    int starCol = SystemTheme.ensureContrastOn(SystemTheme.FAVORITE_GOLD, starBg);
                     Render2DHelper.drawScaledText(context, "★", starX, ty + 4.5f,
-                            ColorUtils.withAlphaFactor(SystemTheme.FAVORITE_GOLD, alpha), 0.70f, false);
+                            ColorUtils.withAlphaFactor(starCol, alpha), 0.70f, false);
                 }
 
                 Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(t.getName(), 0.76f, tileW - 12.0f),
@@ -601,8 +611,11 @@ public final class ThemesPage {
                         : SystemTheme.fade(ahov ? SystemTheme.elevated() : SystemTheme.surface(), alpha));
         Render2DHelper.drawRoundedOutlineFloat(context, rx, ey + 7.5f, autoW, 14.0f, 3.5f, 0.75f,
                 ColorUtils.withAlphaFactor(isAuto ? SystemTheme.FAVORITE_GOLD : SystemTheme.border(), alpha));
+        int favStarCol = SystemTheme.isDark()
+                ? SystemTheme.FAVORITE_GOLD
+                : SystemTheme.ensureContrastOn(SystemTheme.FAVORITE_GOLD, SystemTheme.surface());
         Render2DHelper.drawCenteredText(context, "★", rx + autoW * 0.5f, ey + 10.5f,
-                SystemTheme.fade(isAuto ? SystemTheme.FAVORITE_GOLD : (ahov ? SystemTheme.foreground() : SystemTheme.mutedFg()), alpha), false);
+                SystemTheme.fade(isAuto ? favStarCol : (ahov ? SystemTheme.foreground() : SystemTheme.mutedFg()), alpha), false);
 
         float titleMaxW = Math.max(40.0f, rx - ix - 4.0f);
         Render2DHelper.drawScaledText(context, Render2DHelper.trimToWidth(current.getName(), 0.88f, titleMaxW),
