@@ -35,7 +35,7 @@ public abstract class RecipeBookTabMixin {
         BetterInventoryModule bi = BetterInventoryModule.getInstance();
         boolean customActive = OpticumeButtonStyle.isGlobalMcThemeEnabled()
                 || (bi != null && bi.isEnabled() && bi.isCustomUiEnabled());
-        if (!customActive) {
+        if (!customActive || sprite == null || !sprite.getPath().startsWith("recipe_book/tab")) {
             graphics.blitSprite(pipeline, sprite, x, y, width, height);
             return;
         }

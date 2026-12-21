@@ -81,13 +81,16 @@ public final class AutoBuyOverlay {
         int btn4Y = btn3Y + btnH + (int) BUTTON_GAP;
         int sliderDiscountY = btn4Y + btnH + (int) BUTTON_GAP;
         int sliderDurabilityY = sliderDiscountY + btnH + (int) BUTTON_GAP;
-        int leftPanelH = Math.max(gh, sliderDurabilityY + btnH + 6 - leftPanelY);
+        int minPanelH = (sliderDurabilityY + btnH + 6 - leftPanelY) + (parsingActive ? 14 : 0);
+        int leftPanelH = Math.max(gh, minPanelH);
 
         long nowNs = System.nanoTime();
         net.minecraft.client.gui.screens.Screen curScreen = mc.gui != null ? mc.gui.screen() : null;
         net.minecraft.client.gui.screens.Screen prevScreen = lastScreenRef != null ? lastScreenRef.get() : null;
         if (curScreen != prevScreen) {
             lastScreenRef = curScreen != null ? new java.lang.ref.WeakReference<>(curScreen) : null;
+            isDraggingSlider = false;
+            isDraggingDurabilitySlider = false;
             openAnim = 0.0F;
             lastRenderNs = nowNs;
         } else if (openAnim < 1.0F) {

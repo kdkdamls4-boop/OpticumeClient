@@ -3,6 +3,7 @@ package dev.opticumeclient.mixin;
 import dev.opticumeclient.client.render.Render2DHelper;
 import dev.opticumeclient.client.render.TextureAssets;
 import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
+import dev.opticumeclient.client.util.ISpriteIconButtonAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -20,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Environment(EnvType.CLIENT)
 @Mixin(SpriteIconButton.class)
-public abstract class SpriteIconButtonMixin extends Button {
+public abstract class SpriteIconButtonMixin extends Button implements ISpriteIconButtonAccess {
     @Shadow @Final protected WidgetSprites sprite;
     @Shadow @Final protected int spriteWidth;
     @Shadow @Final protected int spriteHeight;
@@ -29,9 +30,19 @@ public abstract class SpriteIconButtonMixin extends Button {
         super(x, y, width, height, message, onPress, narration);
     }
 
+    @Override
+    public boolean opticume$hasCustomSpriteIcon() {
+        if (this.sprite == null) {
+            return false;
+        }
+        Identifier spriteId = this.sprite.get(this.isActive(), this.isHoveredOrFocused());
+        return OpticumeButtonStyle.resolveCustomSpriteIcon(spriteId) != null;
+    }
+
     @Inject(method = "extractSprite", at = @At("HEAD"), cancellable = true)
     private void opticume$replacePixelatedSpriteIcon(GuiGraphicsExtractor graphics, int x, int y, CallbackInfo ci) {
         if (!OpticumeButtonStyle.isGlobalMcThemeEnabled()
+                || this.sprite == null
                 || !((Object) this instanceof SpriteIconButton.CenteredIcon)) {
             return;
         }

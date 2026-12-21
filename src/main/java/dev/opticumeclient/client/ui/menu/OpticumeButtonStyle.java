@@ -131,6 +131,10 @@ public final class OpticumeButtonStyle {
     }
 
     public static int resolveIconTint(Object key, boolean active, boolean hovered, float alpha) {
+        return resolveIconTint(key, active, hovered, alpha, 0);
+    }
+
+    public static int resolveIconTint(Object key, boolean active, boolean hovered, float alpha, int idleOverride) {
         ButtonPalette p = computeButtonPalette(
                 SystemTheme.style(),
                 resolveEffectiveDarkMode(),
@@ -140,10 +144,11 @@ public final class OpticumeButtonStyle {
         if (!active) {
             return ColorUtils.withAlphaFactor(p.textMuted(), alpha);
         }
+        int idleColor = idleOverride != 0 ? idleOverride : p.textIdle();
         HoverFx fx = getActiveHoverFx();
         boolean fillsBackground = fx == HoverFx.FILL_SWEEP || fx == HoverFx.CENTER_FILL;
         if (!fillsBackground) {
-            return ColorUtils.withAlphaFactor(p.textIdle(), alpha);
+            return ColorUtils.withAlphaFactor(idleColor, alpha);
         }
         float fillT;
         AnimState st = key != null ? WIDGET_STATES.get(key) : null;
@@ -152,7 +157,7 @@ public final class OpticumeButtonStyle {
         } else {
             fillT = hovered ? 1.0f : 0.0f;
         }
-        int base = ColorUtils.interpolateColor(p.textIdle(), p.textHover(), fillT);
+        int base = ColorUtils.interpolateColor(idleColor, p.textHover(), fillT);
         return ColorUtils.withAlphaFactor(base, alpha);
     }
 

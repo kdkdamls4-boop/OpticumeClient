@@ -74,8 +74,8 @@ public abstract class ChatCompactMixin {
         if (raw == null || raw.isBlank()) return;
 
         String clean = PriceParser.stripFormatting(raw).trim();
-        // Strip leading [HH:mm:ss] timestamp strictly so 8-char player/channel tags are never merged
-        if (clean.length() > 11 && clean.charAt(0) == '[' && clean.charAt(9) == ']'
+        // Skip leading [HH:mm:ss] timestamp strictly so 8-char player/channel tags are never merged
+        if (clean.length() > 10 && clean.charAt(0) == '[' && clean.charAt(9) == ']'
                 && clean.charAt(3) == ':' && clean.charAt(6) == ':'
                 && Character.isDigit(clean.charAt(1)) && Character.isDigit(clean.charAt(2))
                 && Character.isDigit(clean.charAt(4)) && Character.isDigit(clean.charAt(5))
@@ -152,6 +152,25 @@ public abstract class ChatCompactMixin {
     private void opticume$slideNewMessagesEnd(GuiGraphicsExtractor graphics, Font font, int currentTick,
                                               int mouseX, int mouseY, ChatComponent.DisplayMode displayMode,
                                               boolean insertionClickMode, CallbackInfo ci) {
+        if (this.opticume$chatSlidePushed) {
+            if (graphics != null && graphics == this.opticume$chatSlideGraphics) {
+                try {
+                    graphics.pose().popMatrix();
+                } catch (IllegalStateException ignored) {
+                }
+            }
+            this.opticume$chatSlidePushed = false;
+            this.opticume$chatSlideGraphics = null;
+        }
+    }
+
+    @Inject(
+            method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V",
+            at = @At("RETURN")
+    )
+    private void opticume$slideNewMessagesCleanup(GuiGraphicsExtractor graphics, Font font, int currentTick,
+                                                  int mouseX, int mouseY, ChatComponent.DisplayMode displayMode,
+                                                  boolean insertionClickMode, CallbackInfo ci) {
         if (this.opticume$chatSlidePushed) {
             if (graphics != null && graphics == this.opticume$chatSlideGraphics) {
                 try {

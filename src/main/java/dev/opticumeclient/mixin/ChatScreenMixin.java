@@ -48,15 +48,8 @@ public abstract class ChatScreenMixin extends Screen {
         }
     }
 
-    @Redirect(
-            method = "extractRenderState",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V",
-                    ordinal = 0
-            )
-    )
-    private void opticume$renderAnimatedChatInputBar(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2, int color) {
+    @Inject(method = "extractRenderState", at = @At("HEAD"))
+    private void opticume$advanceChatOpenAnim(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
         long nowNs = System.nanoTime();
         if (this.opticume$chatOpenAnim < 1.0f) {
             float dt = Math.max(0.0001f, Math.min(0.05f, this.opticume$chatLastNs > 0L ? (nowNs - this.opticume$chatLastNs) * 1.0e-9f : 0.016f));
@@ -71,7 +64,17 @@ public abstract class ChatScreenMixin extends Screen {
         float inv = 1.0f - this.opticume$chatOpenAnim;
         float ease = 1.0f - inv * inv * inv;
         this.opticume$currentSlideY = (1.0f - ease) * 14.0f;
+    }
 
+    @Redirect(
+            method = "extractRenderState",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V",
+                    ordinal = 0
+            )
+    )
+    private void opticume$renderAnimatedChatInputBar(GuiGraphicsExtractor graphics, int x1, int y1, int x2, int y2, int color) {
         if (OpticumeButtonStyle.isGlobalMcThemeEnabled()) {
             float bx = x1;
             float by = y1 + this.opticume$currentSlideY;

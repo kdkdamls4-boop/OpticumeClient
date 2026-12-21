@@ -131,7 +131,7 @@ public abstract class RecipeBookMixin {
         BetterInventoryModule bi = BetterInventoryModule.getInstance();
         boolean customActive = OpticumeButtonStyle.isGlobalMcThemeEnabled()
                 || (bi != null && bi.isEnabled() && bi.isCustomUiEnabled());
-        if (!customActive) {
+        if (!customActive || sprite == null || !sprite.getPath().contains("recipe_book")) {
             graphics.blit(pipeline, sprite, x, y, u, v, width, height, texW, texH);
             return;
         }

@@ -1,6 +1,7 @@
 package dev.opticumeclient.mixin;
 
 import dev.opticumeclient.client.ui.menu.OpticumeButtonStyle;
+import dev.opticumeclient.client.util.ISpriteIconButtonAccess;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.ActiveTextCollector;
@@ -44,9 +45,14 @@ public abstract class AbstractButtonMixin {
             return;
         }
         AbstractButton self = (AbstractButton) (Object) this;
-        // Skip SpriteIconButton.TextAndIcon so vanilla white text is never placed over a Light-mode fill.
-        if (self instanceof SpriteIconButton && !(self instanceof SpriteIconButton.CenteredIcon)) {
-            return;
+        // Skip SpriteIconButton unless it is a CenteredIcon with a registered custom icon (prevents white-on-white in Light mode).
+        if (self instanceof SpriteIconButton) {
+            boolean supportedCentered = self instanceof SpriteIconButton.CenteredIcon
+                    && self instanceof ISpriteIconButtonAccess access
+                    && access.opticume$hasCustomSpriteIcon();
+            if (!supportedCentered) {
+                return;
+            }
         }
         this.opticume$currentContext = context;
         OpticumeButtonStyle.renderVanillaButton(
@@ -88,6 +94,8 @@ public abstract class AbstractButtonMixin {
                 self.isHoveredOrFocused(),
                 self.getAlpha()
         );
+        this.opticume$currentContext = null;
+        this.opticume$themedSpriteDrawn = false;
         ci.cancel();
     }
 }

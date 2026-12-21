@@ -274,7 +274,7 @@ public class BetterInventoryModule extends Module {
                 }
                 if (minInvY < Integer.MAX_VALUE) {
                     int divCol = dark ? ColorUtils.rgba(255, 255, 255, 28) : ColorUtils.rgba(20, 24, 34, 36);
-                    Render2DHelper.drawRect(graphics, leftPos + 8.0f, topPos + minInvY - 14.5f, imageWidth - 16.0f, 1.0f, divCol);
+                    Render2DHelper.drawRect(graphics, leftPos + 8.0f, topPos + minInvY - 14.0f, imageWidth - 16.0f, 1.0f, divCol);
                 }
             }
 

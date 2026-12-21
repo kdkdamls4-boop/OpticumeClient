@@ -409,14 +409,14 @@ public final class TextureAssets {
 
     private static float sdShield(float x, float y) {
         float ax = Math.abs(x);
-        float top = sdBox(x, y, 0.0f, -0.22f, 0.56f, 0.38f, 0.10f);
-        // Align taper at y=0 with hw=0.56 (0.56 * 0.92 = 0.5152) to eliminate side ears.
-        float taper = (ax * 0.92f + Math.max(y, 0.0f) * 0.68f) - 0.5152f;
+        // Clip top and innerTop at y <= 0 and normalize taper gradient (hypot(0.92, 0.68) = 1.144028).
+        float top = Math.max(sdBox(x, y, 0.0f, -0.22f, 0.56f, 0.38f, 0.10f), y);
+        float taper = (ax * 0.8042f + Math.max(y, 0.0f) * 0.5944f) - 0.4503f;
         float bottom = Math.max(taper, -y);
         float outer = Math.min(top, Math.max(bottom, y - 0.72f));
         outer = Math.max(outer, -(y + 0.64f));
-        float innerTop = sdBox(x, y, 0.0f, -0.20f, 0.36f, 0.24f, 0.06f);
-        float innerBot = Math.max((ax * 0.92f + Math.max(y, 0.0f) * 0.68f) - 0.3312f, -y);
+        float innerTop = Math.max(sdBox(x, y, 0.0f, -0.20f, 0.36f, 0.24f, 0.06f), y);
+        float innerBot = Math.max((ax * 0.8042f + Math.max(y, 0.0f) * 0.5944f) - 0.2895f, -y);
         float inner = Math.min(innerTop, Math.max(innerBot, y - 0.50f));
         inner = Math.max(inner, -(y + 0.44f));
         float centerLine = sdBox(x, y, 0.0f, 0.04f, 0.085f, 0.48f, 0.035f);
@@ -463,7 +463,7 @@ public final class TextureAssets {
      * Public pure-math upward-pointing rounded equilateral warning triangle with exclamation cutout.
      */
     public static float sdReport(float x, float y) {
-        // Exact Euclidean rounded equilateral triangle pointing UP (apex near y=-0.62, base near y=+0.58)
+        // Exact Euclidean rounded equilateral triangle pointing UP (apex near y=-0.58, base near y=+0.56)
         float px = Math.abs(x);
         float py = -(y - 0.14f); // flip so +py is upward
         float r = 0.52f;
@@ -478,7 +478,7 @@ public final class TextureAssets {
         }
         px -= Math.max(-2.0f * r, Math.min(0.0f, px));
         float tri = -(float) Math.hypot(px, py) * Math.signum(py) - 0.12f;
-        float bar = sdBox(x, y, 0.0f, -0.06f, 0.085f, 0.22f, 0.045f);
+        float bar = sdBox(x, y, 0.0f, -0.08f, 0.085f, 0.20f, 0.045f);
         float dot = sdCircle(x, y, 0.0f, 0.33f, 0.085f);
         return Math.max(tri, -Math.min(bar, dot));
     }

@@ -340,9 +340,14 @@ public class CustomHotbarHud extends Module {
         HudPanelRenderer.drawSurface(context, "CustomHotbar", bx, statusY, badgeW, statusH, 3.6f, 228, 28);
         Render2DHelper.drawRoundedOutlineFloat(context, bx, statusY, badgeW, statusH, 3.6f, 0.75f,
                 ColorUtils.withAlpha(accentCol, 175));
+        float drawSize = pxSize;
+        if (tw > badgeW - 3.0f && tw > 0.01f) {
+            drawSize = pxSize * ((badgeW - 3.0f) / tw);
+            tw = HudPanelRenderer.measureHud(OpticumeFonts.KEY_HUD_BOLD, lvlText, drawSize);
+        }
         int textCol = resolveXpBadgeTextColor(SystemTheme.isDark(), accentCol);
         HudPanelRenderer.drawHudText(context, OpticumeFonts.KEY_HUD_BOLD, lvlText,
-                centerX - tw * 0.5f, statusY + (statusH - pxSize) * 0.5f - 0.3f, pxSize, textCol);
+                centerX - tw * 0.5f, statusY + (statusH - drawSize) * 0.5f - 0.3f, drawSize, textCol);
     }
 
     private void renderHearts(GuiGraphicsExtractor context, Player player, float x, float y, float w, float h) {

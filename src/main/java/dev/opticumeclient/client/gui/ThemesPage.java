@@ -121,6 +121,8 @@ public final class ThemesPage {
         draggingShimmerSpeed = false;
         draggingFontScale = false;
         glassPopoverOpen = false;
+        glassPopoverAnim = 0.0f;
+        lastGlassPopoverNs = 0L;
     }
 
     public boolean isTyping() {
@@ -132,7 +134,7 @@ public final class ThemesPage {
     }
 
     public boolean hasVisibleOverlay() {
-        return glassPopoverOpen && SystemTheme.isOpticumeStyle();
+        return (glassPopoverOpen || glassPopoverAnim > 0.005f) && SystemTheme.isOpticumeStyle();
     }
 
     static void computeStyleSegmentBounds(float sx, float sw, float[] out4) {
@@ -1135,6 +1137,8 @@ public final class ThemesPage {
             return;
         }
         if (!SystemTheme.isOpticumeStyle() || alpha <= 0.01f) {
+            glassPopoverOpen = false;
+            draggingGlassIdx = -1;
             glassPopoverAnim = 0.0f;
             lastGlassPopoverNs = 0L;
             return;

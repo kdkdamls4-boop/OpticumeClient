@@ -21,6 +21,7 @@ import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.ProgressScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.social.SocialInteractionsScreen;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -68,7 +69,8 @@ public abstract class ScreenBackgroundMixin {
                 || s instanceof AbstractContainerScreen<?>
                 || s instanceof ChatScreen
                 || s instanceof LevelLoadingScreen
-                || s instanceof ProgressScreen);
+                || s instanceof ProgressScreen
+                || s instanceof SocialInteractionsScreen);
     }
 
     // In MC 26.3 Screen.extractRenderState only iterates renderables; extractBackground runs separately before it.
@@ -181,6 +183,7 @@ public abstract class ScreenBackgroundMixin {
         ci.cancel();
     }
 
+    @Unique
     private void opticume$renderThemedBackdrop(GuiGraphicsExtractor context, int x, int y, int width, int height) {
         boolean container = (Object) this instanceof AbstractContainerScreen<?>;
         boolean dark = OpticumeButtonStyle.resolveEffectiveDarkMode();

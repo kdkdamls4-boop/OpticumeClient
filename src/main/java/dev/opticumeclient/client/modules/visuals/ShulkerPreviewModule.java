@@ -107,7 +107,7 @@ public class ShulkerPreviewModule extends Module {
         int x = mouseX + 12;
         int y = mouseY - boxH - 10;
         if (x + boxW > sw - 6) x = Math.max(6, mouseX - boxW - 12);
-        if (y < 6) y = Math.min(sh - boxH - 6, mouseY + 18);
+        if (y < 6) y = Math.max(6, Math.min(sh - boxH - 6, mouseY + 18));
 
         long nowNs = System.nanoTime();
         int firstItemHash = 0;

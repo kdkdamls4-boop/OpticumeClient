@@ -42,7 +42,7 @@ public abstract class TooltipRenderUtilMixin {
         long elapsedNs = nowNs - opticume$lastTooltipNs;
         boolean sizeJump = elapsedNs > 2_000_000L
                 && (Math.abs(width - opticume$lastTooltipW) > 6 || Math.abs(height - opticume$lastTooltipH) > 6);
-        if (elapsedNs > 180_000_000L || sizeJump) {
+        if (opticume$lastTooltipNs == 0L || elapsedNs < 0L || elapsedNs > 180_000_000L || sizeJump) {
             opticume$tooltipAnim = 0.0f;
             opticume$lastTooltipW = width;
             opticume$lastTooltipH = height;
